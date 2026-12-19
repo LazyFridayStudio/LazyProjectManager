@@ -17,6 +17,7 @@ export {
   cardSourceSchema,
   cardTitleSchema,
   cardTypeSchema,
+  boardNameSchema,
   describeCardLinkKind,
   describeCardPriority,
   describeCardType,
@@ -57,6 +58,14 @@ export {
   moveListCommand,
   updateListCommand,
 } from './commands/list-commands.js';
+
+export {
+  archiveBoardCommand,
+  createBoardCommand,
+  moveBoardCommand,
+  moveCardToBoardCommand,
+  updateBoardCommand,
+} from './commands/board-commands.js';
 
 export {
   addSubtaskCommand,
@@ -113,9 +122,12 @@ export {
 } from './queries/task-list.js';
 
 export {
+  boardChoiceSchema,
   boardListSchema,
+  boardSummarySchema,
   boardViewQuery,
   boardViewSchema,
+  type BoardSummary,
   cardAssigneeSchema,
   type CardAssignee,
   cardChipSchema,

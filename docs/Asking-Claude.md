@@ -258,6 +258,39 @@ The lists and their ids come from `board.view`. A move respects the
 work-in-progress limit, so a full list refuses one — that refusal is the app's
 and names what it hit.
 
+## A project with more than one board
+
+A project can keep several boards — a sprint, one part of the work — each with
+lists of its own. `board.view?slug=…` answers with the **main board**, the
+first one, and names every board in `boards` (`id`, `name`, `openCards`). Ask
+for another by id:
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/board.view?slug=saltmarsh&boardId=<a board id>" | jq '.data.boardId'
+```
+
+`.data.boardId` says which board answered: an id that is not one of the
+project's boards in use answers with the main board rather than an error, so
+check it before acting on what came back. `board.taskList` takes the same
+`boardId`.
+
+`board.moveCard` moves a card within its own board, so a `toListId` on another
+board is not found. Sending a card to another board is its own command, and
+lands it on the list there with the same name, or on the first list when there
+is none; a finished card stays finished:
+
+```bash
+-d '{"commandId":"<uuid>","cardId":"<id>","toBoardId":"<the board>"}'  → /api/c/board.moveCardToBoard
+```
+
+Boards are made, renamed, reordered and removed with `board.createBoard`
+(`projectId`, `name`, and `copyListsFrom` for the board whose lists it starts
+with), `board.updateBoard`, `board.moveBoard` (moving one first makes it the
+main board) and `board.archiveBoard`, which needs `moveCardsToBoardId` when the
+board still has cards. New issues from a connected repository arrive on the main
+board; a linked card on any board closes onto that board's last list.
+
 ## Working an asset in tabs
 
 An asset is in one of three phases — `pre_dev`, `dev`, `production` — and its

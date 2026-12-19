@@ -17,6 +17,15 @@ export {
 } from './commands/list-commands.js';
 
 export {
+  archiveBoardHandler,
+  createBoardHandler,
+  moveBoardHandler,
+  updateBoardHandler,
+} from './commands/board-commands.js';
+
+export { moveCardToBoardHandler } from './commands/move-card-to-board.js';
+
+export {
   addSubtaskHandler,
   commentHandler,
   linkCardHandler,

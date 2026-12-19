@@ -15,6 +15,7 @@ import {
 import { InvariantViolatedError, type PermittedAction } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { showOnTheOverview } from '../../assets/asset-access.js';
+import { backOnABoardInUse } from '../../board/boards/back-on-a-board-in-use.js';
 import { DeletedThingNotFoundError } from '../recovery-errors.js';
 import {
   describeKind,
@@ -49,6 +50,7 @@ export const restoreDeletedThingHandler = defineCommandHandler({
         await restoreFrom(transaction, binned);
 
         if (binned.kind === 'card') {
+          await backOnABoardInUse(transaction.database, binned.subjectId);
           await showTheCardOnItsAssets(transaction, binned.subjectId);
         }
 
