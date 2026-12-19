@@ -1026,6 +1026,22 @@ describe('GIVEN a project that tells webhooks about its cards', () => {
       );
     });
 
+    it('THEN a rule hears only what happened after it was made, however late the worker reads it', async () => {
+      // No worker running: what happens waits in the outbox, made before the
+      // rules and read after them, as on an install whose worker was down.
+      const before = await makeCard('Gulls steal the bread');
+      await moveTo(before, 'Done');
+      await connectDiscord([{ event: 'card.created' }, { event: 'card.finished' }]);
+      calls = [];
+      const after = await makeCard('Bread respawns');
+
+      await workerPass();
+
+      expect(messages().map(contentOf)).toEqual([
+        `🆕 **New card:** ${await discordLink(after)} Bread respawns, in Backlog`,
+      ]);
+    });
+
     it('THEN one rule names lists, ignoring case, and covers every board that has them', async () => {
       await connectDiscord([
         { event: 'card.moved', filters: { fromLists: ['backlog'], toLists: ['IN PROGRESS'] } },
@@ -1141,18 +1157,21 @@ describe('GIVEN a project that tells webhooks about its cards', () => {
       await connectDiscord([{ event: 'card.created' }]);
       const cardId = await makeCard('Gulls steal the bread');
       const listId = (await readCard(cardId)).listId;
+      // When the card really was made, by the database's clock, which is the
+      // one a rule's own time is read on.
+      const made = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select(['accountId', 'occurredAt'])
+        .where('aggregateId', '=', cardId)
+        .where('name', '=', 'board.cardCreated')
+        .executeTakeFirstOrThrow();
       const event = {
         id: '018f8888-0000-7000-8000-777777777777',
-        accountId: (
-          await testDatabase.database
-            .selectFrom('project')
-            .select('accountId')
-            .executeTakeFirstOrThrow()
-        ).accountId,
+        accountId: made.accountId,
         aggregateId: cardId,
         name: 'board.cardCreated',
         actorId: null,
-        occurredAt: new Date(),
+        occurredAt: made.occurredAt,
       };
 
       const closed = await planWebhookDeliveries(

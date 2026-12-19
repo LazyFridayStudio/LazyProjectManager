@@ -389,7 +389,7 @@ sequenceDiagram
 
     note over W: On the worker's pass
     W->>DB: drain: the card event
-    W->>DB: any webhook switched on with a rule for this event?<br/>(nearly always no, and nothing more is read)
+    W->>DB: any webhook switched on with a rule for this event,<br/>made before it happened? (nearly always no, and nothing more is read)
     W->>DB: read the happening once; match each rule's filters
     W->>DB: one webhook_delivery per rule and place,<br/>unique on (event, webhook, rule, place), words decided now
 
@@ -428,6 +428,14 @@ marks an event handled even when a consumer throws, so the planner only writes
 `webhook_delivery` rows and returns; the sending is the worker's next job on the
 same pass, and its retry time is a column. The rows are unique on (event,
 webhook, rule, place), so a planner that runs twice plans once.
+
+**A rule hears what happens after it is made, and nothing from before.** The
+worker reads events in the order they happened, whenever it gets to them, and
+matches them against the rules there are now. A worker that was down for weeks
+comes back to weeks of events; without this, a rule made that morning would
+tell its channel about every card made or finished in all that time as if it
+were news. The rule's `created_at` and the event's `occurred_at` are both the
+database's clock, so they compare.
 
 **A rule is a filter and a place.** Boards and card types by id; for a move, the
 lists by name, ignoring case, so one rule covers every board whose lists are
