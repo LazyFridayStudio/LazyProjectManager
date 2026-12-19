@@ -10,12 +10,14 @@ import { cardChipMatches, NO_FILTERS, taskRowMatches, type TaskFilters } from '.
 import { cardsLeftOut, isNarrowed, readTaskSearch, tasksAddress } from './task-search.js';
 
 const SPRINT = '6ffafe22-a4d9-4bb8-b335-2d6e2910d903';
+const TASK = { id: '00000000-0000-4000-8000-0000000000c1', name: 'Task', color: '#63aeeb' };
+const BUG = { id: '00000000-0000-4000-8000-0000000000c2', name: 'Bug', color: '#eb7d73' };
 
 function chip(over: Partial<CardChip> = {}): CardChip {
   return {
     id: '00000000-0000-4000-8000-00000000000a',
     cardKey: 'SLTM-TASK-5',
-    type: 'task',
+    type: TASK,
     title: 'Crane winch clips through the deck',
     priority: null,
     points: null,
@@ -82,11 +84,11 @@ describe('GIVEN somebody moving between the Tasks screens', () => {
 describe('GIVEN a board the search has already narrowed', () => {
   // What the server sent back for `crane`: a card with it in its title and a
   // bug with it in its description. The filters work on these, not on the board.
-  const found = [chip(), chip({ cardKey: 'SLTM-BUG-8', type: 'bug', title: 'Dock planks' })];
+  const found = [chip(), chip({ cardKey: 'SLTM-BUG-8', type: BUG, title: 'Dock planks' })];
 
   describe('WHEN a filter is chosen as well', () => {
     it('THEN only the cards the search found and the filter keeps are shown', () => {
-      const shown = found.filter((card) => cardChipMatches(card, filters({ types: ['bug'] })));
+      const shown = found.filter((card) => cardChipMatches(card, filters({ types: [BUG.id] })));
 
       expect(shown.map((card) => card.cardKey)).toEqual(['SLTM-BUG-8']);
     });
@@ -96,7 +98,7 @@ describe('GIVEN a board the search has already narrowed', () => {
 
       expect(
         rows
-          .filter((row) => taskRowMatches(row, filters({ types: ['bug'] })))
+          .filter((row) => taskRowMatches(row, filters({ types: [BUG.id] })))
           .map((row) => row.cardKey),
       ).toEqual(['SLTM-BUG-8']);
     });

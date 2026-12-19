@@ -70,6 +70,27 @@ export function TaskListScreen({ address }: { address: BoardAddress }): React.JS
   return <TaskList view={tasks.data} search={address.search} />;
 }
 
+/** The rows the milestone and the filters keep, in the order the list is sorted. */
+function rowsShown(
+  view: TaskListView,
+  narrowing: {
+    readonly milestoneId: string | null;
+    readonly filters: TaskFilters;
+    readonly sort: TaskSort | null;
+  },
+): TaskRow[] {
+  const { milestoneId, filters, sort } = narrowing;
+
+  return sortTasks(
+    view.rows.filter(
+      (row) =>
+        (milestoneId === null || row.milestone?.id === milestoneId) && taskRowMatches(row, filters),
+    ),
+    sort,
+    view.lists.map((list) => list.name),
+  );
+}
+
 function TaskList({ view, search }: { view: TaskListView; search: string }): React.JSX.Element {
   /** The milestone the list is narrowed to, or every one of them. */
   const [milestoneId, setMilestoneId] = useState<string | null>(null);
@@ -81,14 +102,7 @@ function TaskList({ view, search }: { view: TaskListView; search: string }): Rea
   /** Which column was pressed, or none — in which case they are in board order. */
   const [sort, setSort] = useState<TaskSort | null>(null);
 
-  const shown = sortTasks(
-    view.rows.filter(
-      (row) =>
-        (milestoneId === null || row.milestone?.id === milestoneId) && taskRowMatches(row, filters),
-    ),
-    sort,
-    view.lists.map((list) => list.name),
-  );
+  const shown = rowsShown(view, { milestoneId, filters, sort });
   const finished = view.rows.filter((row) => row.closed).length;
   const narrowed = isNarrowed(filters, search);
   const showSearch = useShowsSearch(view.project.slug, 'list', view.boardId);

@@ -49,6 +49,20 @@ interface CardDetailQuery {
   readonly role: MembershipRole;
 }
 
+/** Who the card is for and who asked for it, each with their picture. */
+const PEOPLE_ON_THE_CARD = [
+  'assignee.id as assigneeId',
+  'assignee.displayName as assigneeName',
+  'assignee.initials as assigneeInitials',
+  'assignee.avatarFileId as assigneeAvatarFileId',
+  'assigneeAvatar.state as assigneeAvatarState',
+  'reporter.id as reporterId',
+  'reporter.displayName as reporterName',
+  'reporter.initials as reporterInitials',
+  'reporter.avatarFileId as reporterAvatarFileId',
+  'reporterAvatar.state as reporterAvatarState',
+] as const;
+
 /**
  * The card's own row, with the people, milestone and legend it points at.
  *
@@ -97,18 +111,9 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
       'legend.title as legendTitle',
       'card.createdAt as createdAt',
       'card.updatedAt as updatedAt',
-      'assignee.id as assigneeId',
-      'assignee.displayName as assigneeName',
-      'assignee.initials as assigneeInitials',
-      'assignee.avatarFileId as assigneeAvatarFileId',
-      'assigneeAvatar.state as assigneeAvatarState',
-      'reporter.id as reporterId',
       'milestone.id as milestoneId',
       'milestone.name as milestoneName',
-      'reporter.displayName as reporterName',
-      'reporter.initials as reporterInitials',
-      'reporter.avatarFileId as reporterAvatarFileId',
-      'reporterAvatar.state as reporterAvatarState',
+      ...PEOPLE_ON_THE_CARD,
       'card.externalRef as externalRef',
       'card.externalUrl as externalUrl',
       'scmConnection.provider as connectedForge',

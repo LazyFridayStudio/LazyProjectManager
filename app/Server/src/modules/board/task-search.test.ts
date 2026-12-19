@@ -149,6 +149,13 @@ describe('GIVEN a board of cards somebody is looking for one of', () => {
 
   /** Straight into the table, in one statement, for the reason `board.test.ts` gives. */
   async function seedCards(cards: readonly CardToSeed[], listId: string): Promise<void> {
+    const task = await testDatabase.database
+      .selectFrom('cardType')
+      .select('id')
+      .where('projectId', '=', projectId)
+      .where('prefix', '=', 'TASK')
+      .executeTakeFirstOrThrow();
+
     await testDatabase.database
       .insertInto('card')
       .values(
@@ -159,7 +166,7 @@ describe('GIVEN a board of cards somebody is looking for one of', () => {
           cardKey: card.cardKey,
           title: card.title,
           description: card.description ?? null,
-          type: 'task' as const,
+          cardTypeId: task.id,
           position: card.position,
           milestoneId: card.milestoneId ?? null,
         })),
