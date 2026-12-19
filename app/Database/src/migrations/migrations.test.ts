@@ -216,6 +216,7 @@ describe('GIVEN the migration set', () => {
         '0063-an-asset-is-worked-in-tabs',
         '0064-the-overview-is-built-from-blocks',
         '0065-one-block-of-each-kind',
+        '0066-a-project-has-many-boards',
       ]);
       expect(provided).toEqual(names);
     });
@@ -292,6 +293,7 @@ describe('GIVEN the migration set', () => {
         '0063-an-asset-is-worked-in-tabs',
         '0064-the-overview-is-built-from-blocks',
         '0065-one-block-of-each-kind',
+        '0066-a-project-has-many-boards',
       ]);
     });
   });
@@ -371,6 +373,39 @@ describe('GIVEN the migration set', () => {
       expect(definition).not.toContain('INITIALLY DEFERRED');
     });
 
+    it('THEN a project can hold a second board, but not two with one name', async () => {
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into account (id, name, slug) values (${ACCOUNT}, 'Boards', 'boards')
+        `.execute(database);
+        await sql`
+          insert into project (id, account_id, name, code, slug)
+          values (${PROJECT}, ${ACCOUNT}, 'Boards', 'BRDS', 'boards')
+        `.execute(database);
+        await sql`
+          insert into board (project_id, name, position)
+          values (${PROJECT}, 'Main', 1000), (${PROJECT}, 'QOL sprint', 2000)
+        `.execute(database);
+
+        // Ignoring case, because the picker is a list of names to a person.
+        await expect(
+          sql`
+            insert into board (project_id, name, position) values (${PROJECT}, 'qol SPRINT', 3000)
+          `.execute(database),
+        ).rejects.toThrow(/board_name_unique_in_project/);
+
+        // An archived board gives its name back.
+        await sql`update board set archived_at = now() where name = 'QOL sprint'`.execute(database);
+        await sql`
+          insert into board (project_id, name, position) values (${PROJECT}, 'QOL sprint', 3000)
+        `.execute(database);
+
+        // Gone again, so the rollback below finds one board per project.
+        await sql`delete from project where id = ${PROJECT}`.execute(database);
+        await sql`delete from account where id = ${ACCOUNT}`.execute(database);
+      });
+    });
+
     it('THEN applying them again is a no-op, so a restart is safe', async () => {
       const { error, results } = await runMigrations(urlForDatabase(TEST_DATABASE_NAME));
 
@@ -380,6 +415,16 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
+    it('THEN a project has one board again, with no order and no way off the screen', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const columns = await columnNames('board');
+
+      expect(error).toBeUndefined();
+      expect(columns).not.toContain('position');
+      expect(columns).not.toContain('archived_at');
+      expect(await checkConstraint('board_one_per_project')).toContain('UNIQUE');
+    });
+
     it('THEN a place may hold more than one set of notes or checklist again', async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
@@ -1054,7 +1099,8 @@ describe('GIVEN the migration set', () => {
     it('THEN every subcategory becomes a category, and the assets move into it', async () => {
       // Back past the steps that came after the tree as well: one block of
       // each kind, the Overview's blocks, tabs, linking assets, and letting a
-      // name wait, which depends on the index the tree made.
+      // name wait, which depends on the index the tree made — and many boards.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1130,7 +1176,9 @@ describe('GIVEN the migration set', () => {
    */
   describe('WHEN groups written before assets could be linked are migrated', () => {
     it('THEN each says about linking assets what it said about changing them', async () => {
-      // Back past tabs, the Overview's blocks and one of each, which came after.
+      // Back past tabs, the Overview's blocks, one of each and many boards, which
+      // came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1199,7 +1247,9 @@ describe('GIVEN the migration set', () => {
     const VIEWERS = '00000000-0000-4000-8000-00000000a905';
 
     beforeAll(async () => {
-      // Past the Overview's blocks and one of each too, which came after tabs.
+      // Past the Overview's blocks, one of each and many boards too, which came
+      // after tabs.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1332,7 +1382,8 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
-      // Past one of each too, which came after.
+      // Past one of each and many boards too, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
@@ -1402,6 +1453,8 @@ describe('GIVEN the migration set', () => {
     const SECOND_LIST = '00000000-0000-4000-8000-0000000000e4';
 
     beforeAll(async () => {
+      // Past many boards, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {

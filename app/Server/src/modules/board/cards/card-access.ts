@@ -2,6 +2,7 @@ import type { Database, DatabaseTransaction } from '@lpm/database';
 
 import type { RequestActor } from '../../../cqrs/request-context.js';
 import {
+  BoardNotFoundError,
   CardNotFoundError,
   CardProjectArchivedError,
   ForbiddenError,
@@ -29,6 +30,7 @@ export interface WritableCard {
   readonly projectArchivedAt: Date | null;
   readonly wipIsAdvisory: boolean;
   readonly listId: string;
+  /** The board the card is on, which is the board its list is on. */
   readonly boardId: string;
   /** The stamp a move keeps or clears, rather than one it writes afresh. */
   readonly closedAt: Date | null;
@@ -69,6 +71,14 @@ export async function loadWritableCard(
 }
 
 /**
+ * A project something is about to be written to, with no card in it yet.
+ *
+ * No board: a project has several, and which one a write lands on is said by
+ * the list it names — see `loadListInProject`.
+ */
+export type WritableProject = Omit<WritableCard, 'id' | 'listId' | 'boardId' | 'closedAt'>;
+
+/**
  * The project a card is about to be created in, checked the same way.
  *
  * Shares the visibility rule with `loadWritableCard` so a person cannot create a
@@ -77,7 +87,7 @@ export async function loadWritableCard(
 export async function loadWritableProject(
   request: CardAccessRequest,
   projectId: string,
-): Promise<Omit<WritableCard, 'id' | 'listId' | 'closedAt'>> {
+): Promise<WritableProject> {
   return loadProject(request, projectId, 'write');
 }
 
@@ -90,7 +100,7 @@ export async function loadWritableProject(
 export async function loadReadableProject(
   request: CardAccessRequest,
   projectId: string,
-): Promise<Omit<WritableCard, 'id' | 'listId' | 'closedAt'>> {
+): Promise<WritableProject> {
   return loadProject(request, projectId, 'read');
 }
 
@@ -98,12 +108,11 @@ async function loadProject(
   request: CardAccessRequest,
   projectId: string,
   needed: AccessLevel,
-): Promise<Omit<WritableCard, 'id' | 'listId' | 'closedAt'>> {
+): Promise<WritableProject> {
   const { database, actor } = request;
 
   const project = await database
     .selectFrom('project')
-    .innerJoin('board', 'board.projectId', 'project.id')
     .select([
       'project.accountId as accountId',
       'project.id as projectId',
@@ -111,7 +120,6 @@ async function loadProject(
       'project.code as projectCode',
       'project.archivedAt as projectArchivedAt',
       'project.wipIsAdvisory as wipIsAdvisory',
-      'board.id as boardId',
     ])
     .select(reachedLevel(request).as('reached'))
     .where('project.id', '=', projectId)
@@ -162,6 +170,40 @@ export async function loadListOnBoard(
   return list;
 }
 
+export interface ProjectListRow extends BoardListRow {
+  readonly boardId: string;
+}
+
+/**
+ * A list on any of a project's boards in use, and which board that is.
+ *
+ * What a new card is created in: the list says the board, so a card can be
+ * written straight onto a sprint board without a second field to disagree with
+ * it. Still scoped to the project, which is what stops a valid-looking id from
+ * somebody else's project being accepted.
+ */
+export async function loadListInProject(
+  database: Database | DatabaseTransaction,
+  projectId: string,
+  listId: string,
+): Promise<ProjectListRow> {
+  const list = await database
+    .selectFrom('list')
+    .innerJoin('board', 'board.id', 'list.boardId')
+    .select(['list.id', 'list.name', 'list.wipLimit', 'list.boardId'])
+    .where('list.id', '=', listId)
+    .where('list.archivedAt', 'is', null)
+    .where('board.projectId', '=', projectId)
+    .where('board.archivedAt', 'is', null)
+    .executeTakeFirst();
+
+  if (list === undefined) {
+    throw new ListNotOnBoardError();
+  }
+
+  return list;
+}
+
 /** Open cards in a list, which is what a work-in-progress limit counts. */
 export async function countOpenCards(
   database: Database | DatabaseTransaction,
@@ -183,7 +225,10 @@ function selectCardWithProject(request: CardAccessRequest) {
   const query = database
     .selectFrom('card')
     .innerJoin('project', 'project.id', 'card.projectId')
-    .innerJoin('board', 'board.projectId', 'project.id')
+    // Through the list, because the board a card is on is the board its list
+    // is on — and joining boards by project would be one row per board.
+    .innerJoin('list', 'list.id', 'card.listId')
+    .innerJoin('board', 'board.id', 'list.boardId')
     .select([
       'card.id as id',
       'card.accountId as accountId',
@@ -207,9 +252,15 @@ export interface WritableBoard {
   readonly accountId: string;
   readonly projectId: string;
   readonly boardId: string;
+  readonly boardName: string;
 }
 
-/** A board the caller may change, checked the way a card is. */
+/**
+ * A board in use that the caller may change, checked the way a card is.
+ *
+ * A removed board is not found: nothing is put on one, and nothing about one
+ * is changed, because nobody can see it to have meant to.
+ */
 export async function loadWritableBoard(
   request: CardAccessRequest,
   boardId: string,
@@ -221,16 +272,18 @@ export async function loadWritableBoard(
       'project.accountId as accountId',
       'project.id as projectId',
       'board.id as boardId',
+      'board.name as boardName',
       'project.archivedAt as projectArchivedAt',
     ])
     .select(reachedLevel(request).as('reached'))
     .where('board.id', '=', boardId)
+    .where('board.archivedAt', 'is', null)
     .where('project.accountId', '=', request.actor.accountId)
     .where(canReachProject(request))
     .executeTakeFirst();
 
   if (board === undefined) {
-    throw new ProjectNotFoundError();
+    throw new BoardNotFoundError();
   }
 
   if (board.projectArchivedAt !== null) {
@@ -242,7 +295,7 @@ export async function loadWritableBoard(
   return board;
 }
 
-export interface WritableList extends WritableBoard {
+export interface WritableList extends Omit<WritableBoard, 'boardName'> {
   readonly listId: string;
 }
 
@@ -265,6 +318,7 @@ export async function loadWritableList(
     .select(reachedLevel(request).as('reached'))
     .where('list.id', '=', listId)
     .where('list.archivedAt', 'is', null)
+    .where('board.archivedAt', 'is', null)
     .where('project.accountId', '=', request.actor.accountId)
     .where(canReachProject(request))
     .executeTakeFirst();

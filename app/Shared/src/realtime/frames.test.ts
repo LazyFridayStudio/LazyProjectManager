@@ -65,6 +65,22 @@ describe('GIVEN an event that has just been recorded', () => {
     });
   });
 
+  describe('WHEN it is about a board', () => {
+    it('THEN the board and any open card go stale, because the card names its board', () => {
+      expect([...getScopesForEvent('board.boardUpdated')]).toEqual(['board', 'card']);
+    });
+  });
+
+  describe('WHEN a card changes board', () => {
+    it('THEN it is a card moving, and the sidebar counts it as one', () => {
+      expect([...getScopesForEvent('board.cardChangedBoard')]).toEqual([
+        'board',
+        'card',
+        'projects',
+      ]);
+    });
+  });
+
   describe('WHEN it is about the project itself', () => {
     it('THEN the launcher goes stale', () => {
       expect([...getScopesForEvent('projects.projectArchived')]).toEqual(['projects']);
