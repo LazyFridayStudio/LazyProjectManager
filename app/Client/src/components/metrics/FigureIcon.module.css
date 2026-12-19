@@ -1,0 +1,31 @@
+/*
+ * A figure's mark, on a square of its family's hue. Audience figures are warm,
+ * reception figures cool; the hue is set once here and everything inside the
+ * square reads it.
+ */
+.mark {
+  --family: var(--color-accent);
+
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-tag);
+  color: var(--family);
+  background: color-mix(in srgb, var(--family) 16%, transparent);
+}
+
+.mark[data-family='reception'] {
+  --family: var(--color-secondary);
+}
+
+.mark[data-size='small'] {
+  width: 22px;
+  height: 22px;
+}
+
+.mark[data-size='large'] {
+  width: 40px;
+  height: 40px;
+}

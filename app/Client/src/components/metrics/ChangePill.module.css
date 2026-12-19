@@ -1,0 +1,49 @@
+/* The window wraps under the pill when a tile is too narrow for both on a line. */
+.change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+/* In a tile's corner: the pill, and its window under it, both held to the right. */
+.change[data-layout='under'] {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  background: var(--hover-row);
+}
+
+.pill[data-tone='good'] {
+  color: var(--color-ok);
+  background: color-mix(in srgb, var(--color-ok) 14%, transparent);
+}
+
+.pill[data-tone='bad'] {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+}
+
+.arrow {
+  flex: none;
+}
+
+.window {
+  white-space: nowrap;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}

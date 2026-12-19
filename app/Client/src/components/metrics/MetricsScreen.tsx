@@ -1,5 +1,5 @@
 import type { MetricsView } from '@lpm/shared';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
@@ -103,22 +103,18 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
           {view.metrics.length === 0 ? (
             <Empty canManage={view.canManage} />
           ) : (
-            <>
-              {view.steamKey === null && <NoKey slug={slug} canManage={view.canManage} />}
-
-              <ul className={styles.grid} aria-label="Tracked items">
-                {sortMetrics(view.metrics, order).map((metric) => (
-                  <li key={metric.id} className={styles.cell}>
-                    <MetricTile
-                      metric={metric}
-                      onOpen={() => {
-                        setOpened(metric.id);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ul className={styles.grid} aria-label="Tracked items">
+              {sortMetrics(view.metrics, order).map((metric) => (
+                <li key={metric.id} className={styles.cell}>
+                  <MetricTile
+                    metric={metric}
+                    onOpen={() => {
+                      setOpened(metric.id);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 
@@ -157,33 +153,6 @@ function Empty({ canManage }: { canManage: boolean }): React.JSX.Element {
       {canManage
         ? 'Nothing tracked yet. Press + and paste the Steam Workshop links of what this project has put out — each one is read every hour from then on, and the history starts the day it is added.'
         : 'Nothing tracked yet. A lead on the project can add its Steam Workshop items here.'}
-    </p>
-  );
-}
-
-/**
- * Said once, above the tiles, rather than on every one of them.
- *
- * Steam gives subscribers, favourites and visitors to anybody who asks, and
- * keeps likes, comments and awards for whoever shows a key. Without one those
- * figures are not missing so much as never asked for, and the way to have them
- * is one paste in settings.
- */
-function NoKey({ slug, canManage }: { slug: string; canManage: boolean }): React.JSX.Element {
-  return (
-    <p className={styles.note}>
-      Likes, dislikes, comments and awards need a Steam Web API key.{' '}
-      {canManage ? (
-        <>
-          Add one in{' '}
-          <Link to="/p/$slug/settings" params={{ slug }} className={styles.noteLink}>
-            the project&apos;s settings
-          </Link>
-          , under Metrics.
-        </>
-      ) : (
-        'A lead on the project can add one in its settings.'
-      )}
     </p>
   );
 }

@@ -1,0 +1,122 @@
+import type { FigurePoint } from '@lpm/shared';
+import { useId } from 'react';
+
+import { joinClassNames } from '../../lib/join-class-names.js';
+import styles from './Charts.module.css';
+
+/** Room left above and below the line, so its thickness is never cut off at an edge. */
+const INSET = 10;
+
+/**
+ * The shape of a figure and nothing else: a line, the ground under it faded
+ * out, and a dot on today.
+ *
+ * Plain SVG rather than the chart kit's, because an opened item has one under
+ * every figure and each is a few dozen pixels tall: no axis, no pointer,
+ * nothing to measure, so none of a whole chart's machinery nine times over.
+ * Drawn in `currentColor`, so whatever holds it decides the hue.
+ *
+ * Placed along the days rather than evenly, so a week Steam could not be asked
+ * reads as a straight stretch rather than as nothing happening very quickly.
+ *
+ * A single reading is drawn as a dashed level with today's dot at its end: the
+ * start of a line rather than an empty strip, which reads as a chart that
+ * failed.
+ */
+export function Sparkline({
+  points,
+  label,
+  className,
+}: {
+  points: readonly FigurePoint[];
+  /** What it shows, for somebody who cannot see it. Left out, it is hidden from them. */
+  label?: string;
+  className?: string;
+}): React.JSX.Element {
+  const gradient = `spark${useId().replaceAll(/[^A-Za-z0-9]/g, '')}`;
+  const placed = place(points);
+  const last = placed.at(-1);
+  const isLine = placed.length >= 2;
+  const line = placed.map(
+    ([across, down], index) => `${index === 0 ? 'M' : 'L'}${fix(across)},${fix(down)}`,
+  );
+  const area = isLine
+    ? `${line.join('')}L${fix(last?.[0] ?? 100)},100L${fix(placed[0]?.[0] ?? 0)},100Z`
+    : '';
+
+  return (
+    <span
+      className={joinClassNames(styles.spark, className)}
+      {...(label === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
+    >
+      <svg className={styles.sparkSvg} viewBox="0 0 100 100" preserveAspectRatio="none">
+        {isLine ? (
+          <>
+            <defs>
+              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="currentColor" stopOpacity={0.3} />
+                <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <path d={area} fill={`url(#${gradient})`} />
+            <path
+              d={line.join('')}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        ) : (
+          <path
+            className={styles.sparkLevel}
+            d="M0,50L100,50"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeDasharray="3 4"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+
+      {last !== undefined && (
+        // A dot of its own rather than a circle in the drawing: the drawing is
+        // stretched to whatever shape it is given, and a stretched circle is an
+        // egg.
+        <span
+          className={styles.sparkDot}
+          style={{ left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` }}
+        />
+      )}
+    </span>
+  );
+}
+
+/** Each point as a place in a hundred-unit box: across by its day, up by its value. */
+function place(points: readonly FigurePoint[]): [number, number][] {
+  if (points.length === 1) {
+    return [[100, 50]];
+  }
+
+  const times = points.map((point) => Date.parse(`${point.day}T00:00:00Z`));
+  const values = points.map((point) => point.value);
+  const firstTime = Math.min(...times);
+  const timeSpan = Math.max(...times) - firstTime || 1;
+  const lowest = Math.min(...values);
+  const valueSpan = Math.max(...values) - lowest;
+
+  return points.map((point, index) => [
+    (((times[index] ?? firstTime) - firstTime) / timeSpan) * 100,
+    // A figure that never moved is a level line through the middle, not one
+    // pressed flat along the bottom as if it were nothing.
+    valueSpan === 0 ? 50 : INSET + (1 - (point.value - lowest) / valueSpan) * (100 - INSET * 2),
+  ]);
+}
+
+/** Two places is finer than any screen draws a forty-pixel strip at. */
+function fix(value: number): string {
+  return value.toFixed(2);
+}

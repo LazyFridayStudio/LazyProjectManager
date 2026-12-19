@@ -5,31 +5,38 @@ import {
   type MetricSummary,
 } from '@lpm/shared';
 
-import {
-  describeWindow,
-  formatChange,
-  formatFigure,
-  toneOfChange,
-} from '../../logic/metrics/format-figures.js';
-import { FigureTrend } from '../charts/FigureLine.js';
+import { formatCompact, formatFigure } from '../../logic/metrics/format-figures.js';
+import { Sparkline } from '../charts/Sparkline.js';
+import { ChangePill } from './ChangePill.js';
+import { FigureMark } from './FigureIcon.js';
 import styles from './MetricTile.module.css';
 
 /**
- * The figures a tile names under its line, when its reading has them.
+ * The figures a tile shows under its line, the first three the reading has.
  *
- * The three a person glances at after the headline. The lifetime counts are
- * left for the opened panel: beside the current ones they read as a second,
- * bigger number for the same thing.
+ * In the order somebody looks for them after the headline. Without a Steam key
+ * there are no likes, and the lifetime count fills the gap rather than leaving
+ * a hole in the row.
  */
-const FIGURES_UNDER_THE_LINE: readonly MetricFigure[] = ['favourites', 'visitors', 'likes'];
+const STRIP: readonly MetricFigure[] = [
+  'favourites',
+  'visitors',
+  'likes',
+  'lifetimeSubscribers',
+  'comments',
+];
+
+const STRIP_LENGTH = 3;
 
 /**
  * One tracked item on the Metrics tab.
  *
- * Its picture, its name, the one number it is summed up by, how far that moved
- * this week, and the shape of its month. Everything else is a press away: the
- * whole tile is the button that opens it, because a card-sized target that only
- * answers on its title is how a grid of these comes to feel broken.
+ * Its picture with its name across the foot of it, the number it is summed up
+ * by and how far that moved this week, the shape of its month, a row of the
+ * other figures it has, and — once a key gives votes — how liked it is.
+ * Everything else is a press away: the whole tile is the button that opens it,
+ * because a card-sized target that only answers on its title is how a grid of
+ * these comes to feel broken.
  */
 export function MetricTile({
   metric,
@@ -42,58 +49,45 @@ export function MetricTile({
 
   return (
     <button type="button" className={styles.tile} aria-label={metric.title} onClick={onOpen}>
-      <Picture metric={metric} />
-
-      <span className={styles.title}>{metric.title}</span>
-
-      <span className={styles.headline}>
-        <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
-        <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
-        <WeekChange metric={metric} />
+      <span className={styles.banner}>
+        <Picture metric={metric} />
+        <span className={styles.title}>{metric.title}</span>
       </span>
 
-      {metric.trend.length >= 2 ? (
-        <FigureTrend
-          points={metric.trend}
-          label={`${describeMetricFigure(headline)} over the last month`}
-        />
-      ) : (
-        // Said rather than left blank: an empty strip where the other tiles
-        // have a line reads as a chart that failed.
-        <span className={styles.noLine}>The line starts once it has been read on two days.</span>
-      )}
-
-      <span className={styles.others}>
-        {figuresUnderTheLine(metric).map((figure) => (
-          <span key={figure} className={styles.other}>
-            <span className={styles.otherValue}>{formatFigure(metric.figures[figure])}</span>{' '}
-            {describeMetricFigure(figure).toLowerCase()}
+      <span className={styles.content}>
+        <span className={styles.headline}>
+          <FigureMark figure={headline} size="large" />
+          <span className={styles.headlineText}>
+            <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
+            <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
           </span>
-        ))}
-      </span>
-
-      {metric.lastFailure !== null && (
-        <span className={styles.failure} title={metric.lastFailure.reason}>
-          Not read since the last try: {metric.lastFailure.reason}
+          <ChangePill change={metric.weekChange} figure={headline} days={7} layout="under" />
         </span>
-      )}
+
+        <MonthLine metric={metric} />
+        <Strip metric={metric} />
+        <Approval metric={metric} />
+
+        {metric.lastFailure !== null && (
+          <span className={styles.failure} title={metric.lastFailure.reason}>
+            Not read since the last try: {metric.lastFailure.reason}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
 
 /**
- * The item's preview, or its name where the picture would be.
+ * The item's preview, or a wash of the app's two hues where it would be.
  *
- * The name rather than nothing, for the reason a project tile does it: a blank
- * panel reads as a picture that failed to load.
+ * Not the name again, as the first version drew it: the name is already laid
+ * across the foot of the banner, and a blank panel reads as a picture that
+ * failed to load.
  */
 function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
   if (metric.pictureUrl === null) {
-    return (
-      <span className={styles.picture} aria-hidden>
-        {metric.title}
-      </span>
-    );
+    return <span className={styles.noPicture} aria-hidden />;
   }
 
   return (
@@ -109,23 +103,86 @@ function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
   );
 }
 
-/** How far the headline moved this week, in the colour of which way. */
-function WeekChange({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
-  const change = metric.weekChange;
-
-  if (change === null) {
-    return null;
+/**
+ * The headline's last month, or where it will start.
+ *
+ * Steam keeps no history, so an item tracked today has one point: drawn as the
+ * dot the line will grow from, and named, so it is not taken for a chart with
+ * nothing in it.
+ */
+function MonthLine({ metric }: { metric: MetricSummary }): React.JSX.Element {
+  if (metric.trend.length >= 2) {
+    return <Sparkline points={metric.trend} className={styles.line} />;
   }
 
   return (
-    <span className={styles.change} data-tone={toneOfChange(change.change)}>
-      {formatChange(change.change)}
-      <span className={styles.changeWindow}>{describeWindow(change, 7)}</span>
+    <span className={styles.firstDay}>
+      <Sparkline points={metric.trend} className={styles.line} />
+      <span className={styles.firstDayNote}>
+        {metric.trend.length === 0 ? 'Waiting for its first reading' : 'Day 1 of tracking'}
+      </span>
     </span>
   );
 }
 
-/** The figures under the line that this reading has. */
-function figuresUnderTheLine(metric: MetricSummary): MetricFigure[] {
-  return FIGURES_UNDER_THE_LINE.filter((figure) => metric.figures[figure] !== undefined);
+/** Three of the other figures, each with its mark, as short as it reads. */
+function Strip({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
+  const figures = STRIP.filter((figure) => metric.figures[figure] !== undefined).slice(
+    0,
+    STRIP_LENGTH,
+  );
+
+  if (figures.length === 0) {
+    return null;
+  }
+
+  return (
+    <span className={styles.strip}>
+      {figures.map((figure) => (
+        <span
+          key={figure}
+          className={styles.stat}
+          // The whole count, for whoever wants more than `15.3K`.
+          title={`${formatFigure(metric.figures[figure])} ${describeMetricFigure(figure).toLowerCase()}`}
+        >
+          <FigureMark figure={figure} size="small" />
+          <span className={styles.statText}>
+            <span className={styles.statValue}>{formatCompact(metric.figures[figure])}</span>
+            <span className={styles.statLabel}>{describeMetricFigure(figure)}</span>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * How liked it is: the share of votes that were up, and a bar split the same.
+ *
+ * Only once a Steam key has given it votes, and only with some to share out —
+ * a bar of nothing reads as nobody liking it.
+ */
+function Approval({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
+  const { likes, dislikes } = metric.figures;
+
+  if (likes === undefined || dislikes === undefined || likes + dislikes === 0) {
+    return null;
+  }
+
+  const votes = likes + dislikes;
+
+  return (
+    <span className={styles.approval}>
+      <span className={styles.approvalHead}>
+        <span>
+          <span className={styles.approvalShare}>{Math.round((likes / votes) * 100)}%</span> liked
+        </span>
+        <span className={styles.approvalVotes}>{formatCompact(votes)} votes</span>
+      </span>
+      <span className={styles.approvalBar}>
+        {likes > 0 && <span className={styles.approvalUp} style={{ flexGrow: likes }} />}
+        {dislikes > 0 && <span className={styles.approvalDown} style={{ flexGrow: dislikes }} />}
+      </span>
+    </span>
+  );
 }

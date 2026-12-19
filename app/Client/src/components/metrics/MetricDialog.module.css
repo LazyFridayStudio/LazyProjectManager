@@ -73,28 +73,11 @@
   color: var(--color-accent);
 }
 
-.close {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+/* Taking it off the tab, and closing: together in the corner, close last. */
+.headActions {
+  display: flex;
+  gap: 6px;
   flex-shrink: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-tag);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.close:hover {
-  background: var(--hover-row);
-  color: var(--color-text);
-}
-
-.close:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
 }
 
 .failure {
@@ -108,116 +91,93 @@
   color: var(--color-danger);
 }
 
-/* A tile per figure, as many to a row as fit, the way the app it was asked after lays them. */
-.figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-}
+/*
+ * The picked figure and its chart, washed in its family's hue so it is plain
+ * which tile below it belongs to.
+ */
+.picked {
+  --family: var(--color-accent);
 
-.figure {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-tag);
-  background: var(--color-surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.figure:hover {
-  background: var(--hover-tile);
-}
-
-.figure:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* Lit, so it is plain which figure the chart below is of. */
-.figurePicked {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
-}
-
-.figureLabel {
-  font-size: var(--font-size-micro);
-  color: var(--color-text-muted);
-}
-
-.figureValue {
-  font-family: var(--font-heading);
-  font-size: var(--font-size-h3);
-  line-height: 1.1;
-}
-
-.figureNote {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-micro);
-  color: var(--color-text-faint);
-}
-
-.figureNote[data-tone='up'],
-.chartMeta[data-tone='up'] {
-  color: var(--color-ok);
-}
-
-.figureNote[data-tone='down'],
-.chartMeta[data-tone='down'] {
-  color: var(--color-danger);
-}
-
-.chart {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-panel);
-  background: var(--color-surface);
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--family) 9%, transparent), transparent 55%),
+    var(--color-surface);
 }
 
-.chartHead {
+.picked[data-family='reception'],
+.figure[data-family='reception'] {
+  --family: var(--color-secondary);
+}
+
+.pickedHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 12px 14px;
 }
 
-.chartTitle {
-  margin: 0;
-  font-size: var(--font-size-h3);
-}
-
-.chartMeta {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.ranges {
+.pickedFigure {
   display: flex;
-  gap: 4px;
-  margin-left: auto;
+  flex-direction: column;
+  margin-right: auto;
+}
+
+.pickedLabel {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  font-weight: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+/* The one number on the panel meant to be read from across the room. */
+.pickedValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-display);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text-strong);
+}
+
+.pickedChanges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* How far back, as one control in three parts rather than three buttons. */
+.ranges {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-panel);
 }
 
 .range {
-  padding: 3px 10px;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-tag);
+  padding: 3px 12px;
+  border: none;
+  border-radius: 999px;
   background: none;
   color: var(--color-text-muted);
   font: inherit;
   font-size: var(--font-size-small);
   cursor: pointer;
+  transition:
+    background var(--motion-hint) var(--motion-ease),
+    color var(--motion-hint) var(--motion-ease);
 }
 
 .range:hover {
-  background: var(--hover-row);
   color: var(--color-text);
 }
 
@@ -227,19 +187,115 @@
 }
 
 .rangePicked {
-  border-color: var(--color-accent);
-  color: var(--color-text);
+  color: var(--color-text-strong);
+  background: color-mix(in srgb, var(--family) 22%, var(--color-surface));
 }
 
-.empty {
+/* As tall as the chart it stands in for, so picking a figure does not jump the panel. */
+.waiting {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  color: var(--family);
+}
+
+.waitingLine {
+  height: 60px;
+}
+
+.waitingNote {
   margin: 0;
-  padding: 28px 0;
   text-align: center;
   font-size: var(--font-size-small);
   color: var(--color-text-faint);
 }
 
-.footing {
+/* A tile per figure, as many to a row as fit. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+}
+
+.figure {
+  --family: var(--color-accent);
+
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 12px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-hint) var(--motion-ease),
+    background var(--motion-hint) var(--motion-ease);
+}
+
+.figure:hover {
+  border-color: color-mix(in srgb, var(--family) 50%, var(--color-divider));
+}
+
+.figure:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Lit in its family's hue, so it is plain which figure the chart above is of. */
+.figurePicked {
+  border-color: var(--family);
+  background: color-mix(in srgb, var(--family) 10%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px var(--family);
+}
+
+.figureTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.figureLabel {
+  font-size: var(--font-size-small);
+  line-height: 1.2;
+  color: var(--color-text-muted);
+}
+
+.figureValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-text-strong);
+}
+
+.figureLine {
+  height: 30px;
+  margin-top: auto;
+  color: var(--family);
+}
+
+/*
+ * A phone. The thumbnail goes, so the name has the width to be read: the tile
+ * that was pressed to get here showed the picture already. The two changes sit
+ * in a row under the number rather than in a column off to the right of it.
+ */
+@media (max-width: 560px) {
+  .picture {
+    display: none;
+  }
+
+  .pickedChanges {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+  }
 }

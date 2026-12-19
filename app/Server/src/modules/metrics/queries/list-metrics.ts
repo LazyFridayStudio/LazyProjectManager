@@ -8,6 +8,7 @@ import {
   shiftDay,
   workshopItemUrl,
   type MetricReading,
+  type MetricSource,
   type MetricSummary,
   type MetricsView,
 } from '@lpm/shared';
@@ -136,40 +137,55 @@ async function loadSummaries(
     since: shiftDay(request.today, -TILE_WINDOW_DAYS),
   });
 
-  return metrics.map((metric) => {
-    const history = readings.get(metric.id) ?? [];
-    const headline = headlineFigureOf(metric.source);
+  return metrics.map((metric) => toSummary(metric, readings.get(metric.id) ?? [], request.today));
+}
 
-    return {
-      id: metric.id,
-      source: metric.source,
-      externalId: metric.externalId,
-      title: metric.title,
-      pictureUrl: metric.pictureUrl,
-      url: workshopItemUrl(metric.externalId),
-      trackedAt: metric.createdAt.toISOString(),
-      readAt: metric.readAt?.toISOString() ?? null,
-      // Recorded and cleared together, so either being set says there is one.
-      lastFailure:
-        metric.failedAt === null || metric.failure === null
-          ? null
-          : { at: metric.failedAt.toISOString(), reason: metric.failure },
-      figures: readFigures(metric.figures),
-      trend: [...seriesOf(history, headline)],
-      weekChange: changeOver({
-        readings: history,
-        figure: headline,
-        days: 7,
-        today: request.today,
-      }),
-      monthChange: changeOver({
-        readings: history,
-        figure: headline,
-        days: TILE_WINDOW_DAYS,
-        today: request.today,
-      }),
-    };
-  });
+/** The columns of a tracked item that its tile is drawn from. */
+interface MetricRow {
+  readonly id: string;
+  readonly source: MetricSource;
+  readonly externalId: string;
+  readonly title: string;
+  readonly pictureUrl: string | null;
+  readonly figures: unknown;
+  readonly createdAt: Date;
+  readonly readAt: Date | null;
+  readonly failedAt: Date | null;
+  readonly failure: string | null;
+}
+
+/** One tracked item as its tile draws it: its row, and the month of readings behind it. */
+function toSummary(
+  metric: MetricRow,
+  history: readonly MetricReading[],
+  today: string,
+): MetricSummary {
+  const headline = headlineFigureOf(metric.source);
+
+  return {
+    id: metric.id,
+    source: metric.source,
+    externalId: metric.externalId,
+    title: metric.title,
+    pictureUrl: metric.pictureUrl,
+    url: workshopItemUrl(metric.externalId),
+    trackedAt: metric.createdAt.toISOString(),
+    readAt: metric.readAt?.toISOString() ?? null,
+    // Recorded and cleared together, so either being set says there is one.
+    lastFailure:
+      metric.failedAt === null || metric.failure === null
+        ? null
+        : { at: metric.failedAt.toISOString(), reason: metric.failure },
+    figures: readFigures(metric.figures),
+    trend: [...seriesOf(history, headline)],
+    weekChange: changeOver({ readings: history, figure: headline, days: 7, today }),
+    monthChange: changeOver({
+      readings: history,
+      figure: headline,
+      days: TILE_WINDOW_DAYS,
+      today,
+    }),
+  };
 }
 
 /** Every item's readings from `since` on, oldest first, by item. */

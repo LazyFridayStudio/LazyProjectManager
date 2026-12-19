@@ -11,8 +11,6 @@ import { XAxis } from './bklit/charts/x-axis.js';
 import { ChartRoot } from './ChartRoot.js';
 import styles from './Charts.module.css';
 
-const LINE = 'var(--color-accent)';
-
 /**
  * A day as the chart's axis reads one: local midnight, so the axis labels the
  * day the server meant rather than the one before it for anybody west of UTC.
@@ -34,15 +32,18 @@ function toData(points: readonly FigurePoint[]): Record<string, unknown>[] {
 export function FigureChart({
   points,
   label,
+  color = 'var(--color-accent)',
 }: {
   points: readonly FigurePoint[];
   /** What the figure is called: the tooltip's row and the picture's description. */
   label: string;
+  /** The line's colour, as a token: the hue the figure is marked in elsewhere. */
+  color?: string;
 }): React.JSX.Element {
   const data = useMemo(() => toData(points), [points]);
   const lessMotion = prefersLessMotion();
   const rowsFor = (point: Record<string, unknown>): TooltipRow[] => [
-    { color: LINE, label, value: Number(point.value) },
+    { color, label, value: Number(point.value) },
   ];
 
   return (
@@ -55,50 +56,19 @@ export function FigureChart({
           margin={{ top: 12, right: 8, bottom: 30, left: 8 }}
           animationDuration={lessMotion ? 0 : undefined}
           yDomainTween={!lessMotion}
+          // Fitted to the readings rather than standing on zero: a mod with
+          // fifteen thousand subscribers that gained two thousand this month
+          // is a climb, and on an axis from zero it is a level line near the
+          // top. The pointer reads the real figure for any day.
+          yFitsData
           // bklit takes every touch for its crosshair, which on a phone makes
           // the panel impossible to scroll past the chart.
           style={{ touchAction: 'pan-y' }}
         >
           <Grid horizontal numTicksRows={4} />
-          <Line dataKey="value" stroke={LINE} curve={curveMonotoneX} fadeEdges={false} />
+          <Line dataKey="value" stroke={color} curve={curveMonotoneX} fadeEdges={false} />
           <XAxis numTicks={Math.min(5, points.length)} />
           <ChartTooltip rows={rowsFor} showDatePill={false} />
-        </LineChart>
-      </div>
-    </ChartRoot>
-  );
-}
-
-/**
- * The same line with nothing around it, for a tile: the shape of the last month
- * and no more.
- *
- * Nothing to point at, since the whole tile is the button that opens the chart
- * that has one. It takes no pointer, so pressing anywhere on the tile opens it.
- */
-export function FigureTrend({
-  points,
-  label,
-}: {
-  points: readonly FigurePoint[];
-  label: string;
-}): React.JSX.Element {
-  const data = useMemo(() => toData(points), [points]);
-  const lessMotion = prefersLessMotion();
-
-  return (
-    <ChartRoot className={styles.trendRoot}>
-      <div role="img" aria-label={describeLine(points, label)}>
-        <LineChart
-          data={data}
-          className={styles.trend}
-          aspectRatio=""
-          margin={{ top: 4, right: 4, bottom: 4, left: 4 }}
-          animationDuration={lessMotion ? 0 : undefined}
-          yDomainTween={false}
-          style={{ pointerEvents: 'none' }}
-        >
-          <Line dataKey="value" stroke={LINE} curve={curveMonotoneX} fadeEdges={false} />
         </LineChart>
       </div>
     </ChartRoot>

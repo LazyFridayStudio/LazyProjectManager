@@ -1,12 +1,12 @@
 /*
- * A tracked item, as the launcher draws a project: a framed tile, its picture
- * across the top, and what it is doing under it.
+ * A tracked item: its picture across the top with its name laid over the foot
+ * of it, and what it is doing underneath.
  */
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  padding: 0;
+  overflow: hidden;
   box-sizing: border-box;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-panel);
@@ -16,10 +16,15 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color var(--motion-hint) var(--motion-ease),
+    box-shadow var(--motion-hint) var(--motion-ease),
+    transform var(--motion-hint) var(--motion-ease);
 }
 
 .tile:hover {
-  background: var(--hover-tile);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-divider));
+  box-shadow: var(--shadow-md);
 }
 
 .tile:focus-visible {
@@ -27,102 +32,225 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* 16:9, the shape every picture in the product is given. */
-.picture {
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  display: grid;
-  place-items: center;
-  padding: 10px;
-  box-sizing: border-box;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-tag);
-  object-fit: cover;
-  font-family: var(--font-heading);
-  font-size: var(--font-size-h3);
-  text-align: center;
-  overflow-wrap: anywhere;
-  color: var(--color-text-strong);
+/* Lifted a little under the pointer, for whoever has not asked things to keep still. */
+@media (prefers-reduced-motion: no-preference) {
+  .tile:hover {
+    transform: translateY(-2px);
+  }
+
+  .tile:hover .picture {
+    transform: scale(1.04);
+  }
 }
 
-img.picture {
-  padding: 0;
+/* 16:9, the shape every picture in the product is given. */
+.banner {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-panel);
+}
+
+/* Faded into the tile at its foot, so the name laid there reads over any picture. */
+.banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 48%,
+    color-mix(in srgb, var(--color-surface) 70%, transparent) 78%,
+    var(--color-surface) 100%
+  );
+  pointer-events: none;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--motion-hint) var(--motion-ease);
+}
+
+.noPicture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(
+      circle at 20% 25%,
+      color-mix(in srgb, var(--color-accent) 80%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 85% 30%,
+      color-mix(in srgb, var(--color-secondary) 75%, transparent),
+      transparent 65%
+    ),
+    var(--color-panel);
 }
 
 .title {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  right: 14px;
+  bottom: 8px;
   font-family: var(--font-heading);
   font-size: var(--font-size-h3);
+  font-weight: 600;
   line-height: 1.2;
+  color: var(--color-text-strong);
+  text-shadow: 0 1px 3px var(--color-surface);
+  overflow: hidden;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 12px;
+  padding: 6px 14px 14px;
 }
 
 .headline {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
+}
+
+.headlineText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
 }
 
 .headlineValue {
   font-family: var(--font-heading);
-  font-size: var(--font-size-h2);
+  font-size: var(--font-size-title);
+  font-weight: 600;
   line-height: 1.05;
+  color: var(--color-text-strong);
 }
 
 .headlineLabel {
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.line {
+  height: 52px;
+  color: var(--color-accent);
+}
+
+.firstDay {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.firstDayNote {
+  align-self: flex-end;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+/* Three figures side by side, ruled off from the line above them. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-hairline);
+}
+
+/*
+ * The mark and the count on a line, the name under both: a third of a tile is
+ * narrow, and "Lifetime subscribers" needs all of it.
+ */
+.stat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  /* Rows from the top, so a neighbour whose name takes two lines does not push this count down. */
+  align-content: start;
+  gap: 4px 7px;
+  min-width: 0;
+}
+
+.statText {
+  display: contents;
+}
+
+.statValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text-strong);
+}
+
+.statLabel {
+  grid-column: 1 / -1;
+  font-size: var(--font-size-micro);
+  line-height: 1.25;
   color: var(--color-text-muted);
 }
 
-/* Held to the right, so a column of tiles reads its changes down one edge. */
-.change {
-  margin-left: auto;
+.approval {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.approvalHead {
   display: flex;
   align-items: baseline;
-  gap: 5px;
-  font-family: var(--font-mono);
+  justify-content: space-between;
+  gap: 8px;
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
 }
 
-.change[data-tone='up'] {
-  color: var(--color-ok);
+.approvalShare {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: var(--color-text-strong);
 }
 
-.change[data-tone='down'] {
-  color: var(--color-danger);
-}
-
-.changeWindow {
+.approvalVotes {
   font-size: var(--font-size-micro);
   color: var(--color-text-faint);
 }
 
-/* As tall as the line it stands in for, so tiles in a row keep their rows level. */
-.noLine {
-  min-height: 44px;
+/* Up and down, with a sliver of the tile between them so the split is plain. */
+.approvalBar {
   display: flex;
-  align-items: center;
-  font-size: var(--font-size-micro);
-  color: var(--color-text-faint);
+  gap: 2px;
+  height: 6px;
 }
 
-.others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
+.approvalUp,
+.approvalDown {
+  flex-basis: 0;
+  border-radius: 3px;
 }
 
-/* A figure and its name kept on one line, so a narrow tile wraps between them. */
-.other {
-  white-space: nowrap;
+.approvalUp {
+  background: var(--color-secondary);
 }
 
-.otherValue {
-  font-family: var(--font-mono);
-  color: var(--color-text);
+.approvalDown {
+  background: var(--color-text-dim);
 }
 
 .failure {

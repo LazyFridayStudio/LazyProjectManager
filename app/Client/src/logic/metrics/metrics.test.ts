@@ -1,7 +1,15 @@
 import type { MetricSummary } from '@lpm/shared';
 import { describe, expect, it } from 'vitest';
 
-import { describeWindow, formatChange, formatFigure, toneOfChange } from './format-figures.js';
+import {
+  describeWindow,
+  directionOf,
+  familyOf,
+  formatChange,
+  formatCompact,
+  formatFigure,
+  toneOfChange,
+} from './format-figures.js';
 import { isMetricOrder, sortMetrics } from './metric-order.js';
 
 function metric(
@@ -101,10 +109,33 @@ describe('GIVEN a figure and how it moved', () => {
       expect(formatChange(0)).toBe('±0');
     });
 
-    it('THEN its tone follows its direction', () => {
-      expect(toneOfChange(5)).toBe('up');
-      expect(toneOfChange(-5)).toBe('down');
-      expect(toneOfChange(0)).toBe('flat');
+    it('THEN its arrow follows its direction', () => {
+      expect(directionOf(5)).toBe('up');
+      expect(directionOf(-5)).toBe('down');
+      expect(directionOf(0)).toBe('flat');
+    });
+
+    it('THEN its colour says whether it is good news, which more dislikes is not', () => {
+      expect(toneOfChange(5, 'subscribers')).toBe('good');
+      expect(toneOfChange(-5, 'subscribers')).toBe('bad');
+      expect(toneOfChange(5, 'dislikes')).toBe('bad');
+      expect(toneOfChange(-5, 'dislikes')).toBe('good');
+      expect(toneOfChange(0, 'likes')).toBe('flat');
+    });
+
+    it('THEN a small figure is written compactly, and the headline is not', () => {
+      expect(formatCompact(15_281)).toBe('15.3K');
+      expect(formatCompact(310)).toBe('310');
+      expect(formatCompact(undefined)).toBe('—');
+    });
+  });
+
+  describe('WHEN its family is asked for', () => {
+    it('THEN who has it and what they think of it are told apart', () => {
+      expect(familyOf('subscribers')).toBe('audience');
+      expect(familyOf('visitors')).toBe('audience');
+      expect(familyOf('favourites')).toBe('reception');
+      expect(familyOf('dislikes')).toBe('reception');
     });
   });
 

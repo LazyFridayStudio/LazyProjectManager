@@ -38,17 +38,6 @@
   color: var(--color-text-faint);
 }
 
-.note {
-  margin: 0;
-  max-width: 80ch;
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.noteLink {
-  color: var(--color-accent);
-}
-
 .problem {
   margin: 22px;
   font-size: var(--font-size-small);

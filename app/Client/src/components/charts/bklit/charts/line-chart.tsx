@@ -52,6 +52,12 @@ export interface LineChartProps {
   yDomainTweenDuration?: number;
   /** Animate y-domain when status or target domain changes. Default: true */
   yDomainTween?: boolean;
+  /**
+   * Fit the y-axis to the data rather than starting it at zero. For a count in
+   * the thousands that moves by tens a day, where a zero floor draws a flat
+   * line. Default: false
+   */
+  yFitsData?: boolean;
   /** Visible x-domain for brush zoom. */
   xDomain?: [Date, Date];
   /** Full dataset length for x-scale padding when `xDomain` is set. */
@@ -147,6 +153,7 @@ interface ChartInnerProps {
   loadingLabel?: string;
   yDomainTweenDuration: number;
   yDomainTween: boolean;
+  yFitsData?: boolean;
   xDomain?: [Date, Date];
   xDomainSlotCount?: number;
   tweenYDomainOnXDomainChange?: boolean;
@@ -169,6 +176,7 @@ function ChartInner({
   loadingLabel,
   yDomainTweenDuration,
   yDomainTween,
+  yFitsData,
   xDomain,
   xDomainSlotCount,
   tweenYDomainOnXDomainChange,
@@ -200,6 +208,7 @@ function ChartInner({
       xDomainSlotCount={xDomainSlotCount}
       yDomainTween={yDomainTween}
       yDomainTweenDuration={yDomainTweenDuration}
+      yFitsData={yFitsData}
     >
       {children}
     </TimeSeriesChartInner>
@@ -220,6 +229,7 @@ export function LineChart({
   loadingLabel,
   yDomainTweenDuration = DEFAULT_Y_DOMAIN_TWEEN_MS,
   yDomainTween = true,
+  yFitsData = false,
   xDomain,
   xDomainSlotCount,
   tweenYDomainOnXDomainChange = false,
@@ -277,6 +287,7 @@ export function LineChart({
             xDomainSlotCount={xDomainSlotCount}
             yDomainTween={yDomainTween}
             yDomainTweenDuration={yDomainTweenDuration}
+            yFitsData={yFitsData}
           >
             {children}
           </ChartInner>
