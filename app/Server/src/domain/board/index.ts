@@ -13,3 +13,9 @@ export {
 } from './board-errors.js';
 
 export { landingListFor, type CardChangingBoard, type ListOnABoard } from './landing-list.js';
+
+export {
+  escapeLikePattern,
+  readTaskSearchPatterns,
+  type TaskSearchPatterns,
+} from './task-search.js';

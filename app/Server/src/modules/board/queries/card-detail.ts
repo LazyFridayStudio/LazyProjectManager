@@ -48,10 +48,14 @@ interface CardDetailQuery {
   readonly role: MembershipRole;
 }
 
+/**
+ * The card's own row, with the people, milestone and legend it points at.
+ *
+ * The forge connection is joined too, for the issue link: a project has one at
+ * most, so it cannot multiply the card.
+ */
 async function selectCard(request: CardDetailQuery, cardId: string) {
-  const { context, actor } = request;
-
-  const query = context.database
+  return request.context.database
     .selectFrom('card')
     .innerJoin('project', 'project.id', 'card.projectId')
     .innerJoin('list', 'list.id', 'card.listId')
@@ -61,6 +65,7 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
     .leftJoin('file as reporterAvatar', 'reporterAvatar.id', 'reporter.avatarFileId')
     .leftJoin('milestone', 'milestone.id', 'card.milestoneId')
     .leftJoin('card as legend', 'legend.id', 'card.legendId')
+    .leftJoin('scmConnection', 'scmConnection.projectId', 'card.projectId')
     .select([
       'card.id as id',
       'card.cardKey as cardKey',
@@ -100,12 +105,14 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
       'reporter.initials as reporterInitials',
       'reporter.avatarFileId as reporterAvatarFileId',
       'reporterAvatar.state as reporterAvatarState',
+      'card.externalRef as externalRef',
+      'card.externalUrl as externalUrl',
+      'scmConnection.provider as connectedForge',
     ])
     .where('card.id', '=', cardId)
-    .where('card.accountId', '=', actor.accountId)
-    .where(canReachProject(request));
-
-  return query.executeTakeFirst();
+    .where('card.accountId', '=', request.actor.accountId)
+    .where(canReachProject(request))
+    .executeTakeFirst();
 }
 
 /**
@@ -386,6 +393,40 @@ async function loadLinks(
   }));
 }
 
+/**
+ * The GitHub issue the card is synced with, while the project still syncs with
+ * GitHub.
+ *
+ * The card keeps its issue's number and address after the repository is
+ * disconnected, or swapped for one on another forge. A link out of the panel
+ * then would point at an issue this board no longer follows, which is worse
+ * than no link: it looks like the two are still in step.
+ */
+function readExternalIssue(card: {
+  readonly externalRef: string | null;
+  readonly externalUrl: string | null;
+  readonly connectedForge: string | null;
+}): CardDetailView['externalIssue'] {
+  if (card.connectedForge !== 'github' || card.externalRef === null || card.externalUrl === null) {
+    return null;
+  }
+
+  return { ref: card.externalRef, url: card.externalUrl };
+}
+
+/** Where the card lives, and so where the panel can send it or link out to. */
+async function loadWhereItLives(
+  context: RequestContext,
+  card: DetailRequest['card'],
+): Promise<Pick<CardDetailView, 'boardId' | 'lists' | 'boards' | 'externalIssue'>> {
+  return {
+    boardId: card.boardId,
+    lists: await loadLists(context, card.boardId),
+    boards: await loadBoards(context, card.projectId),
+    externalIssue: readExternalIssue(card),
+  };
+}
+
 interface PersonColumns {
   readonly userId: string | null;
   readonly displayName: string | null;
@@ -473,9 +514,7 @@ async function toDetail(request: DetailRequest): Promise<CardDetailView> {
     createdAt: card.createdAt.toISOString(),
     updatedAt: card.updatedAt.toISOString(),
     ...(await loadActivity(context, card.id)),
-    boardId: card.boardId,
-    lists: await loadLists(context, card.boardId),
-    boards: await loadBoards(context, card.projectId),
+    ...(await loadWhereItLives(context, card)),
     work: await readWorkDone({
       database: context.database,
       what: { cardId: card.id },
