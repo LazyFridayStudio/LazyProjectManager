@@ -341,6 +341,25 @@ so a template can be written by hand as easily as saved from an asset. Hours
 (`work.log`) and links to files (`assets.linkFile`) take an `assetTabId` to say
 which tab they were for; they stay the asset's either way.
 
+## Whether a milestone is on pace
+
+`projects.burndown` is the dashboard's burndown as numbers: the points left at
+the end of every day of the running milestone, from its first day to today,
+each beside `idealPoints` — where an even pace from the first day's total down
+to nothing on the ship date would have it. More left than the pace is behind.
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/projects.burndown?slug=saltmarsh" | jq '.data.milestone, .data.days[-1]'
+```
+
+`milestone` says which one it is. When none is running it is null, and the days
+are the whole project's last thirty with `idealPoints` null, because there is no
+date to keep pace with. It is null as well for an agent allowed the dashboard
+(`dashboard.view`) and not the release plan (`milestone.view`), so check it
+before reading the line as a milestone's. Only cards with points count: a card
+nobody has sized is left out rather than read as nothing.
+
 ## Finding anything else
 
 Every screen in the app is these two endpoints, so an agent can do anything a

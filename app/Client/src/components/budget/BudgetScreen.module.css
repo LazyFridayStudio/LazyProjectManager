@@ -176,19 +176,6 @@
   min-width: 0;
 }
 
-.track {
-  height: 8px;
-  display: block;
-  background: var(--color-neutral-200);
-  border-radius: var(--radius-tag);
-  overflow: hidden;
-}
-
-.fill {
-  height: 8px;
-  display: block;
-}
-
 .share {
   text-align: right;
 }

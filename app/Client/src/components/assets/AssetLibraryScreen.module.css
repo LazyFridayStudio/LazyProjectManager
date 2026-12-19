@@ -463,23 +463,11 @@
   color: var(--color-text-muted);
 }
 
+/* The gauge, at a width that keeps the heading's text from moving as it fills. */
 .bar {
   width: 120px;
-  height: 7px;
-  display: block;
-  background: var(--color-surface);
-}
-
-.barFill {
-  display: block;
-  height: 7px;
-  background: var(--category-color);
-}
-
-/* Over budget is shown rather than refused — the estimate is what it is. */
-.barFill[data-over='true'],
-.share[data-over='true'] {
-  background: var(--color-warn);
+  flex: none;
+  display: flex;
 }
 
 .share {
@@ -487,11 +475,10 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-micro);
   text-align: right;
-  background: transparent;
 }
 
+/* Over budget is shown rather than refused — the estimate is what it is. */
 .share[data-over='true'] {
-  background: transparent;
   color: var(--color-warn);
 }
 
