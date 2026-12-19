@@ -8,20 +8,35 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import type { z } from 'zod';
 
 import { useApiClient } from '../../components/ApiClientProvider.js';
+import { boardViewKey, type BoardAddress } from './board-address.js';
 
 /**
- * The board for one project.
+ * One of a project's boards: the one asked for, or the main one.
  *
  * Namespaced by base URL like every other query: switching servers must not show
  * the previous server's board for even one frame.
+ *
+ * Switching to another board of the same project keeps the one on screen until
+ * the next arrives, rather than blanking the screen to say it is loading. Never
+ * across projects: another project's board standing in, even briefly, is a
+ * wrong answer rather than a slow one.
  */
-export function useBoard(slug: string): UseQueryResult<BoardView> {
+export function useBoard(address: BoardAddress): UseQueryResult<BoardView> {
   const { client, baseUrl } = useApiClient();
 
   return useQuery({
-    queryKey: ['board', baseUrl, slug],
-    queryFn: () => client.query(boardViewQuery, { slug }),
+    queryKey: boardViewKey(baseUrl, address),
+    queryFn: () => client.query(boardViewQuery, { slug: address.slug, boardId: address.boardId }),
+    placeholderData: (previous) => sameProject(previous, address.slug),
   });
+}
+
+/** The previous view, if it was of the same project; otherwise nothing. */
+export function sameProject<View extends { readonly project: { readonly slug: string } }>(
+  previous: View | undefined,
+  slug: string,
+): View | undefined {
+  return previous?.project.slug === slug ? previous : undefined;
 }
 
 export type SyncIssuesInput = z.input<typeof syncIssuesCommand.inputSchema>;

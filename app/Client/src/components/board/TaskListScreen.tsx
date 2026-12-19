@@ -12,8 +12,11 @@ import {
   type TaskFilters,
 } from '../../logic/board/task-filters.js';
 import { peopleOnTheList, someRowIsUnassigned } from '../../logic/board/board-people.js';
+import type { BoardAddress } from '../../logic/board/board-address.js';
 import { FiltersButton } from './FiltersButton.js';
+import { BoardAndView } from './BoardPicker.js';
 import { HeaderRule } from './BoardScreen.js';
+import { useRemembersBoard } from '../../logic/board/use-board-choice.js';
 import { TaskFilterPanel } from './TaskFilterPanel.js';
 import {
   nextSort,
@@ -29,11 +32,14 @@ import { CardDetailDialog } from './card-detail/CardDetailDialog.js';
 import { NewCardDialog } from './NewCardDialog.js';
 import { RepositorySynced } from '../forge/RepositorySync.js';
 import { SyncIssues } from './SyncIssues.js';
-import { TaskTabs } from './TaskTabs.js';
 import styles from './TaskListScreen.module.css';
 
 /**
- * Every task in the project, as a list.
+ * Every task on one of the project's boards, as a list.
+ *
+ * The same board the card board shows, carried between the two by the address:
+ * switching from the cards of a sprint to its list should not widen it to the
+ * whole project.
  *
  * The board answers what is happening; this answers what is there. Which is why
  * it shows what a chip has no room for — the milestone, the asset a card is
@@ -44,11 +50,11 @@ import styles from './TaskListScreen.module.css';
  * board left to right and this top to bottom and the work is in the same
  * sequence.
  */
-export function TaskListScreen({ slug }: { slug: string }): React.JSX.Element {
-  const tasks = useTaskList(slug);
+export function TaskListScreen({ address }: { address: BoardAddress }): React.JSX.Element {
+  const tasks = useTaskList(address);
 
   if (tasks.isPending) {
-    return <LoadingProject slug={slug} active="board" />;
+    return <LoadingProject slug={address.slug} active="board" />;
   }
 
   if (tasks.isError) {
@@ -83,6 +89,8 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
   );
   const finished = view.rows.filter((row) => row.closed).length;
 
+  useRemembersBoard(view.project.slug, view.boardId);
+
   return (
     <ProjectShell project={view.project} active="board">
       <div className={styles.screen}>
@@ -105,7 +113,7 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
           }
           actions={
             <>
-              <TaskTabs slug={view.project.slug} active="list" />
+              <BoardAndView view={view} active="list" />
               <HeaderRule />
               <FiltersButton
                 isOpen={isFilterShown}

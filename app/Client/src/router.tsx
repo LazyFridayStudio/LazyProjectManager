@@ -17,6 +17,7 @@ import { TaskListScreen } from './components/board/TaskListScreen.js';
 import { LauncherScreen } from './components/projects/LauncherScreen.js';
 import { ProjectSettingsScreen } from './components/projects/ProjectSettingsScreen.js';
 import { TimelineScreen } from './components/timeline/TimelineScreen.js';
+import { useBoardToOpen } from './logic/board/use-board-choice.js';
 
 /**
  * The signed-in app's routes.
@@ -117,9 +118,22 @@ const boardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$slug/tasks',
   component: BoardRoute,
-  validateSearch: (search: Record<string, unknown>): { card?: string } =>
-    typeof search.card === 'string' ? { card: search.card } : {},
+  validateSearch: (search: Record<string, unknown>): { card?: string; board?: string } => ({
+    ...(typeof search.card === 'string' ? { card: search.card } : {}),
+    ...chosenBoardIn(search),
+  }),
 });
+
+/**
+ * `?board=`: which of the project's boards to show.
+ *
+ * Unlike `?card=` it stays in the address, because it is what is on the screen:
+ * a link to the QOL sprint opens the QOL sprint. Without one, the board this
+ * person last looked at in the project opens, and failing that the main board.
+ */
+function chosenBoardIn(search: Record<string, unknown>): { board?: string } {
+  return typeof search.board === 'string' ? { board: search.board } : {};
+}
 
 /*
  * The same work, listed rather than laid out.
@@ -132,6 +146,7 @@ const taskListRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$slug/tasks/all',
   component: TaskListRoute,
+  validateSearch: chosenBoardIn,
 });
 
 const assetLibraryRoute = createRoute({
@@ -178,24 +193,28 @@ function DashboardRoute(): React.JSX.Element {
 
 function BoardRoute(): React.JSX.Element {
   const { slug } = boardRoute.useParams();
+  const { board } = boardRoute.useSearch();
+  const address = useBoardToOpen(slug, board);
   const isOff = useSectionIsOff(slug, 'board');
 
   if (isOff) {
     return <SectionNotUsed slug={slug} section="board" />;
   }
 
-  return <BoardScreen slug={slug} />;
+  return <BoardScreen address={address} />;
 }
 
 function TaskListRoute(): React.JSX.Element {
   const { slug } = taskListRoute.useParams();
+  const { board } = taskListRoute.useSearch();
+  const address = useBoardToOpen(slug, board);
   const isOff = useSectionIsOff(slug, 'board');
 
   if (isOff) {
     return <SectionNotUsed slug={slug} section="board" />;
   }
 
-  return <TaskListScreen slug={slug} />;
+  return <TaskListScreen address={address} />;
 }
 
 function AssetLibraryRoute(): React.JSX.Element {
