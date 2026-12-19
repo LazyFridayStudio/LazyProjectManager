@@ -2,10 +2,11 @@ import {
   MENTIONS_LISTED,
   readCommentAsText,
   waitingMentionsQuery,
+  type MentionedOn,
   type WaitingMentionsView,
 } from '@lpm/shared';
 
-import type { RawBuilder } from '@lpm/database';
+import type { Database, RawBuilder } from '@lpm/database';
 
 import { defineQueryHandler } from '../../../cqrs/query-registry.js';
 import {
@@ -60,9 +61,7 @@ export const waitingMentionsHandler = defineQueryHandler({
         // Written out as the words the marks stand for. A panel is read rather
         // than pressed through, and `@[Mira Kaur](user:018f…)` is not a sentence.
         excerpt: readCommentAsText(row.body),
-        cardId: row.cardId,
-        cardKey: row.cardKey,
-        cardTitle: row.cardTitle,
+        on: mentionedOn(row),
         projectSlug: row.projectSlug,
         createdAt: row.createdAt.toISOString(),
       })),
@@ -72,20 +71,41 @@ export const waitingMentionsHandler = defineQueryHandler({
 });
 
 /**
- * The page the panel draws.
+ * A mention, joined to whatever it was said on and the project that is in.
  *
- * Joined to the card and its project because a mention is worth nothing without
- * somewhere to go: the panel names the card and pressing it opens that board.
- * A deleted comment is left out — the row goes with it on the cascade, but a
- * comment can also be soft-deleted, and a mark pointing at a sentence nobody can
- * read any more is a mark that cannot be cleared by reading it.
+ * A comment is about a card or an asset and never both, so one of the two left
+ * joins finds something and the project is whichever one's project that is.
+ * Both the list and the count start here, so the number on the mark and the
+ * rows under it cannot be reached differently.
  */
-function selectWaiting(context: RequestContext, actor: RequestActor, reaches: RawBuilder<boolean>) {
-  return context.database
+function fromWaiting(database: Database) {
+  return database
     .selectFrom('commentMention')
     .innerJoin('comment', 'comment.id', 'commentMention.commentId')
-    .innerJoin('card', 'card.id', 'comment.cardId')
-    .innerJoin('project', 'project.id', 'card.projectId')
+    .leftJoin('card', 'card.id', 'comment.cardId')
+    .leftJoin('asset', 'asset.id', 'comment.assetId')
+    .innerJoin('project', (join) =>
+      join.on((builder) =>
+        builder.or([
+          builder('project.id', '=', builder.ref('card.projectId')),
+          builder('project.id', '=', builder.ref('asset.projectId')),
+        ]),
+      ),
+    );
+}
+
+/**
+ * The page the panel draws.
+ *
+ * Joined to the card or asset and its project because a mention is worth
+ * nothing without somewhere to go: the panel names the thing and pressing it
+ * opens it. A deleted comment is left out — the row goes with it on the
+ * cascade, but a comment can also be soft-deleted, and a mark pointing at a
+ * sentence nobody can read any more is a mark that cannot be cleared by reading
+ * it.
+ */
+function selectWaiting(context: RequestContext, actor: RequestActor, reaches: RawBuilder<boolean>) {
+  return fromWaiting(context.database)
     .leftJoin('appUser as said', 'said.id', 'comment.authorId')
     .leftJoin('file as saidAvatar', 'saidAvatar.id', 'said.avatarFileId')
     .select([
@@ -100,6 +120,9 @@ function selectWaiting(context: RequestContext, actor: RequestActor, reaches: Ra
       'card.id as cardId',
       'card.cardKey as cardKey',
       'card.title as cardTitle',
+      'asset.id as assetId',
+      'asset.assetKey as assetKey',
+      'asset.name as assetName',
       'project.slug as projectSlug',
     ])
     .where('commentMention.userId', '=', actor.userId)
@@ -120,15 +143,32 @@ function selectWaiting(context: RequestContext, actor: RequestActor, reaches: Ra
  * the whole control for.
  */
 function countWaiting(context: RequestContext, actor: RequestActor, reaches: RawBuilder<boolean>) {
-  return context.database
-    .selectFrom('commentMention')
-    .innerJoin('comment', 'comment.id', 'commentMention.commentId')
-    .innerJoin('card', 'card.id', 'comment.cardId')
-    .innerJoin('project', 'project.id', 'card.projectId')
+  return fromWaiting(context.database)
     .select((builder) => builder.fn.countAll<string>().as('total'))
     .where('commentMention.userId', '=', actor.userId)
     .where('commentMention.seenAt', 'is', null)
     .where('comment.deletedAt', 'is', null)
     .where(reaches)
     .executeTakeFirstOrThrow();
+}
+
+type WaitingRow = Awaited<ReturnType<typeof selectWaiting>>[number];
+
+/**
+ * Where pressing the mention goes: the card it was said on, or the asset.
+ *
+ * The join to `project` already held every row to one or the other, so a row
+ * with no card is one with an asset.
+ */
+function mentionedOn(row: WaitingRow): MentionedOn {
+  if (row.cardId !== null && row.cardKey !== null && row.cardTitle !== null) {
+    return { kind: 'card', id: row.cardId, key: row.cardKey, title: row.cardTitle };
+  }
+
+  return {
+    kind: 'asset',
+    id: row.assetId ?? '',
+    key: row.assetKey ?? '',
+    title: row.assetName ?? '',
+  };
 }

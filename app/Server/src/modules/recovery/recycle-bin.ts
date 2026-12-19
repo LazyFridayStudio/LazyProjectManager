@@ -205,6 +205,10 @@ const RECIPES = {
       // and `needs` lets it through.
       { table: 'asset_file', by: 'asset_id', needs: [{ column: 'file_id', table: 'file' }] },
       { table: 'asset_tag', by: 'asset_id' },
+      // What was said about it, deleted remarks included, for the reason a
+      // card's are: restoring it as it stood means restoring the conversation
+      // in the state it was in.
+      { table: 'comment', by: 'asset_id' },
       // The hours logged against it, which are the one part of an asset nobody
       // could type back in from memory.
       { table: 'work_log', by: 'asset_id' },

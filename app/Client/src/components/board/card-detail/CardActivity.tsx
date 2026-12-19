@@ -8,14 +8,13 @@ import {
 import { useState } from 'react';
 
 import { describeFailure } from '../../../api/failure-messages.js';
-import { Avatar, Button, ButtonIcon, Field, PlusIcon, Select, useDisplay } from '../../ui/index.js';
+import { Button, ButtonIcon, Field, PlusIcon, Select, useDisplay } from '../../ui/index.js';
 import { useLinkAsset } from '../../../logic/assets/use-assets.js';
 import { joinClassNames } from '../../../lib/join-class-names.js';
 import { formatTimeAgo } from '../../../logic/projects/format-project-values.js';
 import styles from './CardActivity.module.css';
 import { CardAssets } from './CardAssets.js';
-import { CommentBody } from './CommentBody.js';
-import { CommentComposer } from './CommentComposer.js';
+import { Conversation } from './Conversation.js';
 import { CardFiles } from './CardFiles.js';
 import { CardLegend } from './CardLegend.js';
 import { useCardActivity } from '../../../logic/board/card-detail/use-card-activity.js';
@@ -505,69 +504,22 @@ function Comments({
 }: SectionProps & {
   readonly onOpenCard: (cardId: string) => void;
   readonly onOpenAsset: (assetId: string) => void;
-}): React.JSX.Element | null {
+}): React.JSX.Element {
   return (
     <section className={styles.section}>
       <h3 className={styles.heading}>Activity</h3>
 
-      {/* Said rather than left blank. This section is on every card now, so one
-          with no conversation has to say that is what it is — an empty heading
-          reads as a thing that failed to load. */}
-      {card.comments.length === 0 && (
-        <p className={styles.empty}>
-          {canWrite ? 'Nothing said yet. Be the first.' : 'Nothing said yet.'}
-        </p>
-      )}
-
-      <div className={styles.comments}>
-        {card.comments.map((comment) => {
-          const who = comment.author?.displayName ?? 'Somebody who has left';
-
-          return (
-            <article key={comment.id} className={styles.comment}>
-              <Avatar
-                url={comment.author?.avatarUrl}
-                // The letters the account stores, when there is somebody to ask.
-                // Derived from the name only for a comment whose author has been
-                // removed, which is the one case there is nothing to read.
-                initials={comment.author?.initials ?? initialsOf(who)}
-                className={styles.avatar}
-              />
-              <div className={styles.commentSaid}>
-                <span className={styles.commentWho}>
-                  {who} · {formatTimeAgo(comment.createdAt)}
-                </span>
-                <CommentBody
-                  body={comment.body}
-                  onOpenCard={onOpenCard}
-                  onOpenAsset={onOpenAsset}
-                />
-              </div>
-            </article>
-          );
-        })}
-
-        {canWrite && (
-          <CommentComposer
-            projectId={card.projectId}
-            busy={actions.comment.isPending}
-            onPost={(body) => {
-              actions.comment.mutate({ body });
-            }}
-          />
-        )}
-      </div>
+      <Conversation
+        comments={card.comments}
+        projectId={card.projectId}
+        canWrite={canWrite}
+        busy={actions.comment.isPending}
+        onPost={(body) => {
+          actions.comment.mutate({ body });
+        }}
+        onOpenCard={onOpenCard}
+        onOpenAsset={onOpenAsset}
+      />
     </section>
   );
-}
-
-/** `M. Kaur` becomes `MK`: at 24px square the name does not fit, and it is on
- * the line beside it anyway. */
-function initialsOf(name: string): string {
-  const letters = name
-    .split(/\s+/)
-    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, '').charAt(0))
-    .filter((letter) => letter !== '');
-
-  return (letters[0] ?? '') + (letters.length > 1 ? (letters.at(-1) ?? '') : '');
 }

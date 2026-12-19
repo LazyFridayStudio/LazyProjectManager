@@ -318,6 +318,23 @@ so a template can be written by hand as easily as saved from an asset. Hours
 (`work.log`) and links to files (`assets.linkFile`) take an `assetTabId` to say
 which tab they were for; they stay the asset's either way.
 
+## Commenting on an asset
+
+Feedback on art belongs on the asset, the way a remark about a card belongs on
+the card. An asset's conversation comes back with the asset, oldest first:
+
+```
+GET /api/q/assets.detail?assetId=<id>                # .comments, and .canComment
+-d '{"commandId":"<uuid>","assetId":"<id>","body":"The shoulder spikes read too busy from the back."}'
+  → /api/c/assets.comment
+```
+
+The body is what `board.comment` takes, marks and all: `@[Name](user:<id>)`
+tells somebody on the project, and `#[KEY](card:<id>)` or `#[KEY](asset:<id>)`
+names a card or another asset. It needs its own permission, `asset.comment`,
+which every group that allows commenting on a card was given when it arrived.
+An archived project takes no comments.
+
 ## Finding anything else
 
 Every screen in the app is these two endpoints, so an agent can do anything a

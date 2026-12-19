@@ -116,9 +116,13 @@ export function CommentComposer({
           // A remark is one line, so the key that ends a line posts it — unless
           // a picker is open, where Enter is how somebody would expect to take
           // the thing they are looking at rather than send half a sentence.
-          if (event.key === 'Enter' && typed === null) {
+          if (event.key === 'Enter') {
+            // Never the form around it either. Both panels are forms, and an
+            // Enter that got past here while a picker was open would save the
+            // card or the asset somebody was only talking about.
             event.preventDefault();
-            post();
+
+            if (typed === null) post();
           }
 
           if (event.key === 'Escape' && typed !== null) {

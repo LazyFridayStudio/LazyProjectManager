@@ -70,6 +70,7 @@ function whatGoesWithIt(asset: AssetDetailView): string {
     countOf(asset.files.length, 'working file', 'working files'),
     countOf(asset.tabs.length, 'tab', 'tabs'),
     countOf(asset.tags.length, 'tag', 'tags'),
+    countOf(asset.comments.length, 'comment', 'comments'),
   ].filter((part) => part !== null);
 
   const goes = held.length === 0 ? 'Nothing else is on it.' : `It takes ${asList(held)} with it.`;

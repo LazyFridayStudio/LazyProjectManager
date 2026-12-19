@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineQuery } from '../../envelope/query-definition.js';
 import { cardAssigneeSchema } from '../../board/queries/board-view.js';
-import { subtaskSchema } from '../../board/queries/card-detail.js';
+import { cardCommentSchema, subtaskSchema } from '../../board/queries/card-detail.js';
 import { assetBlockKindSchema, assetPhaseSchema } from '../asset-vocabulary.js';
 import { workDoneSchema } from '../../work/work-view.js';
 
@@ -186,6 +186,13 @@ export const assetDetailViewSchema = z.object({
   /** The other assets it goes with, by name. */
   linkedAssets: z.array(linkedAssetSchema),
   /**
+   * What has been said about it, oldest first.
+   *
+   * The same remark a card's conversation holds, written and drawn the same
+   * way, because a comment is the same thing whichever of the two it is on.
+   */
+  comments: z.array(cardCommentSchema),
+  /**
    * Whether the person reading this may delete the asset.
    *
    * Asked by the server rather than worked out on the screen, so the button and
@@ -196,6 +203,15 @@ export const assetDetailViewSchema = z.object({
   canLink: z.boolean(),
   /** Whether they may save its tabs as one of the project's templates. */
   canManageTemplates: z.boolean(),
+  /**
+   * Whether they may change it: its name, its phase, its description.
+   *
+   * What decides whether the description opens for editing when it is
+   * pressed, so somebody who would be refused is not handed an editor first.
+   */
+  canUpdate: z.boolean(),
+  /** Whether they may say something on it, which is its own permission. */
+  canComment: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

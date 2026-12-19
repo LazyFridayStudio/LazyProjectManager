@@ -510,6 +510,38 @@ describe('GIVEN a board with lists and cards on it', () => {
     });
   });
 
+  describe('WHEN somebody opens a card', () => {
+    async function readCardAs(cardId: string, cookie: string): Promise<CardDetailView> {
+      const response = await server.inject({
+        method: 'GET',
+        url: `/api/q/board.cardDetail?cardId=${cardId}`,
+        cookies: { lpm_session: cookie },
+      });
+
+      return response.json<{ data: CardDetailView }>().data;
+    }
+
+    it('THEN it says they may change its description when they may change the card', async () => {
+      const cardId = await createCard('Watchtower LOD1 pops');
+
+      expect((await readCard(cardId)).canUpdate).toBe(true);
+    });
+
+    it('THEN it says they may not when they may only look', async () => {
+      // So the description is not offered for editing to somebody the save
+      // would refuse.
+      const cardId = await createCard('Watchtower LOD1 pops');
+      const viewer = await seedTeammate('viewer', 'viewer@northwind.test');
+
+      await command('projects.addMember', { projectId, userId: viewer });
+
+      const theirs = await readCardAs(cardId, await signIn('viewer@northwind.test'));
+
+      expect(theirs.title).toBe('Watchtower LOD1 pops');
+      expect(theirs.canUpdate).toBe(false);
+    });
+  });
+
   describe('WHEN a comment names somebody', () => {
     async function waitingFor(cookie: string): Promise<WaitingMentionsView> {
       const response = await server.inject({
@@ -543,8 +575,7 @@ describe('GIVEN a board with lists and cards on it', () => {
 
       expect(waiting.total).toBe(1);
       expect(waiting.mentions[0]).toMatchObject({
-        cardId,
-        cardTitle: 'Watchtower LOD1 pops',
+        on: { kind: 'card', id: cardId, title: 'Watchtower LOD1 pops' },
         said: { displayName: 'Jake Winters' },
         // Written out as the words the marks stand for: a panel is read rather
         // than pressed through, and the raw mark is not a sentence.

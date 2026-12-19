@@ -12,6 +12,23 @@ import { defineQuery } from '../../envelope/query-definition.js';
  */
 export const MENTIONS_LISTED = 8;
 
+/**
+ * Where a remark was said, which is where pressing it goes.
+ *
+ * A card or an asset, told apart by `kind`, with the key it is called out loud
+ * and the title or name somebody would recognise it by.
+ */
+export const mentionedOnSchema = z.object({
+  kind: z.enum(['card', 'asset']),
+  id: z.string().uuid(),
+  /** `SLTM-TASK-4` or `SLTM-AST-2`. */
+  key: z.string(),
+  /** A card's title or an asset's name. */
+  title: z.string(),
+});
+
+export type MentionedOn = z.infer<typeof mentionedOnSchema>;
+
 export const waitingMentionSchema = z.object({
   id: z.string().uuid(),
   /** Who said it. Null once they have been removed; the remark stays. */
@@ -24,10 +41,8 @@ export const waitingMentionSchema = z.object({
     .nullable(),
   /** What they said, with its marks written out as the words they stand for. */
   excerpt: z.string(),
-  /** Where to go: the card, and the project it is on. */
-  cardId: z.string().uuid(),
-  cardKey: z.string(),
-  cardTitle: z.string(),
+  /** Where to go: the card or the asset it was said on, and the project that is in. */
+  on: mentionedOnSchema,
   projectSlug: z.string(),
   createdAt: z.string(),
 });

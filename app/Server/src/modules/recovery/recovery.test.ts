@@ -663,6 +663,34 @@ describe('GIVEN an install where things get deleted', () => {
       expect(links).toEqual([{ cardId }]);
     });
 
+    it('THEN what was said about it goes with it, and comes back with it', async () => {
+      const { assetId } = await makeAsset('Ruined watchtower');
+
+      await command('assets.comment', { assetId, body: 'The roof reads as a hat.' });
+      await command('assets.comment', { assetId, body: 'Fixed in the next pass.' });
+      await command('assets.deleteAsset', { assetId });
+
+      const whileBinned = await testDatabase.database
+        .selectFrom('comment')
+        .select('id')
+        .where('assetId', '=', assetId)
+        .execute();
+
+      const restored = await restoreTheAsset();
+      const panel = await server.inject({
+        method: 'GET',
+        url: `/api/q/assets.detail?assetId=${assetId}`,
+        cookies: { lpm_session: ownerCookie },
+      });
+
+      // Gone from the table while it waited, as everything on it was.
+      expect(whileBinned).toEqual([]);
+      expect(restored.statusCode).toBe(200);
+      expect(
+        panel.json<{ data: AssetDetailView }>().data.comments.map((comment) => comment.body),
+      ).toEqual(['The roof reads as a hat.', 'Fixed in the next pass.']);
+    });
+
     it('THEN its links to other assets go with it, and come back with it', async () => {
       const { categoryId, assetId: boss } = await makeAsset('Voryoc Hound');
       const helm = (
