@@ -243,7 +243,7 @@ export const RULE_DESCRIPTIONS: Readonly<Record<PermittedAction, string>> = {
     "Connect a project to a repository, and see the webhook secret when it is made. Somebody with this can read the repository's issues and releases in.",
   'board.viewList': 'See the lists a board is divided into, and what is in each.',
   'board.manageList':
-    'Add a list to a board, rename one, reorder them, or take one away. The shape of how work moves.',
+    'Add a list to a board, rename one, reorder them, or take one away; and the same for the boards themselves. The shape of how work moves.',
   'card.view': 'Open a card and read everything on it.',
   'card.create': 'Make a new card.',
   'card.update':

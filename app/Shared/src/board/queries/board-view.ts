@@ -139,8 +139,39 @@ export const issueSyncSchema = z.object({
 
 export type IssueSync = z.infer<typeof issueSyncSchema>;
 
+/**
+ * One of the project's boards, as the picker lists it.
+ *
+ * With its open cards counted, because the question somebody choosing a board
+ * is asking is "where is the work", and a list of bare names cannot answer it.
+ */
+export const boardSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  openCards: z.number().int().nonnegative(),
+});
+
+export type BoardSummary = z.infer<typeof boardSummarySchema>;
+
+/**
+ * Which board a screen asks for.
+ *
+ * Optional, and an id that is not one of the project's boards still in use is
+ * answered with the main board rather than refused: a link to last month's
+ * sprint, or a board remembered on a machine since somebody removed it, should
+ * open the project rather than a dead end. The answer's `boardId` says which
+ * board it was.
+ */
+export const boardChoiceSchema = z.string().uuid().optional();
+
 export const boardViewSchema = z.object({
+  /** The board on screen. */
   boardId: z.string().uuid(),
+  /**
+   * Every board the project has in use, in order, for the picker. The first is
+   * the main board, which is where a repository's new issues arrive.
+   */
+  boards: z.array(boardSummarySchema),
   /** Enough of the project for the header, so the screen is one request. */
   project: z.object({
     id: z.string().uuid(),
@@ -166,7 +197,7 @@ export const boardViewSchema = z.object({
 export type BoardView = z.infer<typeof boardViewSchema>;
 
 /**
- * The whole board in one request.
+ * One whole board in one request: the one asked for, or the main board.
  *
  * It is also one SQL statement — lists joined laterally to their cards — because
  * a board that costs one query per list is a board that gets slower every time
@@ -174,6 +205,6 @@ export type BoardView = z.infer<typeof boardViewSchema>;
  */
 export const boardViewQuery = defineQuery(
   'board.view',
-  z.object({ slug: projectSlugSchema }),
+  z.object({ slug: projectSlugSchema, boardId: boardChoiceSchema }),
   boardViewSchema,
 );

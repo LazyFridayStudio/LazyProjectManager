@@ -14,6 +14,7 @@ import {
   assertProjectScheduleIsOrdered,
   ConflictError,
   DEFAULT_LISTS,
+  POSITION_STEP,
   deriveProjectSlug,
   disambiguateProjectSlug,
   ProjectCodeTakenError,
@@ -108,7 +109,8 @@ async function createBoard(request: CreateProjectRequest, projectId: string): Pr
 
   const board = await transaction.database
     .insertInto('board')
-    .values({ projectId })
+    // The only board, so the first and the main one.
+    .values({ projectId, position: POSITION_STEP })
     .returning('id')
     .executeTakeFirstOrThrow();
 

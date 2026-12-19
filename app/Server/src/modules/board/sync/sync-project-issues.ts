@@ -17,7 +17,12 @@ import {
   type ReadableConnection,
   type RepositoryReader,
 } from '../../scm/forge/read-repository.js';
-import { readBoardEnds as readEnds, type BoardList } from '../cards/board-ends.js';
+import {
+  endsOf,
+  readProjectBoards,
+  type BoardList,
+  type ProjectBoard,
+} from '../cards/board-ends.js';
 import { allocateCardKey } from '../cards/card-keys.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
 import { claimTheSync, releaseTheSync, releaseTheSyncAsFailed } from './claim-the-sync.js';
@@ -345,10 +350,23 @@ interface Reconcile {
   readonly found: readonly ForgeIssue[];
 }
 
-/** Where a card goes on, where it goes when finished, and what each list is called. */
-interface BoardEnds {
+/** The two lists of one board a sync ever puts a card in. */
+interface OneBoardsEnds {
   readonly arriving: string;
   readonly finished: string;
+}
+
+/**
+ * Where a card goes on, where it goes when finished, and what each list is called.
+ *
+ * `arriving` and `finished` are the main board's, which is where an issue nobody
+ * has seen before lands. A card already on another board settles against that
+ * board's own ends, which is what `endsByList` is for: a card in a sprint's Done
+ * is finished, and sending it to the main board's Done to say so would take it
+ * off the sprint.
+ */
+interface BoardEnds extends OneBoardsEnds {
+  readonly endsByList: ReadonlyMap<string, OneBoardsEnds>;
   readonly nameById: ReadonlyMap<string, string>;
   readonly labels: BoardLabel[];
 }
@@ -356,6 +374,26 @@ interface BoardEnds {
 /** The forge wants a colour without the hash. */
 function toBoardLabel(list: BoardList): BoardLabel {
   return { name: list.name, color: list.color.replace('#', '') };
+}
+
+/**
+ * One label per list name across every board, the main board's colour first.
+ *
+ * Boards made from one another share their lists' names, and `In progress` is
+ * one label on the forge however many boards have a column called that.
+ */
+function labelsFor(boards: readonly ProjectBoard[]): BoardLabel[] {
+  const byName = new Map<string, BoardLabel>();
+
+  for (const list of boards.flatMap((board) => board.lists)) {
+    const key = list.name.toLowerCase();
+
+    if (!byName.has(key)) {
+      byName.set(key, toBoardLabel(list));
+    }
+  }
+
+  return [...byName.values()];
 }
 
 interface LinkedCard {
@@ -436,24 +474,40 @@ async function reconcile({ transaction, project, provider, found }: Reconcile): 
 }
 
 /**
- * The two lists a sync ever puts a card in.
+ * The two lists a sync ever puts a card in, on every board.
  *
  * The first and the last by position, which is how a board is read: work arrives
  * on the left and finishes on the right. By position rather than by name, so a
  * studio that calls its last column Shipped keeps the behaviour they can see
  * rather than the one a string match guessed at.
+ *
+ * The main board has to have lists, because that is where new issues go. A
+ * board with none holds no cards, so there is nothing on it to settle.
  */
 async function readBoardEnds(
   transaction: CommandTransaction,
   projectId: string,
 ): Promise<BoardEnds> {
-  const { arriving, finished, lists } = await readEnds(transaction.database, projectId);
+  const boards = await readProjectBoards(transaction.database, projectId);
+  const main = endsOf(boards[0]?.lists ?? []);
+  const endsByList = new Map<string, OneBoardsEnds>();
+
+  for (const board of boards.filter((each) => each.lists.length > 0)) {
+    const ends = endsOf(board.lists);
+
+    for (const list of board.lists) {
+      endsByList.set(list.id, ends);
+    }
+  }
+
+  const lists = boards.flatMap((board) => board.lists);
 
   return {
-    arriving,
-    finished,
+    arriving: main.arriving,
+    finished: main.finished,
+    endsByList,
     nameById: new Map(lists.map((list) => [list.id, list.name])),
-    labels: lists.map(toBoardLabel),
+    labels: labelsFor(boards),
   };
 }
 
@@ -623,7 +677,10 @@ async function settle({
   card: LinkedCard;
   ends: BoardEnds;
 }): Promise<Settlement> {
-  const cardIsClosed = card.listId === ends.finished;
+  // Its own board's ends. Only a card on a list since removed would miss, and
+  // the main board is the honest place for one of those to be settled onto.
+  const own = ends.endsByList.get(card.listId) ?? ends;
+  const cardIsClosed = card.listId === own.finished;
   const cardChangedLast = card.updatedAt.getTime() > issue.updatedAt.getTime();
 
   /*
@@ -634,7 +691,7 @@ async function settle({
    * issue that has been open since last week.
    */
   const isClosed = cardChangedLast ? cardIsClosed : issue.isClosed;
-  const listId = isClosed ? ends.finished : ends.arriving;
+  const listId = isClosed ? own.finished : own.arriving;
   const moves = isClosed !== cardIsClosed;
 
   const change = cardChangedLast ? whatTheIssueShouldSay({ issue, card, isClosed }) : null;
@@ -654,7 +711,7 @@ async function settle({
            * board the one thing that move would have done.
            */
           closedAt: closingStampFor({
-            isFinishingList: listId === ends.finished,
+            isFinishingList: listId === own.finished,
             closedAt: card.closedAt,
             now: new Date(),
           }),

@@ -26,6 +26,7 @@ function card(id: string): CardChip {
 function board(): BoardView {
   return {
     boardId: '018f0000-0000-7000-8000-0000000000b0',
+    boards: [],
     project: {
       id: '018f0000-0000-7000-8000-0000000000p0',
       name: 'Drowned Reach',

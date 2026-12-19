@@ -11,11 +11,13 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import type { z } from 'zod';
 
 import { useApiClient } from '../../components/ApiClientProvider.js';
+import { boardViewKey, type BoardAddress } from './board-address.js';
 import type { CardMove } from './card-drag.js';
 
 export type CreateCardInput = z.input<typeof createCardCommand.inputSchema>;
 export type UpdateCardInput = z.input<typeof updateCardCommand.inputSchema>;
 
+/** Every board of one project, which is what a change to a card can reach. */
 const boardKey = (baseUrl: string, slug: string): readonly unknown[] => ['board', baseUrl, slug];
 const cardKey = (baseUrl: string, cardId: string): readonly unknown[] => ['card', baseUrl, cardId];
 
@@ -92,10 +94,10 @@ export interface BoardPreview {
   write: (view: BoardView) => void;
 }
 
-export function useBoardPreview(projectSlug: string): BoardPreview {
+export function useBoardPreview(address: BoardAddress): BoardPreview {
   const { baseUrl } = useApiClient();
   const queryClient = useQueryClient();
-  const key = boardKey(baseUrl, projectSlug);
+  const key = boardViewKey(baseUrl, address);
 
   return {
     read: () => queryClient.getQueryData<BoardView>(key),
@@ -126,11 +128,11 @@ export interface CommittedMove {
  * refuses, most often because a list is at its work-in-progress limit.
  */
 export function useMoveCard(
-  projectSlug: string,
+  address: BoardAddress,
 ): ReturnType<typeof useMutation<unknown, Error, CommittedMove>> {
   const { client, baseUrl } = useApiClient();
   const queryClient = useQueryClient();
-  const key = boardKey(baseUrl, projectSlug);
+  const key = boardViewKey(baseUrl, address);
 
   return useMutation({
     mutationFn: ({ move }: CommittedMove) =>

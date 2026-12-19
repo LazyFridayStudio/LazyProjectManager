@@ -186,8 +186,15 @@ export const cardDetailViewSchema = z.object({
   scmActivity: z.array(cardScmActivitySchema),
   /** The assets this card is about. */
   assetLinks: z.array(cardAssetLinkSchema),
-  /** Every list on the board, in order, so the card can be moved along it. */
+  /** Every list on the card's own board, in order, so it can be moved along it. */
   lists: z.array(cardWorkflowListSchema),
+  /** The board the card is on, which is the board its list is on. */
+  boardId: z.string().uuid(),
+  /**
+   * Every board in the project still in use, in picker order, so the card can
+   * be sent to another. The first is the main board.
+   */
+  boards: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /**
    * Whether the person reading this may delete the card.
    *

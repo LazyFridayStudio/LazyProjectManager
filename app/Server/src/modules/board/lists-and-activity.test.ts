@@ -238,7 +238,7 @@ describe('GIVEN a board with lists and cards on it', () => {
         .executeTakeFirstOrThrow();
       const otherBoard = await testDatabase.database
         .insertInto('board')
-        .values({ projectId: otherProject.id })
+        .values({ projectId: otherProject.id, position: 1000 })
         .returning('id')
         .executeTakeFirstOrThrow();
 

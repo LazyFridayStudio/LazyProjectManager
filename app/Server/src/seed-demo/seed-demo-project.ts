@@ -860,7 +860,8 @@ async function findOrCreateBoard(request: SeedRequest, projectId: string): Promi
 
   const board = await request.transaction
     .insertInto('board')
-    .values({ projectId })
+    // The only board, so the first and the main one.
+    .values({ projectId, position: POSITION_STEP })
     .returning('id')
     .executeTakeFirstOrThrow();
 

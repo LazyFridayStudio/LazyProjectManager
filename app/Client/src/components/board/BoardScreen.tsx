@@ -14,7 +14,7 @@ import { CardChipTile, DraggedCard } from './CardChipTile.js';
 import { DraggedLegend, LegendChipTile } from './LegendChipTile.js';
 import { RepositorySynced } from '../forge/RepositorySync.js';
 import { SyncIssues } from './SyncIssues.js';
-import { TaskTabs } from './TaskTabs.js';
+import { BoardAndView } from './BoardPicker.js';
 import { AssetDetailDialog } from '../assets/AssetDetailDialog.js';
 import { CardDetailDialog } from './card-detail/CardDetailDialog.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
@@ -22,7 +22,9 @@ import { ListDialog } from './ListDialog.js';
 import { ListWidthHandle } from './ListWidthHandle.js';
 import { NewCardDialog } from './NewCardDialog.js';
 import { columnsStepAside } from '../../logic/board/list-drag.js';
+import type { BoardAddress } from '../../logic/board/board-address.js';
 import { useBoard } from '../../logic/board/use-board.js';
+import { useRemembersBoard } from '../../logic/board/use-board-choice.js';
 import { useBoardDragging } from '../../logic/board/use-board-dragging.js';
 import { useListWidth } from '../../logic/board/use-list-width.js';
 import {
@@ -37,8 +39,8 @@ import { peopleOnTheBoard, someCardIsUnassigned } from '../../logic/board/board-
 import { FiltersButton } from './FiltersButton.js';
 import { TaskFilterPanel } from './TaskFilterPanel.js';
 
-export function BoardScreen({ slug }: { slug: string }): React.JSX.Element {
-  const board = useBoard(slug);
+export function BoardScreen({ address }: { address: BoardAddress }): React.JSX.Element {
+  const board = useBoard(address);
 
   if (board.isPending) {
     return <p className={styles.message}>Loading the board…</p>;
@@ -52,7 +54,7 @@ export function BoardScreen({ slug }: { slug: string }): React.JSX.Element {
     );
   }
 
-  return <Board view={board.data} />;
+  return <Board view={board.data} address={address} />;
 }
 
 /** What the board has open over itself, which only one thing can be at a time. */
@@ -78,9 +80,9 @@ const NOTHING_OPEN: BoardInteraction = {
   listDialog: null,
 };
 
-function Board({ view }: { view: BoardView }): React.JSX.Element {
+function Board({ view, address }: { view: BoardView; address: BoardAddress }): React.JSX.Element {
   const [interaction, setInteraction] = useState<BoardInteraction>(NOTHING_OPEN);
-  const dragging = useBoardDragging(view);
+  const dragging = useBoardDragging(view, address);
   const canWrite = !view.project.archived;
   const [listWidth, keepListWidth] = useListWidth();
   const screen = useRef<HTMLDivElement>(null);
@@ -105,6 +107,7 @@ function Board({ view }: { view: BoardView }): React.JSX.Element {
   };
 
   useArrivingCard(view, setInteraction);
+  useRemembersBoard(view.project.slug, view.boardId);
 
   /*
    * The width being dragged, written straight to the screen rather than held in
@@ -240,7 +243,7 @@ function useArrivingCard(
   view: BoardView,
   setInteraction: React.Dispatch<React.SetStateAction<BoardInteraction>>,
 ): void {
-  const { card } = useSearch({ from: '/p/$slug/tasks' });
+  const { card, board } = useSearch({ from: '/p/$slug/tasks' });
   const navigate = useNavigate();
   const { slug } = view.project;
 
@@ -251,8 +254,15 @@ function useArrivingCard(
 
     setInteraction({ ...NOTHING_OPEN, opened: card });
 
-    void navigate({ to: '/p/$slug/tasks', params: { slug }, search: {}, replace: true });
-  }, [card, navigate, setInteraction, slug]);
+    // The card goes and the board stays: which board is on screen is not part
+    // of the instruction, and clearing it would swap the board under the panel.
+    void navigate({
+      to: '/p/$slug/tasks',
+      params: { slug },
+      search: board === undefined ? {} : { board },
+      replace: true,
+    });
+  }, [board, card, navigate, setInteraction, slug]);
 }
 
 /**
@@ -315,13 +325,13 @@ function BoardHeader({
       }
       actions={
         /*
-         * Three groups with a rule between them: which view, then what it is
-         * narrowed to, then what to make. The separators are what say the tabs
-         * and the New buttons are not the same kind of thing — a flat row of
-         * six controls reads as six unrelated choices.
+         * Three groups with a rule between them: which board and which view,
+         * then what it is narrowed to, then what to make. The separators are
+         * what say the tabs and the New buttons are not the same kind of thing —
+         * a flat row of six controls reads as six unrelated choices.
          */
         <>
-          <TaskTabs slug={view.project.slug} active="board" />
+          <BoardAndView view={view} active="board" />
           <HeaderRule />
           <FiltersButton isOpen={isFilterShown} chosen={chosen} onToggle={onToggleFilters} />
           <HeaderRule />

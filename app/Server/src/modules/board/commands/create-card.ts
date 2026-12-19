@@ -13,7 +13,7 @@ import { assertListHasRoom } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { allocateCardKey } from '../cards/card-keys.js';
 import { assertPeopleAreOnTheProject } from '../../projects/project-people.js';
-import { countOpenCards, loadListOnBoard, loadWritableProject } from '../cards/card-access.js';
+import { countOpenCards, loadListInProject, loadWritableProject } from '../cards/card-access.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
 
 interface CreateCardInput {
@@ -77,7 +77,8 @@ async function createCard(request: CreateCardRequest): Promise<{ cardId: string 
     input.projectId,
   );
 
-  const list = await loadListOnBoard(transaction.database, project.boardId, input.listId);
+  // Any of the project's boards: the list says which one the card is going on.
+  const list = await loadListInProject(transaction.database, project.projectId, input.listId);
 
   // A new card is arriving in the list, so the limit applies to it as much as it
   // does to one being dragged in.
