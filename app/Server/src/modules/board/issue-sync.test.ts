@@ -516,6 +516,25 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
       expect((await cardsOnBoard())[0]?.list).toBe('Done');
     });
 
+    it('THEN its card is finished once, which is what tells its Discord posts', async () => {
+      await connectRepository();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      forge = forgeHolding([forgeIssue({ state: 'closed' })]);
+      await sync();
+      await sync();
+
+      const finished = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('payload')
+        .where('name', '=', 'board.cardFinished')
+        .execute();
+
+      expect(finished).toHaveLength(1);
+      expect(finished[0]?.payload).toMatchObject({ projectId });
+    });
+
     it('THEN reopening it brings the card back out', async () => {
       await connectRepository();
       forge = forgeHolding([forgeIssue({ state: 'closed' })]);

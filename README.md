@@ -108,6 +108,7 @@ headings in the prose, so the two cannot fall out of step.
 |                              |                                                                                                                                                             |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Your repository**          | GitHub issues and releases read straight in, and card keys are found in the commit messages people already write. Gitea and GitLab by webhook.              |
+| **Discord**                  | Link a card to the forum posts it answers, and each post is told when the card is finished — and what it is still waiting on.                               |
 | **Permissions, not roles**   | Granted to a team, per project, and inherited by the people in it. No hidden admin tier doing the real work.                                                |
 | **Agents**                   | A scoped key and two endpoints — `POST /api/c/:command`, `GET /api/q/:query` — make the whole product scriptable. Every call lands in the same audit trail. |
 | **Live boards**              | Pushed over a WebSocket, so a card somebody else moves arrives without a refresh and without polling.                                                       |
@@ -133,13 +134,13 @@ headings in the prose, so the two cannot fall out of step.
 
 **Working on it**
 
-| Guide                                              | Covers                                                                        |
-| -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **[Project layout](docs/Project-Layout.md)**       | The four packages, and where a new thing goes                                 |
-| **[Engineering rules](docs/Engineering-Rules.md)** | Layer boundaries, CQRS, migrations, design tokens, what may import what       |
-| **[Clean code](docs/CleanCode.md)**                | The naming and comment standard. It applies to every line, not just new files |
-| **[Testing standards](docs/Testing-Standards.md)** | GIVEN/WHEN/THEN, the coverage floors, and why the web UI is exempt            |
-| **[Flows](docs/Flows.md)**                         | A command end to end, signing in, an upload, a delivery from a repository     |
+| Guide                                              | Covers                                                                                                     |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **[Project layout](docs/Project-Layout.md)**       | The four packages, and where a new thing goes                                                              |
+| **[Engineering rules](docs/Engineering-Rules.md)** | Layer boundaries, CQRS, migrations, design tokens, what may import what                                    |
+| **[Clean code](docs/CleanCode.md)**                | The naming and comment standard. It applies to every line, not just new files                              |
+| **[Testing standards](docs/Testing-Standards.md)** | GIVEN/WHEN/THEN, the coverage floors, and why the web UI is exempt                                         |
+| **[Flows](docs/Flows.md)**                         | A command end to end, signing in, an upload, a delivery from a repository, a finished card telling Discord |
 
 ## Built with AI, designed by a person
 

@@ -80,8 +80,8 @@ in step.
 `POST /api/c/:commandName` and `GET /api/q/:queryName`. Every handler is
 registered in `app/Server/src/modules/index.ts`, and a module is a vertical
 slice: `board`, `projects`, `assets`, `identity`, `teams`, `permissions`, `scm`,
-`releases`, `milestones`, `docs`, `audit`, `recovery`, `notifications`, `files`,
-`work` and `system`.
+`discord`, `releases`, `milestones`, `docs`, `audit`, `recovery`,
+`notifications`, `files`, `work` and `system`.
 
 ```
 app/Server/src/modules/board/
@@ -110,7 +110,8 @@ app/Server/src/modules/board/
 `domain_event(id, account_id, aggregate_type, aggregate_id, name, payload,
 actor_id, occurred_at, processed_at)`. The worker claims unprocessed rows with
 `for update skip locked`, so running several is safe, and fans each out to its
-consumers — realtime invalidation, and thumbnails.
+consumers — realtime invalidation, thumbnails, and the Discord posts a finished
+card answers.
 
 A consumer that throws does not stop the batch: the event is still marked
 processed and the failure is reported, because blocking the outbox on one bad
@@ -182,6 +183,22 @@ Two channels, and only one of them writes.
 
 Releases are read the same way, when somebody asks for them.
 
+## Discord
+
+One way, outwards. A project may hold one Discord webhook, on a forum channel,
+and a card may be linked to the forum posts it answers (`card_discord_post`).
+When the card is finished, each linked post is told through the webhook.
+
+- The webhook's address is the whole of the right to post as it, so it is kept
+  encrypted with `APP_SECRET`, the way a GitHub App's key is, and no query
+  returns it. Connecting asks Discord about it first, and keeps its name and
+  channel to show instead.
+- Nothing is posted inside a command. Finishing a card appends
+  `board.cardFinished`; the worker turns that into a `discord_delivery` row per
+  post and sends what is due on the same pass. `Flows.md` has the journey.
+- Read-only towards Discord in every other sense: nothing is read back from a
+  post, and nothing a post says changes a card.
+
 ## Decisions taken, and what would reopen them
 
 Three things this deliberately does not do. Two of them were settled by building
@@ -208,10 +225,17 @@ sync compares `sync_every_seconds` with when a project last synced, and the bin
 looks for what is past its date. A job whose "is it due?" is a `where` clause
 needs nothing else to remember it.
 
-_Reopen it_ when a job needs a delay, a priority, or a retry schedule that has to
-survive the worker restarting. The pass has none of those: the issue sync's
-backoff after a failure is held in memory, and forgotten when the worker starts
-again.
+A third, telling Discord a card is finished, is the first with a retry schedule
+that survives the worker restarting — Discord rate-limits, and a message that
+missed its slot must still go. It is held in a column rather than a queue:
+`discord_delivery.next_attempt_at`, with the pass sending whatever is due. A
+retry time in a row the pass already reads is still a `where` clause.
+
+_Reopen it_ when a job needs a delay or a priority that a row cannot hold, or
+when a second outbound integration wants the same retry machinery — two copies of
+it is the point at which a queue is cheaper than the rows. The issue sync's
+backoff after a failure is still held in memory, and forgotten when the worker
+starts again.
 
 **Not LFS pointers.** The plan called for the pointers in a push to become file
 versions on the linked asset, and for a while they did: the ingest fetched every

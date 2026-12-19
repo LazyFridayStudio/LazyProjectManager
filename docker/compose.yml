@@ -65,8 +65,8 @@ services:
 
       # The key the webhook secrets are encrypted with. Passed through rather
       # than defaulted: a default would be the same key on every install, which
-      # is the same as not encrypting them. Unset until a repository is
-      # connected, and only that command minds.
+      # is the same as not encrypting them. Unset until a repository or a
+      # Discord webhook is connected, and only those commands mind.
       APP_SECRET: ${APP_SECRET:-}
     ports:
       # Published on a high, unregistered port so it cannot collide with whatever
@@ -132,7 +132,8 @@ services:
       S3_FORCE_PATH_STYLE: 'true'
       # The same key the API encrypts a repository's private key with. The
       # worker reads it back to mint a token, which is how it keeps the board
-      # and the issue list in step on the half hour.
+      # and the issue list in step on the half hour — and to read a project's
+      # Discord webhook, which is how a finished card tells its posts.
       APP_SECRET: ${APP_SECRET:-}
 
   # A forge that is not real, so the repository integration can be tried without

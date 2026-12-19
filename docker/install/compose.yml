@@ -50,8 +50,8 @@ services:
 
       # The key the webhook secrets are encrypted with. Passed through rather
       # than defaulted: a default would be the same key on every install, which
-      # is the same as not encrypting them. Only `scm.connect` minds, and it
-      # says so plainly when it is missing.
+      # is the same as not encrypting them. Only `scm.connect` and
+      # `discord.connect` mind, and they say so plainly when it is missing.
       APP_SECRET: ${APP_SECRET:-}
     ports:
       - '${APP_PORT:-24571}:3000'
@@ -104,7 +104,8 @@ services:
       S3_FORCE_PATH_STYLE: 'true'
       # The same key the API encrypts a repository's private key with. The
       # worker reads it back to mint a token, which is how it keeps the board
-      # and the issue list in step on the half hour.
+      # and the issue list in step on the half hour — and to read a project's
+      # Discord webhook, which is how a finished card tells its posts.
       APP_SECRET: ${APP_SECRET:-}
 
   postgres:

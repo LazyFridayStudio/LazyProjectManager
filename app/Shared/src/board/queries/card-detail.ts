@@ -152,6 +152,22 @@ export const externalIssueSchema = z.object({
 
 export type ExternalIssue = z.infer<typeof externalIssueSchema>;
 
+/**
+ * A Discord post this card answers.
+ *
+ * Somebody asked for something in a forum post, and this card is the work, or
+ * a part of it. When the card is finished the post hears so.
+ */
+export const cardDiscordPostSchema = z.object({
+  /** The post, to open in a new tab. Written one way whichever way it was pasted. */
+  url: z.string(),
+  guildId: z.string(),
+  threadId: z.string(),
+  linkedAt: z.string(),
+});
+
+export type CardDiscordPost = z.infer<typeof cardDiscordPostSchema>;
+
 export const cardDetailViewSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
@@ -212,6 +228,16 @@ export const cardDetailViewSchema = z.object({
    * somebody disconnected points at work this board no longer follows.
    */
   externalIssue: externalIssueSchema.nullable(),
+  /** The Discord posts this card answers, in the order they were linked. */
+  discordPosts: z.array(cardDiscordPostSchema),
+  /**
+   * Whether finishing a card here says so in its Discord posts.
+   *
+   * False while the project has no webhook, so the panel can say the links are
+   * kept but nothing will be posted, rather than leave somebody waiting for a
+   * message that cannot come.
+   */
+  postsToDiscord: z.boolean(),
   /** The assets this card is about. */
   assetLinks: z.array(cardAssetLinkSchema),
   /** Every list on the card's own board, in order, so it can be moved along it. */

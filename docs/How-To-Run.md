@@ -252,8 +252,9 @@ cp .env.example .env
 ```
 
 Open `.env` and change `POSTGRES_PASSWORD` and `MINIO_PASSWORD`. Set `APP_SECRET`
-as well if you are going to connect a repository — it is the key a repository's
-webhook secret and GitHub App private key are encrypted with, and there is
+as well if you are going to connect a repository or Discord — it is the key a
+repository's webhook secret, its GitHub App private key and a project's Discord
+webhook are encrypted with, and there is
 deliberately no default, because a default would be the same key on every
 install:
 

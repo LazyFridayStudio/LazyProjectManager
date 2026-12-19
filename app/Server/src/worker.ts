@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { z } from 'zod';
 
 import {
+  createDiscordPlanner,
   createInvalidationPublisher,
   createThumbnailMaker,
   type DomainEventConsumer,
@@ -20,7 +21,8 @@ const environmentSchema = z.object({
    * The same key the API encrypts a repository's private key with.
    *
    * The worker needs it to read that key back and mint a token, which is how it
-   * keeps the board and the issue list in step on the half hour. Optional, for
+   * keeps the board and the issue list in step on the half hour, and to read a
+   * project's Discord webhook back to say when a card is finished. Optional, for
    * the reason the API's is: an install with no repository connected has
    * nothing to decrypt, and should not refuse to boot over a feature it does
    * not use.
@@ -61,7 +63,11 @@ function createConsumers(
   database: Database,
   storage: ObjectStore,
 ): readonly DomainEventConsumer[] {
-  return [createInvalidationPublisher(redis), createThumbnailMaker(database, storage)];
+  return [
+    createInvalidationPublisher(redis),
+    createThumbnailMaker(database, storage),
+    createDiscordPlanner(database),
+  ];
 }
 
 async function startWorker(): Promise<void> {

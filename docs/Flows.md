@@ -362,3 +362,94 @@ other; two boards with a list of the same name wear the same label.
 > `modules/board/sync/claim-the-sync.ts`,
 > `modules/board/sync/sync-project-issues.ts`,
 > `modules/board/sync/write-issues.ts`, `modules/board/sync/write-issue-labels.ts`
+
+---
+
+## A finished card tells its Discord posts
+
+What says "this is done" in the forum post that asked for it.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser / sync
+    participant A as API
+    participant DB as Postgres
+    participant W as Worker
+    participant D as Discord
+
+    B->>A: board.moveCard onto the last list<br/>(or moveCardToBoard, a list removed, an issue closed)
+    rect rgb(120, 120, 120)
+        note over A,DB: The command's one transaction
+        A->>DB: stamp closed_at
+        A->>DB: append board.cardFinished<br/>— only if it was open before
+    end
+
+    note over W: On the worker's pass
+    W->>DB: drain: board.cardFinished
+    W->>DB: is it still finished at that moment?<br/>a webhook? any linked posts?
+    W->>DB: one discord_delivery per post,<br/>unique on (event, post)
+
+    W->>DB: hold the next one due<br/>for update skip locked
+    W->>W: decrypt the webhook
+    W->>D: POST /webhooks/{id}/{token}?thread_id={post}<br/>allowed_mentions: none
+    alt 2xx
+        W->>DB: sent; the webhook's last failure cleared
+    else 429
+        W->>DB: due again at retry_after,<br/>and so is the rest of the project
+    else 5xx or no answer
+        W->>DB: due again after 30s, 60s, 120s… six tries
+    else 404, 401, 403, a locked post
+        W->>DB: failed for good, and why,<br/>shown on the project's Discord setting
+    end
+```
+
+**Finishing is the event, not the move.** `board.cardFinished` is appended
+wherever a card's `closed_at` goes from empty to stamped, in the same transaction
+as the move — `board.moveCard`, `board.moveCardToBoard`, a list removed with its
+cards handed on, and an issue closed on GitHub. Moving a card that is already
+finished, along its last list or to another board, stamps nothing and says
+nothing. A card made straight onto the last list was never open, and says nothing
+either.
+
+**Nothing is posted inside a command.** A command's transaction is the board's;
+a webhook that is slow or down is not allowed to hold it or fail it. The command
+appends the event and is done.
+
+**Planning and sending are two steps, because the outbox forgets.** The drain
+marks an event handled even when a consumer throws, so the consumer only writes
+`discord_delivery` rows and returns; the sending is the worker's next job on the
+same pass, and its retry time is a column. The rows are unique on (event, post),
+so a planner that runs twice plans once.
+
+**The message is about the moment it was finished.** The planner compares the
+event's `closedAt` with the card's: a card reopened before the worker got to it
+posts nothing, and a card finished, reopened and finished again posts twice — the
+second finish is a new event, and a second "done" is what happened. The parts it
+lists are every card in the project linked to that post, on any board, finished
+then or not; a card in the bin is not a part.
+
+**What it says is one pure function,** `writeFinishedMessage`: the title, then
+either what is still to do or that the post is all done. A board's name only when
+the project uses more than one. At most ten titles still to do, then a count,
+and always under Discord's 2,000 characters. Markdown in a title is escaped and
+`allowed_mentions` is empty, so a card titled `@everyone` pings nobody.
+
+**One post at a time, in order.** A delivery waits while an earlier one for the
+same post is still pending, so two cards finished together arrive in the order
+they were finished. Being sent holds a delivery for two minutes instead of a lock
+held across the request; a worker killed after Discord answered but before the
+answer was written sends that one again when the hold runs out.
+
+**Failure is narrowed to whose it is.** A 404 or a locked post is that post's,
+and says which. A 401, a 403 or an unknown webhook is the webhook's, and asks for
+it to be connected again. A missing or wrong `APP_SECRET` leaves messages waiting
+rather than failing them, since setting the key is the fix. The last failure is
+on the project's Discord setting until a message goes through.
+
+> `modules/board/cards/card-finished.ts`, `outbox/tell-discord-posts.ts`,
+> `modules/discord/deliveries/plan-deliveries.ts`,
+> `modules/discord/deliveries/send-deliveries.ts`,
+> `modules/discord/deliveries/record-outcome.ts`,
+> `modules/discord/discord-client.ts`, `domain/discord/finished-message.ts`,
+> `domain/discord/discord-answer.ts`, `worker/run-outbox-loop.ts`

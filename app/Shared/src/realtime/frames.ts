@@ -71,6 +71,10 @@ const ASSET_WORK_EVENTS = [
   'assets.templateApplied',
 ] as const;
 
+/** Events that show in an open card's panel and on no chip, count or list. */
+const CARD_ONLY_EVENTS: ReadonlySet<string> = new Set(['board.commented', 'scm.linked']);
+const CARD_ONLY_PREFIXES = ['board.discordPost', 'discord.'] as const;
+
 export function getScopesForEvent(eventName: string): readonly InvalidationScope[] {
   if (eventName.startsWith('projects.')) {
     return ['projects'];
@@ -110,9 +114,13 @@ export function getScopesForEvent(eventName: string): readonly InvalidationScope
     return ['board', 'card', 'projects'];
   }
 
-  if (eventName === 'board.commented' || eventName === 'scm.linked') {
+  if (
+    CARD_ONLY_EVENTS.has(eventName) ||
+    CARD_ONLY_PREFIXES.some((prefix) => eventName.startsWith(prefix))
+  ) {
     // What a repository said shows on the card and nowhere else; no chip on the
-    // board carries a commit.
+    // board carries a commit. The same goes for a card's Discord posts, and for
+    // whether finishing it will post in them.
     return ['card'];
   }
 

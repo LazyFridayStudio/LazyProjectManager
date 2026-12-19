@@ -20,6 +20,7 @@ import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { CardTypesPanel } from './CardTypesPanel.js';
+import { DiscordSection } from './DiscordSection.js';
 import { OpenIssuesOnly } from './OpenIssuesOnly.js';
 import { ProjectSectionsPanel } from './ProjectSectionsPanel.js';
 import { ProjectTeamPanel } from './ProjectTeamPanel.js';
@@ -298,6 +299,16 @@ function ProjectAside({ detail }: { detail: ProjectDetailView }): React.JSX.Elem
         <RepositorySection projectId={project.id} />
         <SyncEvery detail={detail} />
         <OpenIssuesOnly detail={detail} />
+      </section>
+
+      {/* Beside the repository because it is the other thing the project is
+          wired to, and the two answer to the same permission. */}
+      <section className={styles.section}>
+        <div className={styles.panelHeading}>
+          <h2 className={styles.panelTitle}>Discord</h2>
+        </div>
+
+        <DiscordSection projectId={project.id} />
       </section>
 
       {/* Under Repository, because both are facts about the project rather than

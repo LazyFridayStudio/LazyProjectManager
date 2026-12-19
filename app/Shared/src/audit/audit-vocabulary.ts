@@ -112,6 +112,13 @@ const PHRASE_BY_EVENT: Readonly<Record<string, string>> = {
   'scm.disconnected': 'Disconnected the repository',
   'scm.linked': 'Matched a commit to a card',
   'board.cardsSynced': "Read the repository's issues in",
+  // Recorded beside the move that did it, because finishing is the fact a
+  // Discord post is told about and a move is only sometimes a finish.
+  'board.cardFinished': 'Finished a card',
+  'board.discordPostLinked': 'Linked a card to a Discord post',
+  'board.discordPostUnlinked': 'Unlinked a card from a Discord post',
+  'discord.connected': 'Connected a Discord webhook',
+  'discord.disconnected': 'Disconnected the Discord webhook',
   'recovery.restored': 'Put a deleted thing back',
   'recovery.purged': 'Threw a deleted thing away for good',
 };

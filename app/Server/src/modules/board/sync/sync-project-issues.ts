@@ -29,6 +29,7 @@ import {
   readCardTypesForIssues,
   type CardTypeForIssueRow,
 } from '../card-types/card-type-access.js';
+import { recordWhenFinished } from '../cards/card-finished.js';
 import { allocateCardKey } from '../cards/card-keys.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
 import { claimTheSync, releaseTheSync, releaseTheSyncAsFailed } from './claim-the-sync.js';
@@ -460,7 +461,7 @@ async function reconcile({ transaction, project, provider, found }: Reconcile): 
       listId = await addCard({ transaction, project, provider, issue, ends, types });
       added += 1;
     } else {
-      const outcome = await settle({ transaction, issue, card, ends });
+      const outcome = await settle({ transaction, project, issue, card, ends });
 
       listId = outcome.listId;
       moved += outcome.moved ? 1 : 0;
@@ -678,11 +679,13 @@ interface Settlement {
  */
 async function settle({
   transaction,
+  project,
   issue,
   card,
   ends,
 }: {
   transaction: CommandTransaction;
+  project: SyncedProject;
   issue: ForgeIssue;
   card: LinkedCard;
   ends: BoardEnds;
@@ -707,25 +710,24 @@ async function settle({
   const change = cardChangedLast ? whatTheIssueShouldSay({ issue, card, isClosed }) : null;
   const pulled = cardChangedLast ? {} : whatTheCardShouldSay(issue, card);
 
+  /*
+   * The same stamp a move by hand would leave. This writes `list_id` itself
+   * rather than going through `board.moveCard`, so it owes the board the two
+   * things that move would have done: the stamp, and saying the card is
+   * finished when it is.
+   */
+  const closedAt = closingStampFor({
+    isFinishingList: listId === own.finished,
+    closedAt: card.closedAt,
+    now: new Date(),
+  });
+
   const patch = {
     ...pulled,
     externalRef: issue.ref,
     externalUrl: issue.url,
     ...(moves
-      ? {
-          listId,
-          position: await placeAtEndOfList(transaction.database, listId),
-          /*
-           * The same stamp a move by hand would leave. This writes `list_id`
-           * itself rather than going through `board.moveCard`, so it owes the
-           * board the one thing that move would have done.
-           */
-          closedAt: closingStampFor({
-            isFinishingList: listId === own.finished,
-            closedAt: card.closedAt,
-            now: new Date(),
-          }),
-        }
+      ? { listId, position: await placeAtEndOfList(transaction.database, listId), closedAt }
       : undefined),
   };
 
@@ -737,6 +739,14 @@ async function settle({
    * argument from the second sync onwards.
    */
   await transaction.database.updateTable('card').set(patch).where('id', '=', card.id).execute();
+
+  if (moves) {
+    recordWhenFinished(transaction, {
+      card: { id: card.id, accountId: project.accountId, projectId: project.id },
+      before: card.closedAt,
+      after: closedAt,
+    });
+  }
 
   return { listId: moves ? listId : card.listId, moved: moves, change };
 }

@@ -332,6 +332,56 @@ cards needs `moveCardsToCardTypeId` before it can be deleted. These need
 `project.manageCardTypes`, a lead's permission. An agent does not start with
 it.
 
+## Telling a Discord post a card is done
+
+A card can be linked to the Discord forum posts it answers. When the card is
+finished — it lands on its board's last list, by any route — each of those posts
+gets one message through the project's webhook, saying so and listing what else
+the post is still waiting on.
+
+Linking and unlinking take the post's address, as Discord's **Copy Link** gives
+it. A `ptb.` or `canary.` host, `discordapp.com` and a trailing message id are
+all accepted, and stored as `https://discord.com/channels/<server>/<post>`:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","cardId":"<the card>","url":"https://discord.com/channels/<server id>/<post id>"}' \
+  "$LPM_URL/api/c/board.linkDiscordPost"
+
+-d '{"commandId":"<uuid>","cardId":"<the card>","url":"<the same address>"}'  → /api/c/board.unlinkDiscordPost
+```
+
+Both are **`card.update`**, the permission for editing a card. Linking a post
+twice, or unlinking one that is not linked, succeeds and changes nothing. An
+address that is not a post is a 422 on `url`.
+
+`board.cardDetail` names them in `discordPosts` (`url`, `guildId`, `threadId`,
+`linkedAt`), and `postsToDiscord` says whether the project has a webhook to post
+through. Without one, links are kept and nothing is posted.
+
+The webhook is a project setting beside the repository, and the same permission,
+**`scm.connect`**:
+
+```bash
+-d '{"commandId":"<uuid>","projectId":"<id>","webhookUrl":"https://discord.com/api/webhooks/<id>/<token>"}'
+  → /api/c/discord.connect
+-d '{"commandId":"<uuid>","projectId":"<id>"}'  → /api/c/discord.disconnect
+
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/discord.connection?projectId=<id>" | jq '.data.connection'
+# { name, channelId, guildId, connectedAt, lastPostedAt, waiting, lastFailure }
+```
+
+`discord.connect` asks Discord about the webhook before keeping it, so an
+address Discord does not know is a 422 on `webhookUrl` and nothing is stored.
+The address is kept encrypted and **nothing ever returns it** — not
+`discord.connection`, not the audit log — so keep your own copy if you need one.
+Reading the connection is `project.view`. `lastFailure` is the last message
+Discord would not take, with the post it was for, until one goes through.
+
+Do not post in the thread yourself to say a card is done: finishing the card is
+what says it.
+
 ## Finding a card by what it says
 
 `board.view` and `board.taskList` take `search`, the same box the Tasks screen

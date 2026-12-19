@@ -66,8 +66,9 @@ const PEOPLE_ON_THE_CARD = [
 /**
  * The card's own row, with the people, milestone and legend it points at.
  *
- * The forge connection is joined too, for the issue link: a project has one at
- * most, so it cannot multiply the card.
+ * The forge connection is joined too, for the issue link, and the Discord
+ * webhook, for whether finishing posts: a project has one of each at most, so
+ * neither can multiply the card.
  */
 async function selectCard(request: CardDetailQuery, cardId: string) {
   return request.context.database
@@ -82,6 +83,7 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
     .leftJoin('milestone', 'milestone.id', 'card.milestoneId')
     .leftJoin('card as legend', 'legend.id', 'card.legendId')
     .leftJoin('scmConnection', 'scmConnection.projectId', 'card.projectId')
+    .leftJoin('discordWebhook', 'discordWebhook.projectId', 'card.projectId')
     .select([
       'card.id as id',
       'card.cardKey as cardKey',
@@ -117,6 +119,7 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
       'card.externalRef as externalRef',
       'card.externalUrl as externalUrl',
       'scmConnection.provider as connectedForge',
+      'discordWebhook.id as discordWebhookId',
     ])
     .where('card.id', '=', cardId)
     .where('card.accountId', '=', request.actor.accountId)
@@ -390,16 +393,49 @@ function readExternalIssue(card: {
   return { ref: card.externalRef, url: card.externalUrl };
 }
 
+/**
+ * The Discord posts the card answers, in the order they were linked.
+ *
+ * Only what the post is: who linked it is on the record, and the panel has no
+ * use for it.
+ */
+async function loadDiscordPosts(
+  context: RequestContext,
+  cardId: string,
+): Promise<CardDetailView['discordPosts']> {
+  const rows = await context.database
+    .selectFrom('cardDiscordPost')
+    .select(['url', 'guildId', 'threadId', 'createdAt'])
+    .where('cardId', '=', cardId)
+    .orderBy('createdAt')
+    .orderBy('id')
+    .execute();
+
+  return rows.map((row) => ({
+    url: row.url,
+    guildId: row.guildId,
+    threadId: row.threadId,
+    linkedAt: row.createdAt.toISOString(),
+  }));
+}
+
+type WhereItLives = Pick<
+  CardDetailView,
+  'boardId' | 'lists' | 'boards' | 'externalIssue' | 'discordPosts' | 'postsToDiscord'
+>;
+
 /** Where the card lives, and so where the panel can send it or link out to. */
 async function loadWhereItLives(
   context: RequestContext,
   card: DetailRequest['card'],
-): Promise<Pick<CardDetailView, 'boardId' | 'lists' | 'boards' | 'externalIssue'>> {
+): Promise<WhereItLives> {
   return {
     boardId: card.boardId,
     lists: await loadLists(context, card.boardId),
     boards: await loadBoards(context, card.projectId),
     externalIssue: readExternalIssue(card),
+    discordPosts: await loadDiscordPosts(context, card.id),
+    postsToDiscord: card.discordWebhookId !== null,
   };
 }
 

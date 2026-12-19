@@ -25,6 +25,13 @@ export type {
 
 export type { BoardTable, CardTable, CardTypeTable, ListTable } from './board-tables.js';
 
+export type {
+  CardDiscordPostTable,
+  DiscordDeliveryState,
+  DiscordDeliveryTable,
+  DiscordWebhookTable,
+} from './discord-tables.js';
+
 export type { CardAttachmentTable, FileTable } from './file-tables.js';
 
 export type {
