@@ -1,29 +1,51 @@
 /**
- * Which board of which project is on screen.
+ * Which board of which project is on screen, and what it is searched for.
  *
  * A project has more than one board, and the cache keeps each apart: the main
  * board and a sprint board are two answers, and drawing one while the other is
- * asked for is the bug this is here to make impossible.
+ * asked for is the bug this is here to make impossible. A search is the same:
+ * the board searched for `crane` is a different answer from the whole board.
  */
 export interface BoardAddress {
   readonly slug: string;
   /** The board asked for, or undefined for the project's main board. */
   readonly boardId: string | undefined;
+  /** What the cards are narrowed to, trimmed, or `''` for every card. */
+  readonly search: string;
 }
 
 /**
  * The cache key for one board.
  *
  * Under `['board', baseUrl, slug]`, so everything that refreshes a project's
- * board by that prefix still refreshes whichever board is on screen.
+ * board by that prefix still refreshes whichever board is on screen, searched
+ * or not.
  */
 export function boardViewKey(baseUrl: string, address: BoardAddress): readonly unknown[] {
-  return ['board', baseUrl, address.slug, address.boardId ?? null];
+  return ['board', baseUrl, address.slug, address.boardId ?? null, address.search];
 }
 
 /** The task list's key for one board, kept beside the board's for the same reason. */
 export function taskListKey(baseUrl: string, address: BoardAddress): readonly unknown[] {
-  return ['board', baseUrl, 'tasks', address.slug, address.boardId ?? null];
+  return ['board', baseUrl, 'tasks', address.slug, address.boardId ?? null, address.search];
+}
+
+/**
+ * What `board.view` and `board.taskList` are asked for an address.
+ *
+ * No search is left off rather than sent empty, so asking for a whole board is
+ * the request it always was.
+ */
+export function boardQueryParams(address: BoardAddress): {
+  slug: string;
+  boardId: string | undefined;
+  search: string | undefined;
+} {
+  return {
+    slug: address.slug,
+    boardId: address.boardId,
+    search: address.search === '' ? undefined : address.search,
+  };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

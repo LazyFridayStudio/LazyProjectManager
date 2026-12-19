@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 
 import { createTestDatabase, seedInstall, type TestDatabase } from '@lpm/database/testing';
-import type { BoardView } from '@lpm/shared';
+import type { BoardView, CardDetailView } from '@lpm/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -219,6 +219,17 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
     return asked.filter((each) => each.url.includes(fragment));
   }
 
+  /** What the card's panel is told. */
+  async function cardDetail(cardId: string): Promise<CardDetailView> {
+    const response = await server.inject({
+      method: 'GET',
+      url: `/api/q/board.cardDetail?cardId=${cardId}`,
+      cookies: { lpm_session: ownerCookie },
+    });
+
+    return response.json<{ data: CardDetailView }>().data;
+  }
+
   /** The one card on the board, for a test that has only made one. */
   async function onlyCardId(): Promise<string> {
     const [card] = (await board()).lists.flatMap((list) => list.cards);
@@ -355,6 +366,18 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
       expect(detail.json<{ data: { description: string } }>().data.description).toBe(
         'Only at the top of its travel.',
       );
+    });
+
+    it('THEN its panel links to the issue it came from', async () => {
+      await connectRepository();
+      forge = forgeHolding([forgeIssue()]);
+
+      await sync();
+
+      expect((await cardDetail(await onlyCardId())).externalIssue).toEqual({
+        ref: '41',
+        url: `https://github.com/${REPO}/issues/41`,
+      });
     });
 
     it('THEN one labelled a bug is a bug, and takes a bug key', async () => {
@@ -747,6 +770,21 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
       );
 
       expect(raised).toEqual([]);
+    });
+
+    it('THEN its panel links to the issue it was raised as, which it did not before', async () => {
+      await connectRepository();
+      const cardId = await createCard('Light the harbour at dusk');
+
+      expect((await cardDetail(cardId)).externalIssue).toBeNull();
+
+      forge = forgeHolding([]);
+      await sync();
+
+      expect((await cardDetail(cardId)).externalIssue).toEqual({
+        ref: '77',
+        url: `https://github.com/${REPO}/issues/77`,
+      });
     });
 
     it('THEN a legend is not raised, because nobody works on a container', async () => {

@@ -125,16 +125,21 @@ export {
   cardLinkSchema,
   cardScmActivitySchema,
   cardWorkflowListSchema,
+  externalIssueSchema,
   legendChildSchema,
   legendSummarySchema,
   subtaskSchema,
   type CardAssetLink,
   type CardAttachment,
+  type CardComment,
   type CardDetailView,
   type CardLink,
   type CardScmActivity,
+  type ExternalIssue,
   type LegendChild,
 } from './queries/card-detail.js';
+
+export { MAXIMUM_TASK_SEARCH_LENGTH, taskSearchSchema } from './queries/task-search.js';
 
 export {
   MAXIMUM_TASKS_LISTED,

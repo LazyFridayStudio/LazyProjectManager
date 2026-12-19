@@ -1,0 +1,117 @@
+/* --- Reading it -------------------------------------------------------------- */
+
+/*
+ * Where the writing would be, when nobody has written it and this person may
+ * not.
+ *
+ * Said in words rather than left blank: an empty space under a heading reads as
+ * the panel still loading.
+ */
+.missing {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-style: italic;
+  color: var(--color-text-faint);
+}
+
+/* The words and the pencil beside them. The pencil sits in the corner rather
+   than taking a column, so the description is as wide as it always was. */
+.editable {
+  position: relative;
+}
+
+.words {
+  margin: -4px;
+  padding: 4px;
+  padding-right: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  cursor: text;
+}
+
+/* The hint that it can be clicked: an outline on hover, never a fill, so the
+   description does not look like a different thing when the pointer crosses it. */
+.words:hover {
+  border-color: var(--color-divider);
+}
+
+/* A link or a picture inside keeps its own pointer: it is followed, not edited. */
+.words :is(a, img) {
+  cursor: pointer;
+}
+
+.hint {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.prompt {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-base);
+  text-align: left;
+  cursor: text;
+}
+
+.prompt:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.prompt:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* --- Changing it ------------------------------------------------------------- */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Two classes, so it wins over the panel's own box whichever stylesheet loads
+   last: a description being written wants room for a paragraph. */
+.editor .box {
+  min-height: 160px;
+  resize: vertical;
+}
+
+.notice {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-warn);
+}
+
+.noticeAction {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.noticeAction:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.problem {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}

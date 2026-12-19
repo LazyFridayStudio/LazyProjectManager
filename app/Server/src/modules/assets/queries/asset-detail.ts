@@ -25,6 +25,7 @@ import {
   loadMembershipRole,
   mayDo,
 } from '../../projects/project-access.js';
+import { readComments } from '../../board/queries/read-comments.js';
 import { readWorkDone } from '../../work/read-work-done.js';
 
 /**
@@ -63,19 +64,21 @@ export const assetDetailHandler = defineQueryHandler({
       throw new AssetNotFoundError();
     }
 
-    const [cards, linkedAssets, references, files, tags, worked, work] = await Promise.all([
-      selectCards(context.database, row.id),
-      selectLinkedAssets(context.database, row.id),
-      selectReferences(context.database, row.id),
-      selectFiles(context.database, row.id),
-      selectTags(context.database, row.id),
-      selectTabs(context.database, row.id),
-      readWorkDone({
-        database: context.database,
-        what: { assetId: row.id },
-        readerId: actor.userId,
-      }),
-    ]);
+    const [cards, linkedAssets, references, files, tags, worked, work, comments] =
+      await Promise.all([
+        selectCards(context.database, row.id),
+        selectLinkedAssets(context.database, row.id),
+        selectReferences(context.database, row.id),
+        selectFiles(context.database, row.id),
+        selectTags(context.database, row.id),
+        selectTabs(context.database, row.id),
+        readWorkDone({
+          database: context.database,
+          what: { assetId: row.id },
+          readerId: actor.userId,
+        }),
+        readComments({ database: context.database, about: { assetId: row.id } }),
+      ]);
 
     return {
       ...toDetail(row),
@@ -89,11 +92,14 @@ export const assetDetailHandler = defineQueryHandler({
       // some drivers hand one back. `pg` does not, and the view says boolean.
       cards: cards.map((card) => ({ ...card, closed: Boolean(card.closed) })),
       linkedAssets: linkedAssets.map(toLinkedAsset),
+      comments,
       // Asked once here rather than worked out again on the screen, so the
       // Delete button and the command behind it cannot disagree about who may.
       canDelete: mayDo({ actor, role, action: 'asset.delete' }),
       canLink: mayDo({ actor, role, action: 'asset.link' }),
       canManageTemplates: mayDo({ actor, role, action: 'asset.manageTemplate' }),
+      canUpdate: mayDo({ actor, role, action: 'asset.update' }),
+      canComment: mayDo({ actor, role, action: 'asset.comment' }),
     };
   },
 });
@@ -451,10 +457,13 @@ function toDetail(
   row: AssetRow,
 ): Omit<
   AssetDetailView,
+  | 'canComment'
   | 'canDelete'
   | 'canLink'
   | 'canManageTemplates'
+  | 'canUpdate'
   | 'cards'
+  | 'comments'
   | 'files'
   | 'linkedAssets'
   | 'overview'

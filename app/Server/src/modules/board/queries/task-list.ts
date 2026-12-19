@@ -2,6 +2,7 @@ import { sql, type Database } from '@lpm/database';
 import { MAXIMUM_TASKS_LISTED, taskListQuery, type TaskListView, type TaskRow } from '@lpm/shared';
 
 import { BOARDS_IN_USE, chosenBoard, type BoardsInUse } from './board-choice.js';
+import { foundBySearch } from './found-by-search.js';
 import { defineQueryHandler } from '../../../cqrs/query-registry.js';
 import { pictureUrl } from '../../files/index.js';
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
@@ -26,7 +27,10 @@ import {
 export const taskListHandler = defineQueryHandler({
   definition: taskListQuery,
 
-  async execute(params: { slug: string; boardId?: string }, context): Promise<TaskListView> {
+  async execute(
+    params: { slug: string; boardId?: string; search?: string },
+    context,
+  ): Promise<TaskListView> {
     const actor = requireActor(context, taskListQuery.name);
     const role = await loadMembershipRole(context.database, actor);
 
@@ -38,6 +42,7 @@ export const taskListHandler = defineQueryHandler({
       role,
       slug: params.slug,
       boardId: params.boardId,
+      search: params.search,
     });
     const first = rows[0];
 
@@ -46,8 +51,6 @@ export const taskListHandler = defineQueryHandler({
       // never added to. Nobody learns a project exists by guessing at its slug.
       throw new ProjectNotFoundError();
     }
-
-    const listed = rows.filter(hasCard).slice(0, MAXIMUM_TASKS_LISTED);
 
     return {
       project: {
@@ -62,11 +65,33 @@ export const taskListHandler = defineQueryHandler({
       milestones: readMilestones(rows),
       lists: readLists(rows),
       issues: toIssueSync(first),
-      rows: listed.map(toRow),
-      omitted: Math.max(rows.filter(hasCard).length - listed.length, 0),
+      ...readFoundRows(rows),
     };
   },
 });
+
+/**
+ * The rows the search found, capped, and what they are out of.
+ *
+ * Every card comes back from the statement whether the search found it or not,
+ * and is marked — the milestones and the lists are read off the same rows, and
+ * a milestone that vanished from the filter as somebody typed would leave them
+ * no way back to it. The cap comes after the search, so a card past the first
+ * five hundred is still found.
+ */
+function readFoundRows(
+  rows: readonly TaskRowRecord[],
+): Pick<TaskListView, 'rows' | 'omitted' | 'total'> {
+  const cards = rows.filter(hasCard);
+  const found = cards.filter((row) => row.found === true);
+  const listed = found.slice(0, MAXIMUM_TASKS_LISTED);
+
+  return {
+    rows: listed.map(toRow),
+    omitted: found.length - listed.length,
+    total: cards.length,
+  };
+}
 
 /**
  * One row per card, or a single row with no card when the project is empty.
@@ -110,6 +135,8 @@ interface TaskRowRecord {
   canReadRepository: boolean;
   issuesSyncedAt: Date | null;
   syncFailedAt: Date | null;
+  /** Whether the search found the card on this row. Null on a row with no card. */
+  found: boolean | null;
 }
 
 type WithCard = TaskRowRecord & {
@@ -222,6 +249,8 @@ interface TaskListQuery {
   readonly slug: string;
   /** The board asked for, or nothing for the main one. */
   readonly boardId: string | undefined;
+  /** What the rows are narrowed to, or nothing for every card. */
+  readonly search: string | undefined;
 }
 
 /**
@@ -313,6 +342,7 @@ async function selectTasks(query: TaskListQuery): Promise<TaskRowRecord[]> {
       ${WHO_IT_IS_FOR},
       linked.asset_key          as asset_key,
       card.closed_at            as closed_at,
+      ${foundBySearch('card', query.search)} as found,
       ${WHAT_THE_REPOSITORY_IS}
     from project
       ${chosenBoard(query.boardId)}

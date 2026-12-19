@@ -104,6 +104,16 @@ export {
 } from './queries/project-dashboard.js';
 
 export {
+  burndownDaySchema,
+  burndownMilestoneSchema,
+  projectBurndownQuery,
+  projectBurndownViewSchema,
+  PROJECT_BURNDOWN_DAYS,
+  type BurndownDay,
+  type ProjectBurndownView,
+} from './queries/project-burndown.js';
+
+export {
   projectTimelineQuery,
   projectTimelineViewSchema,
   timelineBarSchema,

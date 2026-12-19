@@ -10,6 +10,7 @@ import {
   cardAssigneeSchema,
   issueSyncSchema,
 } from './board-view.js';
+import { taskSearchSchema } from './task-search.js';
 
 /**
  * The most rows the list returns.
@@ -84,9 +85,18 @@ export const taskListSchema = z.object({
   lists: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /** The repository this project reads its issues from, when it has one. */
   issues: issueSyncSchema.nullable(),
+  /** The cards the search found, or every card when there is no search. */
   rows: z.array(taskRowSchema),
   /** How many were left out by the cap. Zero almost always. */
   omitted: z.number().int().nonnegative(),
+  /**
+   * Every card on the board, whatever the search found.
+   *
+   * What a narrowed list is out of. `rows` cannot say it once a search has
+   * left cards out of them, and "5 of 5" under a search that found five of
+   * three hundred would be answering a question nobody asked.
+   */
+  total: z.number().int().nonnegative(),
 });
 
 export type TaskListView = z.infer<typeof taskListSchema>;
@@ -106,9 +116,14 @@ export type TaskListView = z.infer<typeof taskListSchema>;
  * Board order rather than by key, so the two views tell the same story: read
  * the board left to right and the list top to bottom and the work is in the
  * same sequence.
+ *
+ * `search` narrows the rows the way it narrows the board, as `taskSearchSchema`
+ * says, and before the cap. The milestones and the lists stay whole: they are
+ * what the screen is narrowed with, and a choice that vanished as somebody
+ * typed would leave them no way back to it.
  */
 export const taskListQuery = defineQuery(
   'board.taskList',
-  z.object({ slug: projectSlugSchema, boardId: boardChoiceSchema }),
+  z.object({ slug: projectSlugSchema, boardId: boardChoiceSchema, search: taskSearchSchema }),
   taskListSchema,
 );

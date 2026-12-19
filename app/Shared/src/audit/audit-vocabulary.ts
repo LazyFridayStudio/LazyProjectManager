@@ -63,6 +63,7 @@ const PHRASE_BY_EVENT: Readonly<Record<string, string>> = {
   'board.subtaskUpdated': 'Ticked a sub-task off',
   'board.subtaskRemoved': 'Removed a sub-task',
   'assets.assetDeleted': 'Deleted an asset',
+  'assets.commented': 'Commented on an asset',
   'assets.assetLinked': 'Linked two assets',
   'assets.assetUnlinked': 'Unlinked two assets',
   'assets.moved': 'Moved an asset',

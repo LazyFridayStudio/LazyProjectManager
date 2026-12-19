@@ -287,7 +287,9 @@ test.describe.serial('a studio setting up for the first time', () => {
 
     const card = page.getByRole('dialog', { name: 'Card' });
     await expect(card).toBeVisible();
-    await expect(card.getByText('No description provided.')).toBeVisible();
+    // Nobody has said what it is for, and the person reading may: the gap asks
+    // them rather than only saying it is empty.
+    await expect(card.getByRole('button', { name: 'Add a description' })).toBeVisible();
 
     // Nothing on a card somebody opened to look at is live until they say so.
     await expect(card.getByRole('button', { name: 'Edit' })).toBeVisible();
@@ -336,6 +338,41 @@ test.describe.serial('a studio setting up for the first time', () => {
     // round trip — typed as markdown, stored as markdown, rendered as HTML.
     await expect(reopened.getByRole('heading', { name: 'Brief' })).toBeVisible();
     await expect(reopened.getByText('over budget')).toBeVisible();
+  });
+
+  test('changes the description where it is, by clicking it', async () => {
+    /*
+     * The one field that does not wait for Edit. Fixing a word used to mean
+     * arming the whole panel; clicking the words is what people tried first.
+     */
+    const card = page.getByRole('dialog', { name: 'Card' });
+    const box = card.getByRole('textbox', { name: 'Description' });
+
+    await card.getByText('over budget').click();
+
+    // Just that block: the title is still read, not written.
+    await expect(box).toHaveValue(DESCRIPTION);
+    await expect(card.getByRole('textbox', { name: 'Title' })).toBeDisabled();
+
+    // Escape abandons it, and leaves the panel open where it was.
+    await box.fill('Thrown away.');
+    await box.press('Escape');
+    await expect(box).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(card.getByText('over budget')).toBeVisible();
+
+    // The pencil beside it is the same door, for a keyboard.
+    await card.getByRole('button', { name: 'Change the description' }).click();
+    await box.fill(`${DESCRIPTION}\n\nSee [the brief](https://docs.example.test/brief).`);
+    await card.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(box).toHaveCount(0, { timeout: 20_000 });
+
+    // A link in it is still a link, rather than one more place to start editing.
+    await expect(card.getByRole('link', { name: 'the brief' })).toHaveAttribute(
+      'href',
+      'https://docs.example.test/brief',
+    );
   });
 
   test('links one card to another, and follows the link', async () => {
@@ -905,6 +942,27 @@ test.describe.serial('a studio setting up for the first time', () => {
     await panel.getByRole('button', { name: 'Edit' }).click();
     await tags.getByRole('button', { name: 'Remove act-1' }).click();
     await expect(tags.getByText('act-1')).toBeHidden();
+    await panel.getByRole('button', { name: 'Close' }).click();
+  });
+
+  test('talks about an asset without editing it', async () => {
+    // Feedback on art lives on the art, and saying something arms nothing.
+    await page.getByRole('button', { name: new RegExp(ASSET) }).click();
+
+    const panel = page.getByRole('dialog', { name: 'Asset' });
+    const comments = panel.getByRole('region', { name: 'Comments' });
+
+    await expect(comments.getByText('Nothing said yet.', { exact: false })).toBeVisible();
+    await comments
+      .getByRole('textbox', { name: 'Add a comment' })
+      .fill('The roof reads as a hat from the harbour.');
+    await comments.getByRole('button', { name: 'Comment' }).click();
+
+    await expect(comments.getByText('The roof reads as a hat from the harbour.')).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(panel.getByRole('button', { name: 'Edit' })).toBeVisible();
+
     await panel.getByRole('button', { name: 'Close' }).click();
   });
 
@@ -3014,7 +3072,8 @@ test.describe.serial('a studio setting up for the first time', () => {
     // Three pieces rather than one string: the counts are said in the colours
     // of the answers, so they are their own elements.
     await expect(board.getByText('Custom', { exact: true })).toBeVisible();
-    await expect(board.getByText('8 allowed', { exact: true })).toBeVisible();
+    // Nine: commenting on an asset sits beside commenting on a card.
+    await expect(board.getByText('9 allowed', { exact: true })).toBeVisible();
     await expect(board.getByText('1 denied', { exact: true })).toBeVisible();
 
     // Nothing is checked on the heading while its children disagree: a heading
@@ -3788,6 +3847,14 @@ test.describe.serial('a studio setting up for the first time', () => {
     await expect(page.getByRole('region', { name: 'Asset pipeline' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Budget burn' })).toBeVisible();
     await expect(page.getByText('Not permitted to milestone.view.')).toBeVisible();
+
+    // Each phase is a gauge, and a gauge is drawn for the eye: what it counts is
+    // said in words, or a screen reader hears three unlabelled pictures.
+    await expect(
+      page
+        .getByRole('region', { name: 'Asset pipeline' })
+        .getByRole('meter', { name: /^Pre-dev: \d+ of \d+ assets$/ }),
+    ).toBeVisible();
 
     // And the same door, in the second place it was drawn: the burndown block
     // linked to a board she cannot open.

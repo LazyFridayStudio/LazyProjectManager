@@ -1,0 +1,413 @@
+/*
+ * bklit's Tailwind utilities, as a module.
+ *
+ * Written from the same table that rewrote the class strings in the vendored
+ * source, one rule per utility bklit uses and no others. Colours come through
+ * the --chart-* names `ChartRoot` maps onto the design tokens, so a theme
+ * changes the charts by changing the tokens.
+ */
+
+.absolute {
+  position: absolute;
+}
+
+.aspect-gauge {
+  aspect-ratio: 21 / 16;
+}
+
+.backdrop-blur-md {
+  backdrop-filter: blur(12px);
+}
+
+.before-absolute::before {
+  content: '';
+  position: absolute;
+}
+
+.before-highlight::before {
+  content: '';
+  box-shadow: var(--panel-inset-highlight);
+}
+
+.before-inset-0::before {
+  content: '';
+  inset: 0;
+}
+
+.before-pointer-events-none::before {
+  content: '';
+  pointer-events: none;
+}
+
+.before-rounded-inner::before {
+  content: '';
+  border-radius: calc(var(--radius-panel) - 1px);
+}
+
+.bg-chart-tooltip-background {
+  background-color: var(--chart-tooltip-background);
+}
+
+.bg-clip-padding {
+  background-clip: padding-box;
+}
+
+.bg-muted {
+  background-color: var(--chart-muted);
+}
+
+.bg-pill {
+  background-color: var(--chart-pill-background);
+}
+
+.block {
+  display: block;
+}
+
+.border {
+  border: 1px solid var(--border);
+}
+
+.border-b {
+  border-bottom: 1px solid var(--border);
+}
+
+.center-container {
+  container: chart-center / inline-size;
+}
+
+.center-label-size {
+  font-size: clamp(0.625rem, 9cqw, 0.75rem);
+}
+
+.center-value-size {
+  font-size: clamp(0.75rem, 22cqw, 1.875rem);
+}
+
+.flex {
+  display: flex;
+}
+
+.flex-1 {
+  flex: 1 1 0%;
+}
+
+.flex-col {
+  flex-direction: column;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+.font-medium {
+  font-weight: 500;
+}
+
+.gap-1 {
+  gap: 4px;
+}
+
+.gap-2 {
+  gap: 8px;
+}
+
+.gap-3 {
+  gap: 12px;
+}
+
+.gap-4 {
+  gap: 16px;
+}
+
+.gap-6 {
+  gap: 24px;
+}
+
+.h-12 {
+  height: 48px;
+}
+
+.h-6 {
+  height: 24px;
+}
+
+.inline-block {
+  display: inline-block;
+}
+
+.inline-flex {
+  display: inline-flex;
+}
+
+.inset-0 {
+  inset: 0;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.items-end {
+  align-items: flex-end;
+}
+
+.items-start {
+  align-items: flex-start;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.justify-start {
+  justify-content: flex-start;
+}
+
+.leading-none {
+  line-height: 1;
+}
+
+.leading-tight {
+  line-height: 1.25;
+}
+
+.left-1_2 {
+  left: 50%;
+}
+
+.max-w-full {
+  max-width: 100%;
+}
+
+.max-w-gauge {
+  max-width: 560px;
+}
+
+.mb-2 {
+  margin-bottom: 8px;
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.min-w-tooltip {
+  min-width: 160px;
+}
+
+.mt-0_5 {
+  margin-top: 2px;
+}
+
+.mt-2 {
+  margin-top: 8px;
+}
+
+.mx-auto {
+  margin-inline: auto;
+}
+
+.overflow-hidden {
+  overflow: hidden;
+}
+
+.overflow-visible {
+  overflow: visible;
+}
+
+.pointer-events-none {
+  pointer-events: none;
+}
+
+.px-3_5 {
+  padding-inline: 14px;
+}
+
+.px-4 {
+  padding-inline: 16px;
+}
+
+.py-1 {
+  padding-block: 4px;
+}
+
+.py-2_5 {
+  padding-block: 10px;
+}
+
+.py-3 {
+  padding-block: 12px;
+}
+
+.relative {
+  position: relative;
+}
+
+.rounded-full {
+  border-radius: 9999px;
+}
+
+.rounded-inner {
+  border-radius: calc(var(--radius-panel) - 1px);
+}
+
+.rounded-xl {
+  border-radius: var(--radius-panel);
+}
+
+.select-none {
+  user-select: none;
+}
+
+.self-center {
+  align-self: center;
+}
+
+.self-end {
+  align-self: flex-end;
+}
+
+.self-start {
+  align-self: flex-start;
+}
+
+.shadow-lg {
+  box-shadow: var(--shadow-lg);
+}
+
+.shadow-tooltip {
+  box-shadow: var(--shadow-md);
+}
+
+.shimmer-base {
+  --color: var(--muted-foreground);
+}
+
+.shimmer-highlight {
+  --shimmering-color: var(--foreground);
+}
+
+.shrink-0 {
+  flex-shrink: 0;
+}
+
+.size-2 {
+  width: 8px;
+  height: 8px;
+}
+
+.size-full {
+  width: 100%;
+  height: 100%;
+}
+
+.space-y-2 > * + * {
+  margin-top: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-2xl {
+  font-size: var(--font-size-h2);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-chart-label {
+  color: var(--chart-label);
+}
+
+.text-chart-tooltip-foreground {
+  color: var(--chart-tooltip-foreground);
+}
+
+.text-chart-tooltip-muted {
+  color: var(--chart-tooltip-muted);
+}
+
+.text-foreground {
+  color: var(--foreground);
+}
+
+.text-left {
+  text-align: left;
+}
+
+.text-pill {
+  color: var(--chart-pill-foreground);
+}
+
+.text-right {
+  text-align: right;
+}
+
+.text-sm {
+  font-size: var(--font-size-small);
+}
+
+.text-xs {
+  font-size: var(--font-size-micro);
+}
+
+.top-0 {
+  top: 0;
+}
+
+.tracking-wide {
+  letter-spacing: 0.025em;
+}
+
+.transition-opacity {
+  transition: opacity var(--motion-hint) var(--motion-ease);
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-12 {
+  width: 48px;
+}
+
+.w-full {
+  width: 100%;
+}
+
+.whitespace-nowrap {
+  white-space: nowrap;
+}
+
+.whitespace-pre {
+  white-space: pre;
+}
+
+.z-50 {
+  z-index: 50;
+}

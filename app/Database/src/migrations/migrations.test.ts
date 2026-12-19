@@ -217,7 +217,8 @@ describe('GIVEN the migration set', () => {
         '0064-the-overview-is-built-from-blocks',
         '0065-one-block-of-each-kind',
         '0066-a-project-has-many-boards',
-        '0067-a-project-names-its-own-card-types',
+        '0067-an-asset-can-be-commented-on',
+        '0068-a-project-names-its-own-card-types',
       ]);
       expect(provided).toEqual(names);
     });
@@ -295,7 +296,8 @@ describe('GIVEN the migration set', () => {
         '0064-the-overview-is-built-from-blocks',
         '0065-one-block-of-each-kind',
         '0066-a-project-has-many-boards',
-        '0067-a-project-names-its-own-card-types',
+        '0067-an-asset-can-be-commented-on',
+        '0068-a-project-names-its-own-card-types',
       ]);
     });
   });
@@ -477,6 +479,15 @@ describe('GIVEN the migration set', () => {
       expect(columns).not.toContain('card_type_id');
       expect(await checkConstraint('card_type_known')).toContain('build');
       expect(await checkConstraint('card_sequence_prefix_known')).toContain('BUILD');
+    });
+
+    it('THEN a comment is about a card again, and nobody may comment on an asset', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+
+      expect(error).toBeUndefined();
+      expect(await columnNames('comment')).not.toContain('asset_id');
+      expect(await checkConstraint('comment_is_about_one_thing')).toBe('');
+      expect(await indexDefinition('comment_on_asset_idx')).toBe('');
     });
 
     it('THEN a project has one board again, with no order and no way off the screen', async () => {
@@ -1163,8 +1174,9 @@ describe('GIVEN the migration set', () => {
     it('THEN every subcategory becomes a category, and the assets move into it', async () => {
       // Back past the steps that came after the tree as well: one block of
       // each kind, the Overview's blocks, tabs, linking assets, and letting a
-      // name wait, which depends on the index the tree made — many boards, and
-      // a project's own card types.
+      // name wait, which depends on the index the tree made — many boards,
+      // comments on assets and a project's own card types.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1242,8 +1254,9 @@ describe('GIVEN the migration set', () => {
    */
   describe('WHEN groups written before assets could be linked are migrated', () => {
     it('THEN each says about linking assets what it said about changing them', async () => {
-      // Back past tabs, the Overview's blocks, one of each, many boards and card
-      // types, which came after.
+      // Back past tabs, the Overview's blocks, one of each, many boards, comments
+      // on assets and card types, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1314,8 +1327,9 @@ describe('GIVEN the migration set', () => {
     const VIEWERS = '00000000-0000-4000-8000-00000000a905';
 
     beforeAll(async () => {
-      // Past the Overview's blocks, one of each, many boards and card types too,
-      // which came after tabs.
+      // Past the Overview's blocks, one of each, many boards, comments on assets
+      // and card types too, which came after tabs.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1450,7 +1464,9 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
-      // Past one of each, many boards and card types too, which came after.
+      // Past one of each, many boards, comments on assets and card types too,
+      // which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1522,7 +1538,8 @@ describe('GIVEN the migration set', () => {
     const SECOND_LIST = '00000000-0000-4000-8000-0000000000e4';
 
     beforeAll(async () => {
-      // Past many boards and card types, which came after.
+      // Past many boards, comments on assets and card types, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1600,6 +1617,138 @@ describe('GIVEN the migration set', () => {
   });
 
   /*
+   * Run last, on the account the steps above left, so it too starts from a
+   * complete schema and leaves one. Groups written before an asset could be
+   * commented on say about it what they said about commenting on a card.
+   */
+  describe('WHEN groups written before assets could be commented on are migrated', () => {
+    const TALKS = '00000000-0000-4000-8000-00000000a906';
+    const HUSHED = '00000000-0000-4000-8000-00000000a907';
+    const QUIET = '00000000-0000-4000-8000-00000000a908';
+    const BOARD = '00000000-0000-4000-8000-0000000000f1';
+    const LIST = '00000000-0000-4000-8000-0000000000f2';
+    const CARD = '00000000-0000-4000-8000-0000000000f3';
+    const ASSET = '00000000-0000-4000-8000-0000000000f4';
+
+    /** Whether Postgres takes a comment about the card, the asset, both or neither. */
+    async function refuses(cardId: string | null, assetId: string | null): Promise<boolean> {
+      let refused = false;
+
+      await withTestDatabase(async (database) => {
+        refused = await sql`
+          insert into comment (card_id, asset_id, body) values (${cardId}, ${assetId}, 'Hm.')
+        `
+          .execute(database)
+          .then(
+            () => false,
+            () => true,
+          );
+      });
+
+      return refused;
+    }
+
+    beforeAll(async () => {
+      // Back past card types as well, which came after comments on assets.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+
+      await withTestDatabase(async (database) => {
+        for (const [id, name] of [
+          [TALKS, 'Reviewers'],
+          [HUSHED, 'Watch only'],
+          [QUIET, 'Library setup two'],
+        ] as const) {
+          await sql`
+            insert into permission_group (id, account_id, name) values (${id}, ${ACCOUNT}, ${name})
+          `.execute(database);
+        }
+
+        for (const [groupId, action, effect] of [
+          [TALKS, 'card.comment', 'allow'],
+          [HUSHED, 'card.comment', 'deny'],
+          [QUIET, 'asset.update', 'allow'],
+        ] as const) {
+          await sql`
+            insert into permission_rule (account_id, group_id, action, effect)
+            values (${ACCOUNT}, ${groupId}, ${action}, ${effect})
+          `.execute(database);
+        }
+
+        await sql`
+          insert into board (id, project_id, name, position) values (${BOARD}, ${PROJECT}, 'Main', 1)
+        `.execute(database);
+        await sql`
+          insert into list (id, board_id, name, position) values (${LIST}, ${BOARD}, 'Backlog', 1)
+        `.execute(database);
+        await sql`
+          insert into card (id, account_id, project_id, list_id, card_key, title, type, position)
+          values (${CARD}, ${ACCOUNT}, ${PROJECT}, ${LIST}, 'SLTM-TASK-1', 'Rig the davit', 'task', 1)
+        `.execute(database);
+        await sql`
+          insert into asset (id, account_id, project_id, category_id, asset_key, name, position)
+          values (${ASSET}, ${ACCOUNT}, ${PROJECT}, ${CATEGORY}, 'SLTM-AST-F4', 'Capstan', 1)
+        `.execute(database);
+        await sql`insert into comment (card_id, body) values (${CARD}, 'Said before.')`.execute(
+          database,
+        );
+      });
+
+      const { error } = await runMigrations(urlForDatabase(TEST_DATABASE_NAME));
+
+      expect(error).toBeUndefined();
+    });
+
+    it('THEN each says about commenting on an asset what it said about commenting on a card', async () => {
+      await withTestDatabase(async (database) => {
+        const commenting = await sql<{ group_id: string; effect: string }>`
+          select group_id, effect from permission_rule
+          where action = 'asset.comment' and group_id in (${TALKS}, ${HUSHED}, ${QUIET})
+          order by group_id
+        `.execute(database);
+
+        expect(commenting.rows).toEqual([
+          { group_id: TALKS, effect: 'allow' },
+          // A group that keeps somebody quiet on a card keeps them quiet on an
+          // asset too.
+          { group_id: HUSHED, effect: 'deny' },
+          // Nothing said about comments, so nothing said about these.
+        ]);
+      });
+    });
+
+    it('THEN a comment is about a card or an asset, never both and never neither', async () => {
+      expect(await refuses(CARD, null)).toBe(false);
+      expect(await refuses(null, ASSET)).toBe(false);
+      expect(await refuses(CARD, ASSET)).toBe(true);
+      expect(await refuses(null, null)).toBe(true);
+    });
+
+    it('THEN rolling it back loses what was said about assets and keeps what was said on cards', async () => {
+      // Card types came after; back past them first.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+
+      expect(error).toBeUndefined();
+
+      await withTestDatabase(async (database) => {
+        const kept = await sql<{ body: string }>`
+          select body from comment where card_id = ${CARD} order by created_at
+        `.execute(database);
+        const rules = await sql<{ count: string }>`
+          select count(*) from permission_rule where action = 'asset.comment'
+        `.execute(database);
+
+        expect(kept.rows.map((row) => row.body)).toEqual(['Said before.', 'Hm.']);
+        expect(rules.rows[0]?.count).toBe('0');
+      });
+
+      // Back to a complete schema, as every step here leaves one.
+      expect((await runMigrations(urlForDatabase(TEST_DATABASE_NAME))).error).toBeUndefined();
+    });
+  });
+
+  /*
    * Run last, on the account the libraries above were made in, so it starts from
    * a complete schema and leaves one. A data migration: every card that was one
    * of four words becomes a reference to its project's own type, and nothing
@@ -1610,9 +1759,9 @@ describe('GIVEN the migration set', () => {
     const BOARD = '00000000-0000-4000-8000-00000000f001';
     const LIST = '00000000-0000-4000-8000-00000000f002';
     const BINNED = '00000000-0000-4000-8000-00000000f0b1';
-    const ALLOWS = '00000000-0000-4000-8000-00000000a906';
-    const DENIES = '00000000-0000-4000-8000-00000000a907';
-    const SILENT = '00000000-0000-4000-8000-00000000a908';
+    const ALLOWS = '00000000-0000-4000-8000-00000000a909';
+    const DENIES = '00000000-0000-4000-8000-00000000a90a';
+    const SILENT = '00000000-0000-4000-8000-00000000a90b';
 
     const CARDS = [
       ['KILN-ART-208', 'Glaze the kiln door', 'art'],

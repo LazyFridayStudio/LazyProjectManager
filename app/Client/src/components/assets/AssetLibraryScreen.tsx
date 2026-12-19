@@ -7,7 +7,7 @@ import {
   type AssetLibraryView,
   type AssetTile,
 } from '@lpm/shared';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -50,6 +50,7 @@ import { useDeleteCategory } from '../../logic/assets/use-delete-category.js';
 import { NewAssetCategoryDialog } from './NewAssetCategoryDialog.js';
 import { NewAssetDialog } from './NewAssetDialog.js';
 import { AssetTemplatesDialog } from './AssetTemplatesDialog.js';
+import { ProgressGauge } from '../charts/ProgressGauge.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import {
@@ -108,6 +109,8 @@ function Library({ view, slug, filters, onFilter }: LibraryProps): React.JSX.Ele
   const [opened, setOpened] = useState<string | null>(null);
   const [openedCard, setOpenedCard] = useState<string | null>(null);
   const [isFilterShown, setIsFilterShown] = useState(false);
+
+  useArrivingAsset(slug, setOpened);
   const [isKeepingTemplates, setIsKeepingTemplates] = useState(false);
   const canWrite = !view.project.archived;
 
@@ -763,23 +766,51 @@ function Spend({
   const overBudget = category.estimatedMinor > category.budgetMinor;
 
   return (
-    <span className={styles.spend}>
+    <div className={styles.spend}>
       <span>
         {formatMoney(category.estimatedMinor, currency)} /{' '}
         {formatMoney(category.budgetMinor, currency)}
       </span>
-      <span className={styles.bar}>
-        <span
-          className={styles.barFill}
-          style={{ width: `${String(share)}%` }}
-          data-over={overBudget}
+      <div className={styles.bar}>
+        {/* The library's own over-budget colour, the warning amber, rather than
+            the gauge's red: here it sits on every category heading, and a red
+            on each of them would read as eight things broken. */}
+        <ProgressGauge
+          share={share / 100}
+          tone={overBudget ? 'var(--color-warn)' : 'var(--category-color)'}
+          label={`${category.name}: ${formatMoney(category.estimatedMinor, currency)} of ${formatMoney(category.budgetMinor, currency)}`}
+          thickness={8}
+          notches={20}
         />
-      </span>
+      </div>
       <span className={styles.share} data-over={overBudget}>
         {String(share)}%
       </span>
-    </span>
+    </div>
   );
+}
+
+/**
+ * Opens the asset the address names, once, and then forgets it.
+ *
+ * What a mention on an asset leads to, from whichever screen it was pressed
+ * on. The address is an instruction rather than a mirror of what is open, as
+ * the board's `?card=` is, so it is cleared as soon as it is obeyed: an asset
+ * closed by hand should not leave a stale link behind in the bar, and the same
+ * mention pressed again then reads as a second press.
+ */
+function useArrivingAsset(slug: string, open: (assetId: string) => void): void {
+  const { asset } = useSearch({ from: '/p/$slug/assets' });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (asset === undefined) {
+      return;
+    }
+
+    open(asset);
+    void navigate({ to: '/p/$slug/assets', params: { slug }, search: {}, replace: true });
+  }, [asset, navigate, open, slug]);
 }
 
 interface OpenedProps {

@@ -1,5 +1,6 @@
 import { animate } from 'motion/mini';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
+import { createElement, useLayoutEffect, useRef, useState } from 'react';
 
 import { motionDurationMs, motionEasing } from '../../tokens/motion-tokens.js';
 
@@ -11,7 +12,8 @@ import { motionDurationMs, motionEasing } from '../../tokens/motion-tokens.js';
  * a movement takes, the curve it takes it along, and whether somebody has asked
  * for less movement. Components name what is moving — a dialog, a menu, a
  * section unfolding — and this decides how. Nothing else imports the animation
- * library; the lint config holds that line.
+ * library but the vendored charts, which tween through it themselves; the lint
+ * config holds that line.
  *
  * Motion's small `animate`, which hands each tween straight to the browser's own
  * animations. The larger one keeps a record of every value it has set and
@@ -75,6 +77,19 @@ const running = new WeakMap<HTMLElement, ReturnType<typeof animate>>();
  */
 export function prefersLessMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * What is inside held to the same setting, for tweens this file does not run.
+ *
+ * The vendored charts animate through the library's own components rather than
+ * through the functions here, and those read `MotionConfig` rather than
+ * `prefersLessMotion`. `user` is the same question asked their way, so a chart
+ * cannot be the one thing on the screen that still springs into place for
+ * somebody who asked for less movement.
+ */
+export function heldToReducedMotion(children: React.ReactNode): React.ReactElement {
+  return createElement(MotionConfig, { reducedMotion: 'user' }, children);
 }
 
 /**

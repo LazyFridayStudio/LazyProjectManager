@@ -24,7 +24,7 @@ import { NewCardDialog } from './NewCardDialog.js';
 import { columnsStepAside } from '../../logic/board/list-drag.js';
 import type { BoardAddress } from '../../logic/board/board-address.js';
 import { useBoard } from '../../logic/board/use-board.js';
-import { useRemembersBoard } from '../../logic/board/use-board-choice.js';
+import { useRemembersBoard, useShowsSearch } from '../../logic/board/use-board-choice.js';
 import { useBoardDragging } from '../../logic/board/use-board-dragging.js';
 import { useListWidth } from '../../logic/board/use-list-width.js';
 import {
@@ -35,9 +35,11 @@ import {
   NO_FILTERS,
   type TaskFilters,
 } from '../../logic/board/task-filters.js';
+import { cardsLeftOut, isNarrowed } from '../../logic/board/task-search.js';
 import { peopleOnTheBoard, someCardIsUnassigned } from '../../logic/board/board-people.js';
 import { FiltersButton } from './FiltersButton.js';
 import { TaskFilterPanel } from './TaskFilterPanel.js';
+import { TaskSearchBox } from './TaskSearchBox.js';
 
 export function BoardScreen({ address }: { address: BoardAddress }): React.JSX.Element {
   const board = useBoard(address);
@@ -134,6 +136,7 @@ function Board({ view, address }: { view: BoardView; address: BoardAddress }): R
         <BoardHeader
           view={view}
           filters={filters}
+          search={address.search}
           isFilterShown={isFilterShown}
           onToggleFilters={() => {
             setIsFilterShown((shown) => !shown);
@@ -173,6 +176,7 @@ function Board({ view, address }: { view: BoardView; address: BoardAddress }): R
                   list={list}
                   canWrite={canWrite}
                   filters={filters}
+                  search={address.search}
                   width={{
                     now: listWidth,
                     columnsBefore: index + 1,
@@ -244,7 +248,7 @@ function useArrivingCard(
   view: BoardView,
   setInteraction: React.Dispatch<React.SetStateAction<BoardInteraction>>,
 ): void {
-  const { card, board } = useSearch({ from: '/p/$slug/tasks' });
+  const { card, board, search } = useSearch({ from: '/p/$slug/tasks' });
   const navigate = useNavigate();
   const { slug } = view.project;
 
@@ -255,15 +259,18 @@ function useArrivingCard(
 
     setInteraction({ ...NOTHING_OPEN, opened: card });
 
-    // The card goes and the board stays: which board is on screen is not part
-    // of the instruction, and clearing it would swap the board under the panel.
+    // The card goes and the board and its search stay: neither is part of the
+    // instruction, and clearing them would swap the board under the panel.
     void navigate({
       to: '/p/$slug/tasks',
       params: { slug },
-      search: board === undefined ? {} : { board },
+      search: {
+        ...(board === undefined ? {} : { board }),
+        ...(search === undefined ? {} : { search }),
+      },
       replace: true,
     });
-  }, [board, card, navigate, setInteraction, slug]);
+  }, [board, card, navigate, search, setInteraction, slug]);
 }
 
 /**
@@ -281,6 +288,7 @@ function useArrivingCard(
 function BoardHeader({
   view,
   filters,
+  search,
   isFilterShown,
   onToggleFilters,
   onAdd,
@@ -288,13 +296,16 @@ function BoardHeader({
 }: {
   view: BoardView;
   filters: TaskFilters;
+  /** What the board is searched for, which is in the address rather than here. */
+  search: string;
   isFilterShown: boolean;
   onToggleFilters: () => void;
   onAdd: () => void;
   onAddList: () => void;
 }): React.JSX.Element {
   const chosen = countFilters(filters);
-  const narrowed = isFiltering(filters);
+  const narrowed = isNarrowed(filters, search);
+  const showSearch = useShowsSearch(view.project.slug, 'board', view.boardId);
   /*
    * The total says what it is counting.
    *
@@ -332,8 +343,9 @@ function BoardHeader({
          * a flat row of six controls reads as six unrelated choices.
          */
         <>
-          <BoardAndView view={view} active="board" />
+          <BoardAndView view={view} active="board" search={search} />
           <HeaderRule />
+          <TaskSearchBox asked={search} onSettle={showSearch} />
           <FiltersButton isOpen={isFilterShown} chosen={chosen} onToggle={onToggleFilters} />
           <HeaderRule />
           {view.project.archived && <span className={styles.readOnly}>Archived</span>}
@@ -373,14 +385,18 @@ export function HeaderRule(): React.JSX.Element {
  */
 function ListCards({
   cards,
-  hiddenCount,
+  leftOut,
   filters,
+  narrowed,
   canWrite,
   onOpenCard,
 }: {
   readonly cards: readonly BoardList['cards'][number][];
-  readonly hiddenCount: number;
+  /** What the cap left out: a count, or `'some'` when a search filled the list. */
+  readonly leftOut: number | 'some';
   readonly filters: TaskFilters;
+  /** Whether a filter or a search is narrowing the board. */
+  readonly narrowed: boolean;
   readonly canWrite: boolean;
   readonly onOpenCard: (cardId: string) => void;
 }): React.JSX.Element {
@@ -406,28 +422,53 @@ function ListCards({
           about the reader, and the second about the project. */}
       {cards.length === 0 && (
         <p className={styles.listEmpty}>
-          {isFiltering(filters) ? 'Nothing here matches.' : 'Nothing here yet.'}
+          {narrowed ? 'Nothing here matches.' : 'Nothing here yet.'}
         </p>
       )}
 
-      {hiddenCount > 0 && (
-        <p className={styles.truncated}>
-          {!isFiltering(filters) ? (
-            <>
-              {hiddenCount} more — a list shows the first {MAXIMUM_CARDS_PER_LIST}
-            </>
-          ) : (
-            /* The cap comes first and the filter second, so those cards were
-               never looked at. Saying "N more" under a narrowed column would
-               imply they had been, and that yours are all here. */
-            <>
-              {hiddenCount} more were not looked at — a list shows the first{' '}
-              {MAXIMUM_CARDS_PER_LIST}
-            </>
-          )}
-        </p>
-      )}
+      <LeftOutByTheCap leftOut={leftOut} filters={filters} />
     </>
+  );
+}
+
+/** The line under a column the cap cut short, or nothing. */
+function LeftOutByTheCap({
+  leftOut,
+  filters,
+}: {
+  readonly leftOut: number | 'some';
+  readonly filters: TaskFilters;
+}): React.JSX.Element | null {
+  /* The search runs before the cap, so a full column under a search has more
+     matches past its end — but how many is not known, and a number made up
+     from every open card on the list would be a wrong one. */
+  if (leftOut === 'some') {
+    return (
+      <p className={styles.truncated}>
+        More match — a list shows the first {MAXIMUM_CARDS_PER_LIST}
+      </p>
+    );
+  }
+
+  if (leftOut === 0) {
+    return null;
+  }
+
+  return (
+    <p className={styles.truncated}>
+      {!isFiltering(filters) ? (
+        <>
+          {leftOut} more — a list shows the first {MAXIMUM_CARDS_PER_LIST}
+        </>
+      ) : (
+        /* The cap comes first and the filter second, so those cards were
+           never looked at. Saying "N more" under a narrowed column would
+           imply they had been, and that yours are all here. */
+        <>
+          {leftOut} more were not looked at — a list shows the first {MAXIMUM_CARDS_PER_LIST}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -443,6 +484,8 @@ interface BoardListColumnProps {
   };
   /** What the board is narrowed to, which every column applies for itself. */
   readonly filters: TaskFilters;
+  /** What the board is searched for. The server has already applied it. */
+  readonly search: string;
   readonly onOpenCard: (cardId: string) => void;
   readonly onAddCard: () => void;
   readonly onOpenSettings: () => void;
@@ -456,6 +499,7 @@ function BoardListColumn({
   onAddCard,
   onOpenSettings,
   filters,
+  search,
 }: BoardListColumnProps): React.JSX.Element {
   // The column is a drop target, so a card can be dropped into an empty list or
   // below the last card rather than only onto another card — and it is a thing
@@ -469,13 +513,14 @@ function BoardListColumn({
    */
   const overLimit = list.wipLimit !== null && list.count > list.wipLimit;
   const cards = list.cards.filter((card) => cardChipMatches(card, filters));
+  const narrowed = isNarrowed(filters, search);
   /*
    * What the cap left behind, which is counted before the filter rather than
    * after it: the board returns the first `MAXIMUM_CARDS_PER_LIST` and only
    * then is anything narrowed, so what survives is what survives out of what
    * arrived. Saying so is the difference between a short answer and a wrong one.
    */
-  const hiddenCount = list.count - list.cards.length;
+  const leftOut = cardsLeftOut(list, search);
 
   return (
     <section
@@ -514,7 +559,7 @@ function BoardListColumn({
         <h2 className={styles.listName}>{list.name}</h2>
         {/* The count follows the filter, because a number over a column and a
             different number of chips under it is two answers to one question. */}
-        <span className={styles.listCount}>{isFiltering(filters) ? cards.length : list.count}</span>
+        <span className={styles.listCount}>{narrowed ? cards.length : list.count}</span>
         {list.wipLimit !== null && (
           <span className={joinClassNames(styles.listWip, overLimit && styles.listWipExceeded)}>
             wip {list.wipLimit}
@@ -538,8 +583,9 @@ function BoardListColumn({
       <div className={styles.listCards}>
         <ListCards
           cards={cards}
-          hiddenCount={hiddenCount}
+          leftOut={leftOut}
           filters={filters}
+          narrowed={narrowed}
           canWrite={canWrite}
           onOpenCard={onOpenCard}
         />

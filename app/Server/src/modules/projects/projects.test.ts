@@ -1,6 +1,9 @@
+import { sql } from '@lpm/database';
 import { createTestDatabase, seedInstall, type TestDatabase } from '@lpm/database/testing';
 import {
+  PROJECT_BURNDOWN_DAYS,
   TIMELINE_DAYS,
+  type ProjectBurndownView,
   type ProjectDetailView,
   type MilestonePlanView,
   type ProjectListView,
@@ -1670,6 +1673,190 @@ describe('GIVEN an install with a signed-in owner', () => {
     it('THEN a project this caller cannot reach is refused', async () => {
       const response = await server.inject(
         getQuery('milestones.plan', '?slug=nothing-here', ownerCookie),
+      );
+
+      expect(response.statusCode).toBe(404);
+    });
+  });
+
+  describe('WHEN the burndown is read', () => {
+    let projectId: string;
+    let listId: string;
+    let today: string;
+
+    beforeEach(async () => {
+      projectId = (await createProject({ name: 'Drowned Reach', code: 'DRCH' })).id;
+      listId = await firstListOf(projectId);
+
+      // The database's day rather than this process's: it is the clock the
+      // query counts against.
+      const result = await sql<{ today: string }>`select current_date as today`.execute(
+        testDatabase.database,
+      );
+      today = result.rows[0]?.today ?? '';
+    });
+
+    function daysAgo(count: number): string {
+      return new Date(Date.parse(`${today}T00:00:00Z`) - count * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    }
+
+    async function burndown(cookie = ownerCookie): Promise<ProjectBurndownView> {
+      const response = await server.inject(
+        getQuery('projects.burndown', '?slug=drowned-reach', cookie),
+      );
+
+      return response.json<{ data: ProjectBurndownView }>().data;
+    }
+
+    async function addMilestone(startsOn: string, shipsOn: string): Promise<string> {
+      const response = await server.inject(
+        postCommand(
+          'milestones.create',
+          { projectId, name: 'Vertical slice', startsOn, shipsOn },
+          ownerCookie,
+        ),
+      );
+
+      return response.json<{ id: string }>().id;
+    }
+
+    /** A card made on one day and, when given, closed on another. */
+    async function addCard(fields: {
+      points: number | null;
+      madeOn: string;
+      closedOn?: string;
+      milestoneId?: string;
+    }): Promise<void> {
+      const response = await server.inject(
+        postCommand(
+          'board.createCard',
+          {
+            projectId,
+            listId,
+            title: 'Retopologise the watchtower',
+            type: 'art',
+            ...(fields.milestoneId === undefined ? {} : { milestoneId: fields.milestoneId }),
+          },
+          ownerCookie,
+        ),
+      );
+
+      // By hand, because nothing in the product back-dates a card — and at
+      // midday, so the day it lands on is the same whichever side of UTC the
+      // database thinks it is.
+      const closedAt = fields.closedOn === undefined ? null : `${fields.closedOn} 12:00`;
+
+      await sql`
+        update card
+        set points = ${fields.points},
+            created_at = ${`${fields.madeOn} 12:00`}::timestamp,
+            closed_at = ${closedAt}::timestamp
+        where id = ${response.json<{ id: string }>().id}
+      `.execute(testDatabase.database);
+    }
+
+    it('THEN with no milestone running it is the whole project over the last month', async () => {
+      const view = await burndown();
+
+      expect(view.milestone).toBeNull();
+      expect(view.days).toHaveLength(PROJECT_BURNDOWN_DAYS);
+      expect(view.days.at(-1)?.date).toBe(today);
+      // No ship date to aim at, so no pace to draw.
+      expect(view.days.every((day) => day.idealPoints === null)).toBe(true);
+    });
+
+    it('THEN a running milestone is drawn from its first day to today', async () => {
+      await addMilestone(daysAgo(4), daysAgo(-4));
+
+      const view = await burndown();
+
+      expect(view.milestone?.name).toBe('Vertical slice');
+      expect(view.days.map((day) => day.date)).toEqual([
+        daysAgo(4),
+        daysAgo(3),
+        daysAgo(2),
+        daysAgo(1),
+        today,
+      ]);
+    });
+
+    it('THEN a card counts from the day it was made until the day it closed', async () => {
+      const milestoneId = await addMilestone(daysAgo(4), daysAgo(-4));
+
+      await addCard({ milestoneId, points: 5, madeOn: daysAgo(3), closedOn: daysAgo(1) });
+      await addCard({ milestoneId, points: 3, madeOn: daysAgo(2) });
+
+      // Scope arriving mid-milestone shows as the line going up, which is the
+      // half of a missed date a line drawn from today's cards would hide.
+      expect((await burndown()).days.map((day) => day.remainingPoints)).toEqual([0, 5, 8, 3, 3]);
+    });
+
+    it('THEN the even pace runs from the first day down to nothing on the ship date', async () => {
+      const milestoneId = await addMilestone(daysAgo(2), daysAgo(-2));
+
+      await addCard({ milestoneId, points: 8, madeOn: daysAgo(5) });
+
+      expect((await burndown()).days.map((day) => day.idealPoints)).toEqual([8, 6, 4]);
+    });
+
+    it('THEN only the cards promised to the milestone are on its line', async () => {
+      const milestoneId = await addMilestone(daysAgo(1), daysAgo(-4));
+
+      await addCard({ milestoneId, points: 5, madeOn: daysAgo(3) });
+      // Not promised for anything, so somebody else's problem.
+      await addCard({ points: 8, madeOn: daysAgo(3) });
+
+      expect((await burndown()).days.at(-1)?.remainingPoints).toBe(5);
+    });
+
+    it('THEN a card nobody has sized is left out rather than counted as nothing', async () => {
+      await addCard({ points: null, madeOn: daysAgo(3) });
+      await addCard({ points: 2, madeOn: daysAgo(3) });
+
+      expect((await burndown()).days.at(-1)?.remainingPoints).toBe(2);
+    });
+
+    it('THEN somebody refused the release plan gets the whole project instead', async () => {
+      await addMilestone(daysAgo(4), daysAgo(-4));
+
+      const email = 'mira@northwind.test';
+      const miraId = await seedTeammate('member', email, 'Mira Kaur');
+      await server.inject(
+        postCommand('projects.addMember', { projectId, userId: miraId }, ownerCookie),
+      );
+
+      const group = await server.inject(
+        postCommand('permissions.createGroup', { name: 'No dates' }, ownerCookie),
+      );
+      const groupId = group.json<{ id: string }>().id;
+      await server.inject(
+        postCommand(
+          'permissions.setRule',
+          { groupId, subject: 'milestone.view', effect: 'deny' },
+          ownerCookie,
+        ),
+      );
+      await server.inject(
+        postCommand(
+          'permissions.setUserGroup',
+          { userId: miraId, groupId, held: true },
+          ownerCookie,
+        ),
+      );
+
+      // Rules ride on the session, so Mira signs in after being given them.
+      const view = await burndown(await signIn(email));
+
+      // Not a refusal, and not a line naming the milestone she may not read about.
+      expect(view.milestone).toBeNull();
+      expect(view.days).toHaveLength(PROJECT_BURNDOWN_DAYS);
+    });
+
+    it('THEN a project this caller cannot reach is refused', async () => {
+      const response = await server.inject(
+        getQuery('projects.burndown', '?slug=nothing-here', ownerCookie),
       );
 
       expect(response.statusCode).toBe(404);

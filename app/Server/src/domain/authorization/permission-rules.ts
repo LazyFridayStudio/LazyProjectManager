@@ -46,6 +46,7 @@ export const CATALOGUES = {
       'card.move',
       'card.comment',
       'card.link',
+      'asset.comment',
     ],
   },
   'catalog.assets': {
@@ -256,6 +257,8 @@ export const RULE_DESCRIPTIONS: Readonly<Record<PermittedAction, string>> = {
   'card.move':
     "Drag a card to a different list. Where a card sits is the producer's statement about the schedule, which is why this is separate from editing one.",
   'card.comment': 'Write a comment on a card.',
+  'asset.comment':
+    'Write a comment on an asset. Filed beside commenting on a card rather than with the library, because who may talk about the work is one decision whether the work is a card or an asset.',
   'card.link':
     'Tie one card to another: blocks, relates, duplicates, and gathering cards under a legend.',
   'asset.view': 'Open the asset library and look at what is in it.',
@@ -263,7 +266,7 @@ export const RULE_DESCRIPTIONS: Readonly<Record<PermittedAction, string>> = {
   'asset.update':
     'Change an asset: what it is called, which phase it is in, its tabs and what is on them, its tags, its reference images, its working files, and which cards it is about.',
   'asset.delete':
-    'Delete an asset outright, and every reference image, working file, tab and tag on it. It waits a week in the bin before it is really gone. Separate from changing one, because a studio that lets everybody fill the library in does not necessarily let everybody empty it.',
+    'Delete an asset outright, and every reference image, working file, tab, tag and comment on it. It waits a week in the bin before it is really gone. Separate from changing one, because a studio that lets everybody fill the library in does not necessarily let everybody empty it.',
   'asset.link':
     'Link one asset to another in the same project, or unlink them: a boss and what it drops, a set and its pieces. Separate from changing an asset, the way linking cards is separate from editing one, because a link changes what two assets say about each other.',
   'asset.manageCategory':

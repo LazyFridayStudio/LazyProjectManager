@@ -24,3 +24,9 @@ export {
 } from './card-type-errors.js';
 
 export { cardTypeForIssue, type CardTypeForLabels } from './card-type-for-issue.js';
+
+export {
+  escapeLikePattern,
+  readTaskSearchPatterns,
+  type TaskSearchPatterns,
+} from './task-search.js';

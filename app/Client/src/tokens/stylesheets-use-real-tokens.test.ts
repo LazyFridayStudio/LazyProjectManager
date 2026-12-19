@@ -36,20 +36,23 @@ function namesIn(text: string, pattern: RegExp): string[] {
   return [...text.matchAll(pattern)].map(([, name]) => name ?? '');
 }
 
-describe('GIVEN the stylesheets of the web client', () => {
-  const stylesheets = findSource(sourceDirectory, '.css');
-
-  /*
-   * The tokens, plus every property a component declares for itself — a card
-   * takes its colour from `--list-color`, which the board sets on the element
-   * from TypeScript rather than in any stylesheet.
-   */
-  const declared = new Set([
+/**
+ * The tokens, plus every property a stylesheet or a component declares for
+ * itself — a card takes its colour from `--list-color`, which the board sets on
+ * the element from TypeScript rather than in any stylesheet.
+ */
+function declaredCustomProperties(): Set<string> {
+  return new Set([
     ...namesIn(renderCssCustomProperties(), DECLARATION),
-    ...[...stylesheets, ...findSource(sourceDirectory, '.tsx')].flatMap((path) =>
-      namesIn(readFileSync(path, 'utf8'), DECLARATION),
+    ...[...findSource(sourceDirectory, '.css'), ...findSource(sourceDirectory, '.tsx')].flatMap(
+      (path) => namesIn(readFileSync(path, 'utf8'), DECLARATION),
     ),
   ]);
+}
+
+describe('GIVEN the stylesheets of the web client', () => {
+  const stylesheets = findSource(sourceDirectory, '.css');
+  const declared = declaredCustomProperties();
 
   describe('WHEN one of them reads a custom property', () => {
     it('THEN something declares it', () => {
@@ -64,6 +67,39 @@ describe('GIVEN the stylesheets of the web client', () => {
 
     it('THEN there are stylesheets to check, so a sweep that found nothing fails', () => {
       expect(stylesheets.length).toBeGreaterThan(10);
+    });
+  });
+});
+
+/**
+ * The vendored charts paint with names this app never chose.
+ *
+ * bklit asks for shadcn's custom properties — `--chart-1`, `--foreground` —
+ * from inside its own TypeScript, where the sweep above does not look, and
+ * `ChartRoot` declares each of them in this app's tokens. A name it misses is a
+ * line drawn in nothing, which is the same silent failure as a stylesheet's.
+ */
+describe('GIVEN the vendored chart source', () => {
+  const vendoredDirectory = join(sourceDirectory, 'components', 'charts', 'bklit');
+  const chartSource = [
+    ...findSource(vendoredDirectory, '.ts'),
+    ...findSource(vendoredDirectory, '.tsx'),
+  ];
+  const declared = declaredCustomProperties();
+
+  describe('WHEN it paints with a custom property', () => {
+    it('THEN the chart root or a token declares it', () => {
+      const unknown = chartSource.flatMap((path) =>
+        namesIn(readFileSync(path, 'utf8'), USE)
+          .filter((name) => !declared.has(name))
+          .map((name) => `${path.slice(sourceDirectory.length)}: ${name}`),
+      );
+
+      expect(unknown).toEqual([]);
+    });
+
+    it('THEN there is chart source to check, so a sweep that found nothing fails', () => {
+      expect(chartSource.length).toBeGreaterThan(10);
     });
   });
 });
@@ -280,9 +316,16 @@ describe('GIVEN a stylesheet of the web client', () => {
  * Read from the import rather than from the file beside it, because a component
  * does not always own its stylesheet: the asset panel draws itself with the
  * library's, and the comment composer with the activity feed's.
+ *
+ * Every source file rather than only components, and a name in brackets as well
+ * as after a dot: the vendored charts name their Tailwind utilities as
+ * `utility['w-full']`, from `.ts` helpers as well as from components.
  */
-describe('GIVEN a component of the web client', () => {
-  const components = findSource(sourceDirectory, '.tsx');
+describe('GIVEN a source file of the web client', () => {
+  const components = [
+    ...findSource(sourceDirectory, '.tsx'),
+    ...findSource(sourceDirectory, '.ts'),
+  ];
 
   describe('WHEN it names a class from a stylesheet it imports', () => {
     it('THEN that stylesheet has a rule for the name', () => {
@@ -300,13 +343,19 @@ describe('GIVEN a component of the web client', () => {
 
           const css = readFileSync(stylesheet, 'utf8');
 
-          return [...new Set(namesIn(source, classesNamedThrough(binding)))]
+          return [...new Set(classesNamedThrough(source, binding))]
             .filter((name) => !hasRuleFor(css, name))
             .map((name) => `${path.slice(sourceDirectory.length)}: ${binding}.${name}`);
         });
       });
 
       expect(unstyled).toEqual([]);
+    });
+
+    it('THEN a name in brackets is read as well as one after a dot', () => {
+      const source = "cn(utility.relative, utility['w-full'], styles.head)";
+
+      expect(classesNamedThrough(source, 'utility')).toEqual(['relative', 'w-full']);
     });
 
     it('THEN a name with a rule passes and a name without one does not', () => {
@@ -329,9 +378,11 @@ describe('GIVEN a component of the web client', () => {
 /** Every stylesheet a component imports, and the name it gives each one. */
 const STYLESHEET_IMPORT = /import\s+(\w+)\s+from\s+'([^']+\.css)'/g;
 
-/** `styles.thing`, under whatever name the import was bound to. */
-function classesNamedThrough(binding: string): RegExp {
-  return new RegExp(String.raw`\b${binding}\.(\w+)`, 'g');
+/** `styles.thing` and `styles['a-thing']`, under whatever name the import was bound to. */
+function classesNamedThrough(source: string, binding: string): string[] {
+  const named = new RegExp(String.raw`\b${binding}(?:\.(\w+)|\['([\w-]+)'\])`, 'g');
+
+  return [...source.matchAll(named)].map(([, dotted, bracketed]) => dotted ?? bracketed ?? '');
 }
 
 /**

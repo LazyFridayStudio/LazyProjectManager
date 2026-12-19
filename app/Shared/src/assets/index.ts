@@ -39,6 +39,7 @@ export {
 export { describeTemplateTabs, templateFromAsset } from './asset-templates.js';
 
 export {
+  commentOnAssetCommand,
   createAssetCategoryCommand,
   createAssetCommand,
   deleteAssetCategoryCommand,

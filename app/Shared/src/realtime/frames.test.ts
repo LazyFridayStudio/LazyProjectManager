@@ -57,6 +57,10 @@ describe('GIVEN an event that has just been recorded', () => {
     it('THEN only the card goes stale, because no chip shows a comment', () => {
       expect([...getScopesForEvent('board.commented')]).toEqual(['card']);
     });
+
+    it('THEN on an asset only its panel goes stale, because no tile shows one either', () => {
+      expect([...getScopesForEvent('assets.commented')]).toEqual(['asset']);
+    });
   });
 
   describe('WHEN it is about a list', () => {

@@ -49,7 +49,9 @@ export interface WorkLogTable {
 
 export interface CommentTable {
   id: Generated<string>;
-  cardId: string;
+  /** Exactly one of these two is set: a comment is about a card or an asset. */
+  cardId: string | null;
+  assetId: string | null;
   /** Null once the person has been removed; the conversation stays whole. */
   authorId: string | null;
   body: string;

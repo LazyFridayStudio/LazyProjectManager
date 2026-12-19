@@ -4,6 +4,8 @@ export { linkAssetHandler, unlinkAssetHandler } from './commands/link-asset.js';
 
 export { linkAssetsHandler, unlinkAssetsHandler } from './commands/link-assets.js';
 
+export { commentOnAssetHandler } from './commands/comment-on-asset.js';
+
 export {
   moveAssetReferenceHandler,
   promoteAssetReferenceHandler,

@@ -14,6 +14,7 @@ import {
   useModalDialog,
 } from '../ui/index.js';
 import { AssetCard } from './AssetBlocks.js';
+import { AssetComments } from './AssetComments.js';
 import { AssetOverview, type AssetFormState } from './AssetOverview.js';
 import { AssetTabPanel } from './AssetTabPanel.js';
 import { AssetTabStrip, OVERVIEW } from './AssetTabStrip.js';
@@ -275,6 +276,11 @@ function AssetForm({
               </Button>
             </div>
           )}
+
+          {/* Under every tab, because what is said is about the asset rather
+              than about one job on it — and last, so the edit buttons stay
+              beside the fields they save. */}
+          <AssetComments asset={asset} {...openers} />
         </div>
       </div>
     </form>

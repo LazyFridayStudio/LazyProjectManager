@@ -16,6 +16,9 @@ import {
 } from './card-type-vocabulary.js';
 import { createCardCommand, updateCardCommand } from './commands/card-commands.js';
 import { boardViewQuery, cardChipSchema, MAXIMUM_CARDS_PER_LIST } from './queries/board-view.js';
+import { cardDetailViewSchema, externalIssueSchema } from './queries/card-detail.js';
+import { taskListQuery } from './queries/task-list.js';
+import { MAXIMUM_TASK_SEARCH_LENGTH, taskSearchSchema } from './queries/task-search.js';
 
 describe('GIVEN the card types every new project starts with', () => {
   describe('WHEN they are read', () => {
@@ -293,6 +296,47 @@ describe('GIVEN the board view contract', () => {
       // down for everybody looking at that project.
       expect(MAXIMUM_CARDS_PER_LIST).toBeGreaterThan(0);
       expect(MAXIMUM_CARDS_PER_LIST).toBeLessThanOrEqual(500);
+    });
+  });
+
+  describe('WHEN the board and the list are searched', () => {
+    it('THEN both take the same search, with the spaces around it trimmed', () => {
+      expect(
+        boardViewQuery.paramsSchema.parse({ slug: 'drowned-reach', search: '  winch ' }),
+      ).toEqual({ slug: 'drowned-reach', search: 'winch' });
+      expect(taskListQuery.paramsSchema.parse({ slug: 'drowned-reach', search: '31' })).toEqual({
+        slug: 'drowned-reach',
+        search: '31',
+      });
+    });
+
+    it('THEN no search at all is every card, as it always was', () => {
+      expect(taskSearchSchema.parse(undefined)).toBeUndefined();
+      expect(taskSearchSchema.parse('   ')).toBe('');
+    });
+
+    it('THEN a search longer than anybody types to find a card is refused', () => {
+      expect(taskSearchSchema.safeParse('x'.repeat(MAXIMUM_TASK_SEARCH_LENGTH)).success).toBe(true);
+      expect(taskSearchSchema.safeParse('x'.repeat(MAXIMUM_TASK_SEARCH_LENGTH + 1)).success).toBe(
+        false,
+      );
+    });
+  });
+});
+
+describe('GIVEN the card panel contract', () => {
+  describe('WHEN a card is synced with a GitHub issue', () => {
+    it('THEN the issue is carried as the number people say and the page to open', () => {
+      expect(
+        externalIssueSchema.parse({ ref: '41', url: 'https://github.com/northwind/saltmarsh/41' }),
+      ).toEqual({ ref: '41', url: 'https://github.com/northwind/saltmarsh/41' });
+    });
+  });
+
+  describe('WHEN a card has no issue', () => {
+    it('THEN the panel is told so in so many words, rather than left to guess', () => {
+      expect(cardDetailViewSchema.shape.externalIssue.safeParse(null).success).toBe(true);
+      expect(cardDetailViewSchema.shape.externalIssue.safeParse(undefined).success).toBe(false);
     });
   });
 });

@@ -4,6 +4,7 @@ import { defineQuery } from '../../envelope/query-definition.js';
 import { projectSlugSchema } from '../../projects/project-vocabulary.js';
 import { cardPrioritySchema } from '../board-vocabulary.js';
 import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
+import { taskSearchSchema } from './task-search.js';
 
 /**
  * The most cards one list returns.
@@ -203,9 +204,14 @@ export type BoardView = z.infer<typeof boardViewSchema>;
  * It is also one SQL statement — lists joined laterally to their cards — because
  * a board that costs one query per list is a board that gets slower every time
  * somebody adds a column to it.
+ *
+ * `search` narrows the cards to the ones it finds, as `taskSearchSchema` says.
+ * A list's `count` is still every open card on it, found or not: it is what the
+ * work-in-progress limit is held against, and a search is not allowed to clear
+ * that warning.
  */
 export const boardViewQuery = defineQuery(
   'board.view',
-  z.object({ slug: projectSlugSchema, boardId: boardChoiceSchema }),
+  z.object({ slug: projectSlugSchema, boardId: boardChoiceSchema, search: taskSearchSchema }),
   boardViewSchema,
 );

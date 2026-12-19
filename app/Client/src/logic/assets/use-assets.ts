@@ -7,6 +7,7 @@ import {
   unlinkAssetCommand,
   unlinkAssetsCommand,
   assetLibraryQuery,
+  commentOnAssetCommand,
   createAssetCategoryCommand,
   createAssetCommand,
   deleteAssetCategoryCommand,
@@ -233,6 +234,28 @@ export function useUpdateAsset(
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: assetKey(baseUrl, assetId) });
       await refresh();
+    },
+  });
+}
+
+export type CommentOnAssetInput = z.input<typeof commentOnAssetCommand.inputSchema>;
+
+/**
+ * Says something on an asset, and refetches its panel.
+ *
+ * Only the panel: no tile and no count in the sidebar shows a comment, which
+ * is also all the realtime scope for `assets.commented` makes stale.
+ */
+export function useCommentOnAsset(
+  assetId: string,
+): ReturnType<typeof useMutation<unknown, Error, CommentOnAssetInput>> {
+  const { client, baseUrl } = useApiClient();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: CommentOnAssetInput) => client.command(commentOnAssetCommand, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: assetKey(baseUrl, assetId) });
     },
   });
 }

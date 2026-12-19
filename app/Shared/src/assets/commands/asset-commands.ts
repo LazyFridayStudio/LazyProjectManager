@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { commentBodySchema } from '../../board/commands/activity-commands.js';
 import { defineCommand } from '../../envelope/command-definition.js';
 import { calendarDateSchema } from '../../projects/project-vocabulary.js';
 import {
@@ -176,13 +177,30 @@ export const updateAssetCommand = defineCommand(
  * Takes an asset out of the library.
  *
  * Everything on it goes with it — its reference images, its working files, its
- * tabs, its tags, the hours logged against it and its links to cards and to
- * other assets — and all of it waits a week in the bin, where putting the asset
- * back brings the lot. The cards and assets it was linked to stay where they are.
+ * tabs, its tags, the conversation on it, the hours logged against it and its
+ * links to cards and to other assets — and all of it waits a week in the bin,
+ * where putting the asset back brings the lot. The cards and assets it was
+ * linked to stay where they are.
  */
 export const deleteAssetCommand = defineCommand(
   'assets.deleteAsset',
   z.object({ assetId: z.string().uuid() }),
+);
+
+/**
+ * Says something on an asset.
+ *
+ * The same remark a card takes, marks and all: `@` somebody and they are told,
+ * `#` a card or an asset and it can be pressed. Feedback on the art belongs on
+ * the art, rather than on a card made only to hold the conversation.
+ *
+ * Its own permission, `asset.comment`, rather than `asset.update`. A comment
+ * appends something signed and dated and changes nothing that was there, so
+ * somebody who may only talk about the library is not handed its fields.
+ */
+export const commentOnAssetCommand = defineCommand(
+  'assets.comment',
+  z.object({ assetId: z.string().uuid(), body: commentBodySchema }),
 );
 
 /**
