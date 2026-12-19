@@ -68,6 +68,7 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
       'project.slug as projectSlug',
       'card.listId as listId',
       'list.name as listName',
+      'list.boardId as boardId',
       'card.title as title',
       'card.description as description',
       'card.acceptanceCriteria as acceptanceCriteria',
@@ -164,42 +165,55 @@ async function loadActivity(
 ): Promise<
   Pick<
     CardDetailView,
-    'subtasks' | 'comments' | 'links' | 'attachments' | 'scmActivity' | 'assetLinks' | 'lists'
+    'subtasks' | 'comments' | 'links' | 'attachments' | 'scmActivity' | 'assetLinks'
   >
 > {
-  const [subtasks, comments, links, attachments, scmActivity, assetLinks, lists] =
-    await Promise.all([
-      loadSubtasks(context, cardId),
-      loadComments(context, cardId),
-      loadLinks(context, cardId),
-      loadAttachments(context, cardId),
-      loadScmActivity(context, cardId),
-      loadAssetLinks(context, cardId),
-      loadLists(context, cardId),
-    ]);
+  const [subtasks, comments, links, attachments, scmActivity, assetLinks] = await Promise.all([
+    loadSubtasks(context, cardId),
+    loadComments(context, cardId),
+    loadLinks(context, cardId),
+    loadAttachments(context, cardId),
+    loadScmActivity(context, cardId),
+    loadAssetLinks(context, cardId),
+  ]);
 
-  return { subtasks, comments, links, attachments, scmActivity, assetLinks, lists };
+  return { subtasks, comments, links, attachments, scmActivity, assetLinks };
 }
 
 /**
- * Every list on this card's board, in the order they sit in.
+ * Every list on this card's own board, in the order they sit in.
  *
  * Read from the card rather than passed in from the board, because the panel
  * opens over the asset library too — a control that worked on one screen and not
- * the other would be worse than not having one.
+ * the other would be worse than not having one. Only its own board's: another
+ * board's lists are somewhere to send it, which is a different control.
  */
 async function loadLists(
   context: RequestContext,
-  cardId: string,
+  boardId: string,
 ): Promise<CardDetailView['lists']> {
   return context.database
     .selectFrom('list')
-    .innerJoin('board', 'board.id', 'list.boardId')
-    .innerJoin('card', 'card.projectId', 'board.projectId')
     .select(['list.id', 'list.name', 'list.color'])
-    .where('card.id', '=', cardId)
+    .where('list.boardId', '=', boardId)
     .where('list.archivedAt', 'is', null)
     .orderBy('list.position')
+    .execute();
+}
+
+/** Every board the card could be on, in the order the picker shows them. */
+async function loadBoards(
+  context: RequestContext,
+  projectId: string,
+): Promise<CardDetailView['boards']> {
+  return context.database
+    .selectFrom('board')
+    .select(['board.id', 'board.name'])
+    .where('board.projectId', '=', projectId)
+    .where('board.archivedAt', 'is', null)
+    .orderBy('board.position')
+    .orderBy('board.createdAt')
+    .orderBy('board.id')
     .execute();
 }
 
@@ -221,7 +235,7 @@ async function loadAssetLinks(
       'cardAssetLink.id as linkId',
       'asset.id as assetId',
       'asset.name',
-      'asset.status',
+      'asset.phase',
       'assetCategory.name as categoryName',
     ])
     .where('cardAssetLink.cardId', '=', cardId)
@@ -459,6 +473,9 @@ async function toDetail(request: DetailRequest): Promise<CardDetailView> {
     createdAt: card.createdAt.toISOString(),
     updatedAt: card.updatedAt.toISOString(),
     ...(await loadActivity(context, card.id)),
+    boardId: card.boardId,
+    lists: await loadLists(context, card.boardId),
+    boards: await loadBoards(context, card.projectId),
     work: await readWorkDone({
       database: context.database,
       what: { cardId: card.id },

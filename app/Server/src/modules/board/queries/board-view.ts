@@ -7,6 +7,7 @@ import {
   type CardChip,
 } from '@lpm/shared';
 
+import { BOARDS_IN_USE, chosenBoard, type BoardsInUse } from './board-choice.js';
 import { defineQueryHandler } from '../../../cqrs/query-registry.js';
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
 import { ProjectNotFoundError, type MembershipRole } from '../../../domain/index.js';
@@ -17,7 +18,8 @@ import {
 } from '../../projects/project-access.js';
 
 /**
- * The whole board.
+ * One whole board — the one asked for, or the main one — and the names of the
+ * rest, for the picker.
  *
  * One statement, as `API.md` requires: lists joined laterally to their cards,
  * capped per list, with the cards already shaped as JSON by Postgres. A query
@@ -30,7 +32,7 @@ import {
 export const boardViewHandler = defineQueryHandler({
   definition: boardViewQuery,
 
-  async execute(params: { slug: string }, context): Promise<BoardView> {
+  async execute(params: { slug: string; boardId?: string }, context): Promise<BoardView> {
     const actor = requireActor(context, boardViewQuery.name);
     const role = await loadMembershipRole(context.database, actor);
 
@@ -41,6 +43,7 @@ export const boardViewHandler = defineQueryHandler({
       actor,
       role,
       slug: params.slug,
+      boardId: params.boardId,
     });
     const first = rows[0];
 
@@ -52,6 +55,7 @@ export const boardViewHandler = defineQueryHandler({
 
     return {
       boardId: first.boardId,
+      boards: first.boards,
       project: {
         id: first.projectId,
         name: first.projectName,
@@ -79,6 +83,7 @@ export const boardViewHandler = defineQueryHandler({
  */
 interface BoardRow {
   boardId: string;
+  boards: BoardsInUse;
   projectId: string;
   projectName: string;
   projectCode: string;
@@ -144,6 +149,8 @@ interface BoardQuery {
   readonly actor: RequestActor;
   readonly role: MembershipRole;
   readonly slug: string;
+  /** The board asked for, or nothing for the main one. */
+  readonly boardId: string | undefined;
 }
 
 /**
@@ -162,6 +169,7 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
   const result = await sql<BoardRow>`
     select
       board.id                          as board_id,
+      picker.boards                     as boards,
       project.id                        as project_id,
       project.name                      as project_name,
       project.code                      as project_code,
@@ -183,7 +191,8 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
         scm_connection.private_key_enc
       ) = 3                             as can_read_repository
     from project
-      join board on board.project_id = project.id
+      ${chosenBoard(query.boardId)}
+      ${BOARDS_IN_USE}
       -- One row per project at most, so this cannot multiply the lists.
       left join scm_connection on scm_connection.project_id = project.id
       left join list

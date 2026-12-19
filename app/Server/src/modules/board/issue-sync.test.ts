@@ -544,6 +544,115 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
     });
   });
 
+  describe('WHEN the project has a second board', () => {
+    /** One board's view, by id. */
+    async function boardById(boardId: string): Promise<BoardView> {
+      const response = await server.inject({
+        method: 'GET',
+        url: `/api/q/board.view?slug=saltmarsh&boardId=${boardId}`,
+        cookies: { lpm_session: ownerCookie },
+      });
+
+      return response.json<{ data: BoardView }>().data;
+    }
+
+    /** A sprint board copied from the main one, its finishing list renamed. */
+    async function sprintBoard(): Promise<string> {
+      const sprintId = (
+        await command('board.createBoard', { projectId, name: 'QOL sprint' })
+      ).json<{ id: string }>().id;
+      const done = (await boardById(sprintId)).lists.at(-1);
+
+      await command('board.updateList', { listId: done?.id, name: 'Shipped' });
+
+      return sprintId;
+    }
+
+    /** Where each card on one board sits, by list name. */
+    async function cardsOn(boardId: string): Promise<{ title: string; list: string }[]> {
+      return (await boardById(boardId)).lists.flatMap((list) =>
+        list.cards.map((card) => ({ title: card.title, list: list.name })),
+      );
+    }
+
+    /**
+     * The issue as changed after the card moved board: moving a card is an edit
+     * here, so only an issue newer than that is the side that wins.
+     */
+    function laterIssue(fields: Record<string, unknown>): Record<string, unknown> {
+      return forgeIssue({ updated_at: '2030-01-01T09:00:00Z', ...fields });
+    }
+
+    it('THEN a new issue arrives on the main board, not on the one made since', async () => {
+      await connectRepository();
+      const sprintId = await sprintBoard();
+      forge = forgeHolding([forgeIssue()]);
+
+      await sync();
+
+      expect(await cardsOnBoard()).toHaveLength(1);
+      expect(await cardsOn(sprintId)).toEqual([]);
+    });
+
+    it('THEN a card moved to it closes onto that board’s own finishing list', async () => {
+      await connectRepository();
+      const sprintId = await sprintBoard();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      await command('board.moveCardToBoard', {
+        cardId: await onlyCardId(),
+        toBoardId: sprintId,
+      });
+      forge = forgeHolding([laterIssue({ state: 'closed' })]);
+      await sync();
+
+      expect(await cardsOn(sprintId)).toEqual([
+        { title: 'Crane winch clips through the deck', list: 'Shipped' },
+      ]);
+      expect(await cardsOnBoard()).toEqual([]);
+    });
+
+    it('THEN reopening it brings the card back out on that board', async () => {
+      await connectRepository();
+      const sprintId = await sprintBoard();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+      await command('board.moveCardToBoard', {
+        cardId: await onlyCardId(),
+        toBoardId: sprintId,
+      });
+      forge = forgeHolding([laterIssue({ state: 'closed' })]);
+      await sync();
+
+      forge = forgeHolding([laterIssue({ state: 'open', updated_at: '2030-01-02T09:00:00Z' })]);
+      await sync();
+
+      expect(await cardsOn(sprintId)).toEqual([
+        { title: 'Crane winch clips through the deck', list: 'Backlog' },
+      ]);
+    });
+
+    it('THEN the issue wears the name of the list it closed on there', async () => {
+      await connectRepository();
+      const sprintId = await sprintBoard();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+      await command('board.moveCardToBoard', {
+        cardId: await onlyCardId(),
+        toBoardId: sprintId,
+      });
+
+      asked = [];
+      forge = forgeHolding([laterIssue({ state: 'closed', labels: [{ name: 'Backlog' }] })]);
+      await sync();
+
+      const added = askedOf('/issues/41/labels').find((each) => each.method === 'POST');
+
+      expect(added?.body).toBe(JSON.stringify({ labels: ['Shipped'] }));
+    });
+  });
+
   describe('WHEN a card is written here', () => {
     /** The lists, so a card can be made in one and dragged to another. */
     async function lists(): Promise<{ id: string; name: string }[]> {

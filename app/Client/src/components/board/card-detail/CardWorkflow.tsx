@@ -1,6 +1,8 @@
 import type { CardDetailView } from '@lpm/shared';
 
+import { describeFailure } from '../../../api/failure-messages.js';
 import { joinClassNames } from '../../../lib/join-class-names.js';
+import { useMoveCardToBoard } from '../../../logic/board/use-boards.js';
 import { useMoveCardToList } from '../../../logic/board/use-cards.js';
 import styles from './CardWorkflow.module.css';
 
@@ -41,6 +43,8 @@ export function CardWorkflow({
 
   return (
     <div className={styles.workflow}>
+      <CardBoard card={card} projectSlug={projectSlug} canWrite={canWrite} />
+
       <div className={styles.steps} role="group" aria-label="List">
         {card.lists.map((list) => {
           const isCurrent = list.id === card.listId;
@@ -70,6 +74,54 @@ export function CardWorkflow({
         <span className={styles.closed}>
           Closed{finishing === undefined ? '' : ` in ${finishing.name}`}
         </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Which of the project's boards the card is on, and the way to send it to
+ * another.
+ *
+ * Only once there is another: a project with one board has nothing to choose,
+ * and a control with one option is a label pretending to be a control.
+ *
+ * A choice rather than a drag, because the other board is not on screen. The
+ * card lands on the list there with the same name as the one it left, or on the
+ * first list when there is none; a finished card stays finished. The lists
+ * offered beside this change to the new board's once the server has said.
+ */
+function CardBoard({ card, projectSlug, canWrite }: CardWorkflowProps): React.JSX.Element | null {
+  const move = useMoveCardToBoard(projectSlug, card.id);
+
+  if (card.boards.length < 2) {
+    return null;
+  }
+
+  return (
+    <div className={styles.board}>
+      <label className={styles.boardLabel} htmlFor={`card-board-${card.id}`}>
+        Board
+      </label>
+      <select
+        id={`card-board-${card.id}`}
+        className={styles.boardSelect}
+        value={card.boardId}
+        disabled={!canWrite || move.isPending}
+        onChange={(event) => {
+          move.mutate({ toBoardId: event.target.value });
+        }}
+      >
+        {card.boards.map((board) => (
+          <option key={board.id} value={board.id}>
+            {board.name}
+          </option>
+        ))}
+      </select>
+      {move.error !== null && (
+        <p className={styles.problem} role="alert">
+          {describeFailure(move.error)}
+        </p>
       )}
     </div>
   );

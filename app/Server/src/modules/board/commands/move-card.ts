@@ -18,7 +18,11 @@ interface MoveCardInput {
 }
 
 /**
- * Moves a card, within a list or between them.
+ * Moves a card, within a list or between the lists of its board.
+ *
+ * Another board's list is refused as not on this board. Changing board is
+ * `board.moveCardToBoard`, which picks the list itself, because the two boards'
+ * lists are not the same lists even when they share names.
  *
  * The work-in-progress limit is checked here rather than in the browser, because
  * the browser's count is always a moment out of date and two people dragging
@@ -87,7 +91,7 @@ async function moveCard(request: MoveCardRequest): Promise<void> {
   });
 
   const now = new Date();
-  const ends = await readBoardEnds(transaction.database, card.projectId);
+  const ends = await readBoardEnds(transaction.database, card.boardId);
   const closedAt = closingStampFor({
     isFinishingList: list.id === ends.finished,
     closedAt: card.closedAt,

@@ -29,6 +29,17 @@ describe('GIVEN an event that has just been recorded', () => {
         expect([...getScopesForEvent(name)].sort()).toEqual(['asset', 'assets', 'projects']);
       }
     });
+
+    it('THEN work inside it leaves the sidebar alone, which counts nothing it changes', () => {
+      for (const name of [
+        'assets.tabAdded',
+        'assets.blockMoved',
+        'assets.checklistItemUpdated',
+        'assets.templateApplied',
+      ]) {
+        expect([...getScopesForEvent(name)].sort()).toEqual(['asset', 'assets']);
+      }
+    });
   });
 
   describe('WHEN a file has arrived or been thumbnailed', () => {
@@ -51,6 +62,22 @@ describe('GIVEN an event that has just been recorded', () => {
   describe('WHEN it is about a list', () => {
     it('THEN the board goes stale', () => {
       expect([...getScopesForEvent('board.listArchived')]).toEqual(['board']);
+    });
+  });
+
+  describe('WHEN it is about a board', () => {
+    it('THEN the board and any open card go stale, because the card names its board', () => {
+      expect([...getScopesForEvent('board.boardUpdated')]).toEqual(['board', 'card']);
+    });
+  });
+
+  describe('WHEN a card changes board', () => {
+    it('THEN it is a card moving, and the sidebar counts it as one', () => {
+      expect([...getScopesForEvent('board.cardChangedBoard')]).toEqual([
+        'board',
+        'card',
+        'projects',
+      ]);
     });
   });
 

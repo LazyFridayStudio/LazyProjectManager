@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CARD_SEQUENCE_PREFIXES } from '../projects/project-vocabulary.js';
 import {
+  boardNameSchema,
   cardTitleSchema,
   describeCardPriority,
   describeCardType,
@@ -68,6 +69,21 @@ describe('GIVEN a list being described', () => {
     it('THEN it is refused, because that is a list nobody could use', () => {
       expect(wipLimitSchema.safeParse(0).success).toBe(false);
       expect(wipLimitSchema.safeParse(1).success).toBe(true);
+    });
+  });
+});
+
+describe('GIVEN a board being named', () => {
+  describe('WHEN the name has spaces around it', () => {
+    it('THEN they are trimmed, so `Sprint 4 ` and `Sprint 4` are one name', () => {
+      expect(boardNameSchema.parse('  Sprint 4 ')).toBe('Sprint 4');
+    });
+  });
+
+  describe('WHEN it is blank or longer than a picker can show', () => {
+    it('THEN it is refused', () => {
+      expect(boardNameSchema.safeParse('   ').success).toBe(false);
+      expect(boardNameSchema.safeParse('x'.repeat(61)).success).toBe(false);
     });
   });
 });
@@ -176,6 +192,20 @@ describe('GIVEN the board view contract', () => {
         slug: 'drowned-reach',
       });
       expect(boardViewQuery.paramsSchema.safeParse({ slug: 'Drowned Reach' }).success).toBe(false);
+    });
+
+    it('THEN a board can be named, or left out for the main one', () => {
+      const boardId = '00000000-0000-4000-8000-00000000b0a2';
+
+      expect(boardViewQuery.paramsSchema.parse({ slug: 'drowned-reach', boardId })).toEqual({
+        slug: 'drowned-reach',
+        boardId,
+      });
+      // An address is not a place to put anything but an id.
+      expect(
+        boardViewQuery.paramsSchema.safeParse({ slug: 'drowned-reach', boardId: 'QOL sprint' })
+          .success,
+      ).toBe(false);
     });
 
     it('THEN a list returns a bounded number of cards', () => {

@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { defineQuery } from '../../envelope/query-definition.js';
 import { projectSlugSchema } from '../../projects/project-vocabulary.js';
 import { cardPrioritySchema, cardTypeSchema } from '../board-vocabulary.js';
-import { cardAssigneeSchema, issueSyncSchema } from './board-view.js';
+import {
+  boardChoiceSchema,
+  boardSummarySchema,
+  cardAssigneeSchema,
+  issueSyncSchema,
+} from './board-view.js';
 
 /**
  * The most rows the list returns.
@@ -63,6 +68,10 @@ export const taskListSchema = z.object({
     slug: z.string(),
     archived: z.boolean(),
   }),
+  /** The board listed, which is the one the card board would show. */
+  boardId: z.string().uuid(),
+  /** Every board in use, in order, for the same picker the card board has. */
+  boards: z.array(boardSummarySchema),
   /** Every milestone the project has, so the list can be narrowed to one. */
   milestones: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /**
@@ -82,12 +91,16 @@ export const taskListSchema = z.object({
 export type TaskListView = z.infer<typeof taskListSchema>;
 
 /**
- * Every card in the project, in board order.
+ * Every card on one board, in board order.
  *
  * The board answers "what is happening"; this answers "what is there". They
  * disagree on purpose about two things: the board hides a closed card and shows
  * only the first two hundred of a list, and this shows everything it has room
  * for, marked.
+ *
+ * The same board the card board shows, chosen the same way — the two are two
+ * ways to look at one set of work, and switching between them must not quietly
+ * switch the work as well.
  *
  * Board order rather than by key, so the two views tell the same story: read
  * the board left to right and the list top to bottom and the work is in the
@@ -95,6 +108,6 @@ export type TaskListView = z.infer<typeof taskListSchema>;
  */
 export const taskListQuery = defineQuery(
   'board.taskList',
-  z.object({ slug: projectSlugSchema }),
+  z.object({ slug: projectSlugSchema, boardId: boardChoiceSchema }),
   taskListSchema,
 );

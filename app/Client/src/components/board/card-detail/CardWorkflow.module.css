@@ -64,6 +64,49 @@
   cursor: default;
 }
 
+/*
+ * The board the card is on, above the lists of that board.
+ *
+ * Above rather than beside, because the lists below are the board's: changing
+ * this changes what they are.
+ */
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.boardLabel {
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+.boardSelect {
+  padding: 4px 8px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-tag);
+  background: var(--color-control);
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+}
+
+.boardSelect:hover:not(:disabled) {
+  border-color: var(--color-control-border-hover);
+}
+
+.boardSelect:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.board .problem {
+  flex-basis: 100%;
+}
+
 /* A move the server refused — a full list, most often. */
 .problem {
   margin: 0;
