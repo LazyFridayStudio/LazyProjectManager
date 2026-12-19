@@ -1,4 +1,4 @@
-import { CARD_SEQUENCE_PREFIXES } from '@lpm/shared';
+import { CARD_TYPE_PREFIX_SHAPE } from '@lpm/shared';
 
 /**
  * Finds the cards a piece of writing is about.
@@ -14,7 +14,12 @@ import { CARD_SEQUENCE_PREFIXES } from '@lpm/shared';
  */
 
 /**
- * A key is the project code, a type, and a number.
+ * A key is the project code, a type's prefix, and a number.
+ *
+ * Any prefix a type could have rather than the project's own: a project names
+ * its types, renames them, and deletes them, and a key handed out under a
+ * prefix nobody uses any more is still that card's key. Which of these is a
+ * real card is the database's to say, when the keys are looked up.
  *
  * The number is what keeps `LPMT-TASK` out — that is a label somebody wrote, not
  * a card. The word boundaries keep `XLPMT-ART-1` and `LPMT-ART-1a` out too:
@@ -22,7 +27,7 @@ import { CARD_SEQUENCE_PREFIXES } from '@lpm/shared';
  */
 function buildPattern(projectCode: string): RegExp {
   return new RegExp(
-    String.raw`\b${escapeForRegExp(projectCode)}-(?:${CARD_SEQUENCE_PREFIXES.join('|')})-\d+\b`,
+    String.raw`\b${escapeForRegExp(projectCode)}-${CARD_TYPE_PREFIX_SHAPE}-\d+\b`,
     'gi',
   );
 }

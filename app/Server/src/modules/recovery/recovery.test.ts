@@ -132,9 +132,9 @@ describe('GIVEN an install where things get deleted', () => {
       .orderBy('list.position', 'asc')
       .executeTakeFirstOrThrow();
 
-    return (
-      await command('board.createCard', { projectId, listId: list.id, title, type: 'task' })
-    ).json<{ id: string }>().id;
+    return (await command('board.createCard', { projectId, listId: list.id, title })).json<{
+      id: string;
+    }>().id;
   }
 
   /** How many links exist at all, which is what a restore is counted by. */

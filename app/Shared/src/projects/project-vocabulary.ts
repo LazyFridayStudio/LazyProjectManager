@@ -40,11 +40,6 @@ export function describeProjectPhase(phase: ProjectPhase): string {
   return PHASE_LABELS[phase];
 }
 
-/** The card types a project issues keys for, as in `EXMP-ART-208`. */
-export const CARD_SEQUENCE_PREFIXES = ['ART', 'TASK', 'BUG', 'BUILD'] as const;
-
-export type CardSequencePrefix = (typeof CARD_SEQUENCE_PREFIXES)[number];
-
 export const MINIMUM_PROJECT_CODE_LENGTH = 2;
 export const MAXIMUM_PROJECT_CODE_LENGTH = 10;
 

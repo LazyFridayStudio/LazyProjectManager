@@ -120,7 +120,6 @@ describe('GIVEN a card that files can be put on', () => {
         projectId,
         listId: list.id,
         title: 'Harbour crane retopo',
-        type: 'art',
       })
     ).json<{ id: string }>().id;
   });

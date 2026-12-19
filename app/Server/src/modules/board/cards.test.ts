@@ -147,6 +147,18 @@ describe('GIVEN a board that can be written to', () => {
     return found.id;
   }
 
+  /** One of the types the project started with, by the name it has there. */
+  async function typeId(name: string): Promise<string> {
+    const type = await testDatabase.database
+      .selectFrom('cardType')
+      .select('id')
+      .where('projectId', '=', projectId)
+      .where('name', '=', name)
+      .executeTakeFirstOrThrow();
+
+    return type.id;
+  }
+
   async function createCard(
     title: string,
     options: { list?: string; type?: string; cookie?: string } = {},
@@ -157,7 +169,8 @@ describe('GIVEN a board that can be written to', () => {
         projectId,
         listId: listId(options.list ?? 'Backlog'),
         title,
-        type: options.type ?? 'task',
+        // Absent is the project's default, which is Task.
+        cardTypeId: options.type === undefined ? undefined : await typeId(options.type),
       },
       options.cookie ?? ownerCookie,
     );
@@ -191,9 +204,9 @@ describe('GIVEN a board that can be written to', () => {
 
   describe('WHEN a card is created', () => {
     it('THEN it takes the next key for its type', async () => {
-      await createCard('First art', { type: 'art' });
-      await createCard('Second art', { type: 'art' });
-      await createCard('A task', { type: 'task' });
+      await createCard('First art', { type: 'Art' });
+      await createCard('Second art', { type: 'Art' });
+      await createCard('A task');
 
       const cards = await testDatabase.database
         .selectFrom('card')
@@ -250,7 +263,6 @@ describe('GIVEN a board that can be written to', () => {
         projectId,
         listId: listId('Ready for review'),
         title: 'One too many',
-        type: 'task',
       });
 
       expect(response.statusCode).toBe(409);
@@ -271,7 +283,6 @@ describe('GIVEN a board that can be written to', () => {
         projectId,
         listId: otherList.id,
         title: 'Wrong board',
-        type: 'task',
       });
 
       expect(response.statusCode).toBe(404);
@@ -282,7 +293,7 @@ describe('GIVEN a board that can be written to', () => {
     let cardId: string;
 
     beforeEach(async () => {
-      cardId = await createCard('Harbour crane retopo', { type: 'art' });
+      cardId = await createCard('Harbour crane retopo', { type: 'Art' });
     });
 
     it('THEN only the fields that were sent change', async () => {
@@ -297,7 +308,7 @@ describe('GIVEN a board that can be written to', () => {
         points: 5,
         priority: 'high',
         title: 'Harbour crane retopo',
-        type: 'art',
+        cardTypeId: await typeId('Art'),
       });
     });
 
@@ -316,14 +327,16 @@ describe('GIVEN a board that can be written to', () => {
     it('THEN changing its type does not change the key it was issued', async () => {
       // Somebody put DRCH-ART-1 in a commit message. A key that moved to make a
       // prefix tidy would break that.
-      await command('board.updateCard', { cardId, type: 'bug' });
+      const bug = await typeId('Bug');
+
+      await command('board.updateCard', { cardId, cardTypeId: bug });
 
       const card = await testDatabase.database
         .selectFrom('card')
-        .select(['cardKey', 'type'])
+        .select(['cardKey', 'cardTypeId'])
         .executeTakeFirstOrThrow();
 
-      expect(card).toMatchObject({ cardKey: 'DRCH-ART-1', type: 'bug' });
+      expect(card).toMatchObject({ cardKey: 'DRCH-ART-1', cardTypeId: bug });
     });
 
     it('THEN an edit cannot close it, whatever it says', async () => {
@@ -713,7 +726,6 @@ describe('GIVEN a board that can be written to', () => {
         projectId,
         listId: listId('Backlog'),
         title: 'Given away on arrival',
-        type: 'task',
         assigneeId: outsider,
       });
 
@@ -956,7 +968,7 @@ describe('GIVEN a board that can be written to', () => {
 
   describe('WHEN a card is opened', () => {
     it('THEN the detail carries everything the panel shows', async () => {
-      const cardId = await createCard('Harbour crane retopo', { type: 'art' });
+      const cardId = await createCard('Harbour crane retopo', { type: 'Art' });
       await command('board.updateCard', {
         cardId,
         description: 'Retopologise to the budget.',
@@ -974,6 +986,7 @@ describe('GIVEN a board that can be written to', () => {
       expect(card).toMatchObject({
         cardKey: 'DRCH-ART-1',
         title: 'Harbour crane retopo',
+        type: { id: await typeId('Art'), name: 'Art', color: '#eda363' },
         description: 'Retopologise to the budget.',
         estimateMinutes: 150,
         priority: 'high',
@@ -1014,7 +1027,7 @@ describe('GIVEN a board that can be written to', () => {
 
       const response = await command(
         'board.createCard',
-        { projectId, listId: listId('Backlog'), title: 'Not allowed', type: 'task' },
+        { projectId, listId: listId('Backlog'), title: 'Not allowed' },
         await signIn('viewer@northwind.test'),
       );
 
@@ -1052,7 +1065,6 @@ describe('GIVEN a board that can be written to', () => {
           projectId,
           listId: listId('Backlog'),
           title: 'Anonymous',
-          type: 'task',
         },
       });
 

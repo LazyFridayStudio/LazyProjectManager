@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 import { defineQuery } from '../../envelope/query-definition.js';
-import { cardLinkKindSchema, cardPrioritySchema, cardTypeSchema } from '../board-vocabulary.js';
+import { cardLinkKindSchema, cardPrioritySchema } from '../board-vocabulary.js';
+import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
 import { assetPhaseSchema } from '../../assets/asset-vocabulary.js';
 import { scmLinkKindSchema } from '../../scm/scm-vocabulary.js';
 import { cardAssigneeSchema } from './board-view.js';
@@ -32,7 +33,7 @@ export const cardLinkSchema = z.object({
   cardId: z.string().uuid(),
   cardKey: z.string(),
   title: z.string(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   closed: z.boolean(),
 });
 
@@ -49,7 +50,7 @@ export const legendChildSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
   title: z.string(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   listName: z.string(),
   closed: z.boolean(),
 });
@@ -161,7 +162,7 @@ export const cardDetailViewSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   acceptanceCriteria: z.string().nullable(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   priority: cardPrioritySchema.nullable(),
   points: z.number().int().nullable(),
   estimateMinutes: z.number().int().nullable(),

@@ -72,7 +72,7 @@ describe('GIVEN the demo seed', () => {
     it('THEN the keys were issued by the counters, not copied from the fixture', async () => {
       const cards = await testDatabase.database
         .selectFrom('card')
-        .select(['cardKey', 'type'])
+        .select(['cardKey', 'cardTypeId'])
         .execute();
       const sequences = await testDatabase.database
         .selectFrom('cardSequence')

@@ -1,45 +1,119 @@
 import { describe, expect, it } from 'vitest';
 
-import { CARD_SEQUENCE_PREFIXES } from '../projects/project-vocabulary.js';
 import {
   boardNameSchema,
   cardTitleSchema,
   describeCardPriority,
-  describeCardType,
-  getPrefixForCardType,
   listColorSchema,
   wipLimitSchema,
   CARD_PRIORITIES,
-  CARD_TYPES,
 } from './board-vocabulary.js';
+import {
+  cardTypeNameSchema,
+  cardTypePrefixSchema,
+  githubLabelSchema,
+  SEEDED_CARD_TYPES,
+} from './card-type-vocabulary.js';
+import { createCardCommand, updateCardCommand } from './commands/card-commands.js';
 import { boardViewQuery, cardChipSchema, MAXIMUM_CARDS_PER_LIST } from './queries/board-view.js';
 import { cardDetailViewSchema, externalIssueSchema } from './queries/card-detail.js';
 import { taskListQuery } from './queries/task-list.js';
 import { MAXIMUM_TASK_SEARCH_LENGTH, taskSearchSchema } from './queries/task-search.js';
 
-describe('GIVEN the four kinds of card', () => {
-  describe('WHEN a card is given a key', () => {
-    it('THEN its type maps to a prefix a counter actually exists for', () => {
-      // A type whose prefix has no `card_sequence` row is a type no card of can
-      // ever be created, and nothing else would catch it.
-      for (const cardType of CARD_TYPES) {
-        expect(CARD_SEQUENCE_PREFIXES).toContain(getPrefixForCardType(cardType));
-      }
+describe('GIVEN the card types every new project starts with', () => {
+  describe('WHEN they are read', () => {
+    it('THEN they are the four there always were, in the order they were offered', () => {
+      expect(SEEDED_CARD_TYPES.map((type) => type.name)).toEqual(['Art', 'Task', 'Bug', 'Build']);
     });
 
-    it('THEN no two types share a prefix', () => {
-      const prefixes = CARD_TYPES.map(getPrefixForCardType);
+    it('THEN exactly one is the default, and it is Task', () => {
+      expect(SEEDED_CARD_TYPES.filter((type) => type.isDefault).map((type) => type.name)).toEqual([
+        'Task',
+      ]);
+    });
 
-      expect(new Set(prefixes).size).toBe(CARD_TYPES.length);
+    it('THEN each prefix is one a key can carry, and no two share one', () => {
+      const prefixes = SEEDED_CARD_TYPES.map((type) => type.prefix);
+
+      for (const prefix of prefixes) {
+        expect(cardTypePrefixSchema.parse(prefix)).toBe(prefix);
+      }
+
+      expect(new Set(prefixes).size).toBe(prefixes.length);
+    });
+
+    it('THEN only Bug answers to a repository label, the one issues already used', () => {
+      expect(
+        SEEDED_CARD_TYPES.filter((type) => type.githubLabel !== null).map((type) => type.name),
+      ).toEqual(['Bug']);
+    });
+  });
+});
+
+describe('GIVEN a card type being described', () => {
+  describe('WHEN its prefix is typed in lower case with spaces round it', () => {
+    it('THEN it is read as the uppercase prefix a key carries', () => {
+      expect(cardTypePrefixSchema.parse(' story ')).toBe('STORY');
     });
   });
 
-  describe('WHEN a type or priority is written on screen', () => {
-    it('THEN it has a label, so no screen renders the stored value', () => {
-      for (const cardType of CARD_TYPES) {
-        expect(describeCardType(cardType)).not.toBe('');
+  describe('WHEN its prefix would make a key that cannot be read back', () => {
+    it('THEN it is refused', () => {
+      for (const candidate of ['', '1UP', 'QA-2', 'TOOLONGPREFIX', 'SPACE SHIP']) {
+        expect(cardTypePrefixSchema.safeParse(candidate).success).toBe(false);
       }
+    });
+  });
 
+  describe('WHEN it is named or given a label', () => {
+    it('THEN the name is trimmed and an empty one is refused', () => {
+      expect(cardTypeNameSchema.parse('  Story ')).toBe('Story');
+      expect(cardTypeNameSchema.safeParse('   ').success).toBe(false);
+    });
+
+    it('THEN a label longer than a repository allows is refused', () => {
+      expect(githubLabelSchema.safeParse('x'.repeat(50)).success).toBe(true);
+      expect(githubLabelSchema.safeParse('x'.repeat(51)).success).toBe(false);
+    });
+  });
+});
+
+describe('GIVEN a card being written by an agent', () => {
+  const ids = {
+    projectId: '00000000-0000-4000-8000-000000000001',
+    listId: '00000000-0000-4000-8000-000000000002',
+    cardId: '00000000-0000-4000-8000-000000000003',
+    cardTypeId: '00000000-0000-4000-8000-000000000004',
+  };
+
+  describe('WHEN it is created without a type', () => {
+    it('THEN the command accepts it, and leaves the type to the project default', () => {
+      const parsed = createCardCommand.inputSchema.parse({
+        projectId: ids.projectId,
+        listId: ids.listId,
+        title: 'Harbour set',
+      });
+
+      expect(parsed.cardTypeId).toBeUndefined();
+    });
+  });
+
+  describe('WHEN its type is set by id', () => {
+    it('THEN the id is what is sent, and a name is not', () => {
+      expect(
+        updateCardCommand.inputSchema.safeParse({ cardId: ids.cardId, cardTypeId: ids.cardTypeId })
+          .success,
+      ).toBe(true);
+      expect(
+        updateCardCommand.inputSchema.safeParse({ cardId: ids.cardId, cardTypeId: 'bug' }).success,
+      ).toBe(false);
+    });
+  });
+});
+
+describe('GIVEN a priority', () => {
+  describe('WHEN it is written on screen', () => {
+    it('THEN it has a label, so no screen renders the stored value', () => {
       for (const priority of CARD_PRIORITIES) {
         expect(describeCardPriority(priority)).not.toBe('');
       }
@@ -107,12 +181,16 @@ describe('GIVEN a card title', () => {
 });
 
 describe('GIVEN the board view contract', () => {
+  const ART = { id: '018f0000-0000-7000-8000-0000000000a1', name: 'Art', color: '#eda363' };
+  const TASK = { id: '018f0000-0000-7000-8000-0000000000a2', name: 'Task', color: '#63aeeb' };
+  const BUG = { id: '018f0000-0000-7000-8000-0000000000a3', name: 'Bug', color: '#eb7d73' };
+
   describe('WHEN a chip comes back from the server', () => {
     it('THEN an unassigned card is accepted, because most cards start that way', () => {
       const chip = {
         id: '018f0000-0000-7000-8000-00000000000a',
         cardKey: 'DRCH-ART-1',
-        type: 'art',
+        type: ART,
         title: 'Leviathan phase-2 silhouette',
         priority: null,
         points: null,
@@ -133,7 +211,7 @@ describe('GIVEN the board view contract', () => {
       const chip = {
         id: '018f0000-0000-7000-8000-00000000000a',
         cardKey: 'DRCH-TASK-1',
-        type: 'task',
+        type: TASK,
         title: 'Harbour set: second pass',
         priority: null,
         points: null,
@@ -148,7 +226,7 @@ describe('GIVEN the board view contract', () => {
           {
             id: '018f0000-0000-7000-8000-00000000000b',
             cardKey: 'DRCH-BUG-4',
-            type: 'bug',
+            type: BUG,
             title: 'Wet timber decking tiling fix',
             closed: false,
             // Only the id, and only so a filter that asks who the work is on
@@ -167,7 +245,9 @@ describe('GIVEN the board view contract', () => {
       expect(cardChipSchema.safeParse({ ...chip, isLegend: undefined }).success).toBe(false);
     });
 
-    it('THEN a type the client does not know is refused at the boundary', () => {
+    it('THEN a type named rather than carried whole is refused at the boundary', () => {
+      // The chip draws the type from what it carries, so a bare name would be a
+      // chip with no colour and an id no filter could match.
       const chip = {
         id: '018f0000-0000-7000-8000-00000000000a',
         cardKey: 'DRCH-XXX-1',

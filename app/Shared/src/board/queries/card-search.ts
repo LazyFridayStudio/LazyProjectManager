@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineQuery } from '../../envelope/query-definition.js';
 import { assetPhaseSchema } from '../../assets/asset-vocabulary.js';
-import { cardTypeSchema } from '../board-vocabulary.js';
+import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
 
 /**
  * How many of each kind a search offers.
@@ -27,7 +27,7 @@ export const cardSuggestionSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
   title: z.string(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   closed: z.boolean(),
 });
 

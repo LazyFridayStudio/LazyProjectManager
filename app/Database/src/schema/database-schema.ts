@@ -25,7 +25,7 @@ import type {
   AssetTagTable,
   CardAssetLinkTable,
 } from './asset-tables.js';
-import type { BoardTable, CardTable, ListTable } from './board-tables.js';
+import type { BoardTable, CardTable, CardTypeTable, ListTable } from './board-tables.js';
 import type { CardAttachmentTable, FileTable } from './file-tables.js';
 import type {
   AccountTable,
@@ -84,6 +84,7 @@ export interface DatabaseSchema {
   board: BoardTable;
   list: ListTable;
   card: CardTable;
+  cardType: CardTypeTable;
   file: FileTable;
   cardAttachment: CardAttachmentTable;
   subtask: SubtaskTable;

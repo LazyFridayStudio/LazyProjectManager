@@ -42,6 +42,13 @@ describe('GIVEN something somebody wrote in a repository', () => {
     it('THEN a key in a URL is found, because that is still a mention', () => {
       expect(findCardKeys('see https://example.test/x/LPMT-BUG-4', CODE)).toEqual(['LPMT-BUG-4']);
     });
+
+    it('THEN a key under a prefix the project made itself is found like the first four', () => {
+      expect(findCardKeys('LPMT-STORY-12 and LPMT-QA2-3', CODE)).toEqual([
+        'LPMT-STORY-12',
+        'LPMT-QA2-3',
+      ]);
+    });
   });
 
   describe('WHEN it does not', () => {
@@ -54,8 +61,9 @@ describe('GIVEN something somebody wrote in a repository', () => {
       expect(findCardKeys('this mentions SLTM-TASK-1, which is not ours', CODE)).toEqual([]);
     });
 
-    it('THEN a type nothing issues keys for is not a key', () => {
-      expect(findCardKeys('LPMT-CHORE-1 is not a thing', CODE)).toEqual([]);
+    it('THEN a middle no type could have as a prefix is not a key', () => {
+      expect(findCardKeys('LPMT-2D-1 starts with a digit', CODE)).toEqual([]);
+      expect(findCardKeys('LPMT-ENVIRONMENTS-1 is longer than ten', CODE)).toEqual([]);
     });
 
     it('THEN a key that is part of a longer token is a different token', () => {

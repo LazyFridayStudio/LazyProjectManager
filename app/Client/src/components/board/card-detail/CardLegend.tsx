@@ -1,4 +1,4 @@
-import { describeCardType, type CardDetailView } from '@lpm/shared';
+import type { CardDetailView } from '@lpm/shared';
 import { useState } from 'react';
 
 import { describeFailure } from '../../../api/failure-messages.js';
@@ -82,7 +82,7 @@ function TheClump({ card, actions, canWrite, onOpenCard }: CardLegendProps): Rea
                   onOpenCard(child.id);
                 }}
               >
-                <span className={styles.linkKind}>{describeCardType(child.type)}</span>
+                <span className={styles.linkKind}>{child.type.name}</span>
                 <span className={styles.linkKey}>{child.cardKey}</span>
                 <span
                   className={joinClassNames(styles.rowTitle, child.closed && styles.linkClosed)}

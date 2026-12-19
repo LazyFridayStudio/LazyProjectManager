@@ -218,6 +218,7 @@ describe('GIVEN the migration set', () => {
         '0065-one-block-of-each-kind',
         '0066-a-project-has-many-boards',
         '0067-an-asset-can-be-commented-on',
+        '0068-a-project-names-its-own-card-types',
       ]);
       expect(provided).toEqual(names);
     });
@@ -296,6 +297,7 @@ describe('GIVEN the migration set', () => {
         '0065-one-block-of-each-kind',
         '0066-a-project-has-many-boards',
         '0067-an-asset-can-be-commented-on',
+        '0068-a-project-names-its-own-card-types',
       ]);
     });
   });
@@ -408,6 +410,56 @@ describe('GIVEN the migration set', () => {
       });
     });
 
+    it('THEN the card types of one project are told apart by name, prefix and label', async () => {
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into account (id, name, slug) values (${ACCOUNT}, 'Types', 'types')
+        `.execute(database);
+        await sql`
+          insert into project (id, account_id, name, code, slug)
+          values (${PROJECT}, ${ACCOUNT}, 'Types', 'TYPS', 'types')
+        `.execute(database);
+
+        const addType = (type: {
+          name: string;
+          prefix: string;
+          label?: string;
+          isDefault?: boolean;
+        }) =>
+          sql`
+            insert into card_type
+              (account_id, project_id, name, prefix, color, github_label, position, is_default)
+            values (
+              ${ACCOUNT}, ${PROJECT}, ${type.name}, ${type.prefix}, '#63aeeb',
+              ${type.label ?? null}, 1000, ${type.isDefault ?? false}
+            )
+          `.execute(database);
+
+        await addType({ name: 'Story', prefix: 'STORY', label: 'story', isDefault: true });
+
+        // Ignoring case, as the picker and GitHub read them.
+        await expect(addType({ name: 'story', prefix: 'TALE' })).rejects.toThrow(
+          /card_type_name_unique_in_project/,
+        );
+        await expect(addType({ name: 'Tale', prefix: 'STORY' })).rejects.toThrow(
+          /card_type_prefix_unique_in_project/,
+        );
+        await expect(addType({ name: 'Tale', prefix: 'TALE', label: 'STORY' })).rejects.toThrow(
+          /card_type_label_unique_in_project/,
+        );
+        await expect(addType({ name: 'Tale', prefix: 'TALE', isDefault: true })).rejects.toThrow(
+          /card_type_one_default/,
+        );
+        await expect(addType({ name: 'Tale', prefix: 'TA-LE' })).rejects.toThrow(
+          /card_type_prefix_shape/,
+        );
+
+        // Gone again, so the rollback below finds nothing it cannot name.
+        await sql`delete from project where id = ${PROJECT}`.execute(database);
+        await sql`delete from account where id = ${ACCOUNT}`.execute(database);
+      });
+    });
+
     it('THEN applying them again is a no-op, so a restart is safe', async () => {
       const { error, results } = await runMigrations(urlForDatabase(TEST_DATABASE_NAME));
 
@@ -417,6 +469,18 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
+    it('THEN a card is one of the four fixed types again, and a key one of four prefixes', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const columns = await columnNames('card');
+
+      expect(error).toBeUndefined();
+      expect(await tableNames()).not.toContain('card_type');
+      expect(columns).toContain('type');
+      expect(columns).not.toContain('card_type_id');
+      expect(await checkConstraint('card_type_known')).toContain('build');
+      expect(await checkConstraint('card_sequence_prefix_known')).toContain('BUILD');
+    });
+
     it('THEN a comment is about a card again, and nobody may comment on an asset', async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
@@ -1110,8 +1174,9 @@ describe('GIVEN the migration set', () => {
     it('THEN every subcategory becomes a category, and the assets move into it', async () => {
       // Back past the steps that came after the tree as well: one block of
       // each kind, the Overview's blocks, tabs, linking assets, and letting a
-      // name wait, which depends on the index the tree made — and many boards
-      // and comments on assets.
+      // name wait, which depends on the index the tree made — many boards,
+      // comments on assets and a project's own card types.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1189,8 +1254,9 @@ describe('GIVEN the migration set', () => {
    */
   describe('WHEN groups written before assets could be linked are migrated', () => {
     it('THEN each says about linking assets what it said about changing them', async () => {
-      // Back past tabs, the Overview's blocks, one of each, many boards and
-      // comments on assets, which came after.
+      // Back past tabs, the Overview's blocks, one of each, many boards, comments
+      // on assets and card types, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1261,8 +1327,9 @@ describe('GIVEN the migration set', () => {
     const VIEWERS = '00000000-0000-4000-8000-00000000a905';
 
     beforeAll(async () => {
-      // Past the Overview's blocks, one of each, many boards and comments on
-      // assets too, which came after tabs.
+      // Past the Overview's blocks, one of each, many boards, comments on assets
+      // and card types too, which came after tabs.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1397,8 +1464,9 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
-      // Past one of each, many boards and comments on assets too, which came
-      // after.
+      // Past one of each, many boards, comments on assets and card types too,
+      // which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1470,7 +1538,8 @@ describe('GIVEN the migration set', () => {
     const SECOND_LIST = '00000000-0000-4000-8000-0000000000e4';
 
     beforeAll(async () => {
-      // Past many boards and comments on assets, which came after.
+      // Past many boards, comments on assets and card types, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1580,6 +1649,8 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
+      // Back past card types as well, which came after comments on assets.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
@@ -1654,6 +1725,8 @@ describe('GIVEN the migration set', () => {
     });
 
     it('THEN rolling it back loses what was said about assets and keeps what was said on cards', async () => {
+      // Card types came after; back past them first.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       expect(error).toBeUndefined();
@@ -1672,6 +1745,213 @@ describe('GIVEN the migration set', () => {
 
       // Back to a complete schema, as every step here leaves one.
       expect((await runMigrations(urlForDatabase(TEST_DATABASE_NAME))).error).toBeUndefined();
+    });
+  });
+
+  /*
+   * Run last, on the account the libraries above were made in, so it starts from
+   * a complete schema and leaves one. A data migration: every card that was one
+   * of four words becomes a reference to its project's own type, and nothing
+   * about any card is lost on the way.
+   */
+  describe('WHEN cards written before a project named its own types are migrated', () => {
+    const KILN = '00000000-0000-4000-8000-00000000d002';
+    const BOARD = '00000000-0000-4000-8000-00000000f001';
+    const LIST = '00000000-0000-4000-8000-00000000f002';
+    const BINNED = '00000000-0000-4000-8000-00000000f0b1';
+    const ALLOWS = '00000000-0000-4000-8000-00000000a909';
+    const DENIES = '00000000-0000-4000-8000-00000000a90a';
+    const SILENT = '00000000-0000-4000-8000-00000000a90b';
+
+    const CARDS = [
+      ['KILN-ART-208', 'Glaze the kiln door', 'art'],
+      ['KILN-TASK-14', 'Write the firing schedule', 'task'],
+      ['KILN-BUG-7', 'Kiln vents clip the roof', 'bug'],
+      ['KILN-BUILD-3', 'Nightly with the new shaders', 'build'],
+    ] as const;
+
+    beforeAll(async () => {
+      // Back past the card types themselves, which are last.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into project (id, account_id, name, code, slug)
+          values (${KILN}, ${ACCOUNT}, 'Kiln', 'KILN', 'kiln')
+        `.execute(database);
+        await sql`
+          insert into card_sequence (project_id, prefix, last_value)
+          values (${KILN}, 'ART', 208), (${KILN}, 'TASK', 14), (${KILN}, 'BUG', 7),
+                 (${KILN}, 'BUILD', 3)
+        `.execute(database);
+        await sql`
+          insert into board (id, project_id, name, position) values (${BOARD}, ${KILN}, 'Main', 1000)
+        `.execute(database);
+        await sql`
+          insert into list (id, board_id, name, position) values (${LIST}, ${BOARD}, 'Backlog', 1000)
+        `.execute(database);
+
+        for (const [index, [cardKey, title, type]] of CARDS.entries()) {
+          await sql`
+            insert into card (account_id, project_id, list_id, card_key, title, type, position)
+            values (${ACCOUNT}, ${KILN}, ${LIST}, ${cardKey}, ${title}, ${type}, ${index + 1})
+          `.execute(database);
+        }
+
+        // A bug somebody deleted last week, waiting in the bin with its comment.
+        const binned = [
+          {
+            table: 'card',
+            rows: [
+              {
+                id: BINNED,
+                account_id: ACCOUNT,
+                project_id: KILN,
+                list_id: LIST,
+                card_key: 'KILN-BUG-6',
+                title: 'Smoke renders through walls',
+                type: 'bug',
+                position: 9,
+              },
+            ],
+          },
+          { table: 'comment', rows: [] },
+        ];
+
+        await sql`
+          insert into deleted_thing (account_id, kind, subject_id, name, project_id, rows, purge_after)
+          values (${ACCOUNT}, 'card', ${BINNED}, 'KILN-BUG-6', ${KILN},
+                  ${JSON.stringify(binned)}::jsonb, now() + interval '7 days')
+        `.execute(database);
+
+        for (const [id, name] of [
+          [ALLOWS, 'Project admins'],
+          [DENIES, 'Hands off the project'],
+          [SILENT, 'Cards only'],
+        ] as const) {
+          await sql`
+            insert into permission_group (id, account_id, name) values (${id}, ${ACCOUNT}, ${name})
+          `.execute(database);
+        }
+
+        for (const [groupId, action, effect] of [
+          [ALLOWS, 'project.update', 'allow'],
+          [DENIES, 'project.update', 'deny'],
+          [SILENT, 'card.update', 'allow'],
+        ] as const) {
+          await sql`
+            insert into permission_rule (account_id, group_id, action, effect)
+            values (${ACCOUNT}, ${groupId}, ${action}, ${effect})
+          `.execute(database);
+        }
+      });
+
+      const { error } = await runMigrations(urlForDatabase(TEST_DATABASE_NAME));
+
+      expect(error).toBeUndefined();
+    });
+
+    it('THEN every project has the four types it had, Task the default and Bug the bug label', async () => {
+      await withTestDatabase(async (database) => {
+        const types = await sql<{
+          name: string;
+          prefix: string;
+          github_label: string | null;
+          is_default: boolean;
+        }>`
+          select name, prefix, github_label, is_default from card_type
+          where project_id = ${KILN} order by position
+        `.execute(database);
+
+        expect(types.rows).toEqual([
+          { name: 'Art', prefix: 'ART', github_label: null, is_default: false },
+          { name: 'Task', prefix: 'TASK', github_label: null, is_default: true },
+          { name: 'Bug', prefix: 'BUG', github_label: 'bug', is_default: false },
+          { name: 'Build', prefix: 'BUILD', github_label: null, is_default: false },
+        ]);
+
+        // The library's project too, which has no cards: every project has them.
+        const elsewhere = await sql<{ total: number }>`
+          select count(*)::int as total from card_type where project_id = ${PROJECT}
+        `.execute(database);
+
+        expect(elsewhere.rows[0]?.total).toBe(4);
+      });
+    });
+
+    it('THEN every card is the type it was, and keeps its key and everything else', async () => {
+      await withTestDatabase(async (database) => {
+        const cards = await sql<{ card_key: string; title: string; type: string }>`
+          select card.card_key, card.title, card_type.name as type
+          from card join card_type on card_type.id = card.card_type_id
+          where card.project_id = ${KILN} order by card.position
+        `.execute(database);
+
+        expect(cards.rows).toEqual([
+          { card_key: 'KILN-ART-208', title: 'Glaze the kiln door', type: 'Art' },
+          { card_key: 'KILN-TASK-14', title: 'Write the firing schedule', type: 'Task' },
+          { card_key: 'KILN-BUG-7', title: 'Kiln vents clip the roof', type: 'Bug' },
+          { card_key: 'KILN-BUILD-3', title: 'Nightly with the new shaders', type: 'Build' },
+        ]);
+      });
+    });
+
+    it('THEN a card in the bin names its type the same way, so it can still come back', async () => {
+      await withTestDatabase(async (database) => {
+        const binned = await sql<{ type_name: string | null; has_type: boolean; title: string }>`
+          select
+            card_type.name                         as type_name,
+            card_row ? 'type'                      as has_type,
+            card_row ->> 'title'                   as title
+          from deleted_thing
+            cross join jsonb_array_elements(deleted_thing.rows) as part
+            cross join jsonb_array_elements(part -> 'rows') as card_row
+            left join card_type on card_type.id = (card_row ->> 'card_type_id')::uuid
+          where deleted_thing.subject_id = ${BINNED} and part ->> 'table' = 'card'
+        `.execute(database);
+
+        expect(binned.rows).toEqual([
+          { type_name: 'Bug', has_type: false, title: 'Smoke renders through walls' },
+        ]);
+      });
+    });
+
+    it('THEN each group says about card types what it said about the project', async () => {
+      await withTestDatabase(async (database) => {
+        const shaping = await sql<{ group_id: string; effect: string }>`
+          select group_id, effect from permission_rule
+          where action = 'project.manageCardTypes'
+            and group_id in (${ALLOWS}, ${DENIES}, ${SILENT})
+          order by group_id
+        `.execute(database);
+
+        expect(shaping.rows).toEqual([
+          { group_id: ALLOWS, effect: 'allow' },
+          { group_id: DENIES, effect: 'deny' },
+          // Nothing said about the project, so nothing said about its types.
+        ]);
+      });
+    });
+
+    it('THEN a key can take a prefix the project made, counted like the first four', async () => {
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into card_sequence (project_id, prefix, last_value) values (${KILN}, 'STORY', 1)
+        `.execute(database);
+
+        const counters = await sql<{ prefix: string; last_value: number }>`
+          select prefix, last_value from card_sequence where project_id = ${KILN} order by prefix
+        `.execute(database);
+
+        // Nothing re-counted: the next Art is still 209.
+        expect(counters.rows).toEqual([
+          { prefix: 'ART', last_value: 208 },
+          { prefix: 'BUG', last_value: 7 },
+          { prefix: 'BUILD', last_value: 3 },
+          { prefix: 'STORY', last_value: 1 },
+          { prefix: 'TASK', last_value: 14 },
+        ]);
+      });
     });
   });
 });

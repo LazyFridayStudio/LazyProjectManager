@@ -2332,7 +2332,6 @@ test.describe.serial('a studio setting up for the first time', () => {
           projectId: board.project.id,
           listId: backlog?.id,
           title: `Filler card number ${String(index + 1)}`,
-          type: 'task',
         },
       });
     }

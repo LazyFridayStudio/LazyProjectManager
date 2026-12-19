@@ -343,11 +343,7 @@ describe('GIVEN an install with a signed-in owner', () => {
 
       for (const title of ['Retopologise the watchtower', 'Fix the tide shader']) {
         await server.inject(
-          postCommand(
-            'board.createCard',
-            { projectId: id, listId, title, type: 'art' },
-            ownerCookie,
-          ),
+          postCommand('board.createCard', { projectId: id, listId, title }, ownerCookie),
         );
       }
 
@@ -386,7 +382,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       const created = await server.inject(
         postCommand(
           'board.createCard',
-          { projectId: id, listId, title: 'Retopologise the watchtower', type: 'art' },
+          { projectId: id, listId, title: 'Retopologise the watchtower' },
           ownerCookie,
         ),
       );
@@ -451,7 +447,7 @@ describe('GIVEN an install with a signed-in owner', () => {
         .inject(
           postCommand(
             'board.createCard',
-            { projectId: id, listId, title: 'Retopologise the watchtower', type: 'art' },
+            { projectId: id, listId, title: 'Retopologise the watchtower' },
             ownerCookie,
           ),
         )
@@ -670,7 +666,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       await server.inject(
         postCommand(
           'board.createCard',
-          { projectId, listId, title: 'Retopologise the watchtower', type: 'art' },
+          { projectId, listId, title: 'Retopologise the watchtower' },
           ownerCookie,
         ),
       );
@@ -937,7 +933,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       const response = await server.inject(
         postCommand(
           'board.createCard',
-          { projectId, listId, title: 'Retopologise the watchtower', type: 'art', ...fields },
+          { projectId, listId, title: 'Retopologise the watchtower', ...fields },
           ownerCookie,
         ),
       );
@@ -1065,7 +1061,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       const response = await server.inject(
         postCommand(
           'board.createCard',
-          { projectId, listId, title: 'Retopologise the watchtower', type: 'art', ...fields },
+          { projectId, listId, title: 'Retopologise the watchtower', ...fields },
           ownerCookie,
         ),
       );
@@ -1178,7 +1174,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       await server.inject(
         postCommand(
           'board.createCard',
-          { projectId, listId, title: 'Retopologise the watchtower', type: 'art', ...fields },
+          { projectId, listId, title: 'Retopologise the watchtower', ...fields },
           ownerCookie,
         ),
       );
@@ -1262,7 +1258,6 @@ describe('GIVEN an install with a signed-in owner', () => {
             projectId,
             listId,
             title: 'Retopologise the watchtower',
-            type: 'art',
             assigneeId: linhId,
             dueOn: '2026-08-26',
             estimateMinutes: 8 * 60,
@@ -1383,7 +1378,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       await server.inject(
         postCommand(
           'board.createCard',
-          { projectId, listId, title: 'Retopologise the watchtower', type: 'art', ...fields },
+          { projectId, listId, title: 'Retopologise the watchtower', ...fields },
           ownerCookie,
         ),
       );
@@ -1538,7 +1533,7 @@ describe('GIVEN an install with a signed-in owner', () => {
       const response = await server.inject(
         postCommand(
           'board.createCard',
-          { projectId, listId, title: 'Retopologise the watchtower', type: 'art', ...fields },
+          { projectId, listId, title: 'Retopologise the watchtower', ...fields },
           ownerCookie,
         ),
       );

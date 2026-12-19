@@ -158,6 +158,7 @@ function Board({ view, address }: { view: BoardView; address: BoardAddress }): R
               filters={filters}
               people={peopleOnTheBoard(view)}
               hasUnassigned={someCardIsUnassigned(view)}
+              projectSlug={view.project.slug}
               onChange={setFilters}
             />
           </div>

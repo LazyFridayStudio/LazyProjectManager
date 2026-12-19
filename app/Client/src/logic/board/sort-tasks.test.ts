@@ -8,7 +8,7 @@ const LISTS = ['Backlog', 'In progress', 'Ready for review', 'Done'];
 function row(fields: Partial<TaskRow> & { cardKey: string }): TaskRow {
   return {
     id: fields.cardKey,
-    type: 'task',
+    type: { id: '00000000-0000-4000-8000-0000000000c1', name: 'Task', color: '#63aeeb' },
     title: fields.cardKey,
     listName: 'Backlog',
     listColor: '#adadad',

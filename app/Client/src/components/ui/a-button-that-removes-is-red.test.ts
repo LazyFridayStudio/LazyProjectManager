@@ -23,11 +23,13 @@ import { buttons } from './buttons-in-the-source.test-support.js';
  * using it.
  * `Remove` covers `Remove team`, `Remove list`, `Remove credentials`. `Clear`
  * is the lead being taken off a team, `Take out` is leaving a team and
- * `Take off` is leaving a project. Deliberately not `Close` or `Done`:
- * those end a dialog rather than doing anything.
+ * `Take off` is leaving a project. `Retire` takes a card type out of every
+ * picker: nothing is deleted, but something people choose from every day stops
+ * being there. Deliberately not `Close` or `Done`: those end a dialog rather
+ * than doing anything.
  */
 const TAKES_SOMETHING_AWAY =
-  /^(Cancel|Delete|Remove|Revoke|Disconnect|Suspend|Take out|Take off|Take away|Clear|Stop being)\b/;
+  /^(Cancel|Delete|Remove|Revoke|Disconnect|Suspend|Retire|Take out|Take off|Take away|Clear|Stop being)\b/;
 
 /**
  * Words that mean something is being made or kept.

@@ -627,7 +627,7 @@ describe('GIVEN an asset worked in tabs', () => {
         .orderBy('position')
         .executeTakeFirstOrThrow();
       const cardId = await idOf(
-        command('board.createCard', { projectId, listId: list.id, title: 'Rig it', type: 'art' }),
+        command('board.createCard', { projectId, listId: list.id, title: 'Rig it' }),
       );
 
       const refused = await command('work.log', {
@@ -842,7 +842,7 @@ describe('GIVEN an asset worked in tabs', () => {
         .orderBy('position')
         .executeTakeFirstOrThrow();
       const cardId = await idOf(
-        command('board.createCard', { projectId, listId: list.id, title: 'Model it', type: 'art' }),
+        command('board.createCard', { projectId, listId: list.id, title: 'Model it' }),
       );
 
       await command('assets.linkCard', { cardId, assetId: helm });
@@ -858,7 +858,7 @@ describe('GIVEN an asset worked in tabs', () => {
         .orderBy('position')
         .executeTakeFirstOrThrow();
       const cardId = await idOf(
-        command('board.createCard', { projectId, listId: list.id, title: 'Model it', type: 'art' }),
+        command('board.createCard', { projectId, listId: list.id, title: 'Model it' }),
       );
 
       await command('assets.linkCard', { cardId, assetId });

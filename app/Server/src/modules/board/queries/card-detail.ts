@@ -49,6 +49,20 @@ interface CardDetailQuery {
   readonly role: MembershipRole;
 }
 
+/** Who the card is for and who asked for it, each with their picture. */
+const PEOPLE_ON_THE_CARD = [
+  'assignee.id as assigneeId',
+  'assignee.displayName as assigneeName',
+  'assignee.initials as assigneeInitials',
+  'assignee.avatarFileId as assigneeAvatarFileId',
+  'assigneeAvatar.state as assigneeAvatarState',
+  'reporter.id as reporterId',
+  'reporter.displayName as reporterName',
+  'reporter.initials as reporterInitials',
+  'reporter.avatarFileId as reporterAvatarFileId',
+  'reporterAvatar.state as reporterAvatarState',
+] as const;
+
 /**
  * The card's own row, with the people, milestone and legend it points at.
  *
@@ -60,6 +74,7 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
     .selectFrom('card')
     .innerJoin('project', 'project.id', 'card.projectId')
     .innerJoin('list', 'list.id', 'card.listId')
+    .innerJoin('cardType', 'cardType.id', 'card.cardTypeId')
     .leftJoin('appUser as assignee', 'assignee.id', 'card.assigneeId')
     .leftJoin('file as assigneeAvatar', 'assigneeAvatar.id', 'assignee.avatarFileId')
     .leftJoin('appUser as reporter', 'reporter.id', 'card.reporterId')
@@ -78,7 +93,9 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
       'card.title as title',
       'card.description as description',
       'card.acceptanceCriteria as acceptanceCriteria',
-      'card.type as type',
+      'cardType.id as typeId',
+      'cardType.name as typeName',
+      'cardType.color as typeColor',
       'card.priority as priority',
       'card.points as points',
       'card.estimateMinutes as estimateMinutes',
@@ -94,18 +111,9 @@ async function selectCard(request: CardDetailQuery, cardId: string) {
       'legend.title as legendTitle',
       'card.createdAt as createdAt',
       'card.updatedAt as updatedAt',
-      'assignee.id as assigneeId',
-      'assignee.displayName as assigneeName',
-      'assignee.initials as assigneeInitials',
-      'assignee.avatarFileId as assigneeAvatarFileId',
-      'assigneeAvatar.state as assigneeAvatarState',
-      'reporter.id as reporterId',
       'milestone.id as milestoneId',
       'milestone.name as milestoneName',
-      'reporter.displayName as reporterName',
-      'reporter.initials as reporterInitials',
-      'reporter.avatarFileId as reporterAvatarFileId',
-      'reporterAvatar.state as reporterAvatarState',
+      ...PEOPLE_ON_THE_CARD,
       'card.externalRef as externalRef',
       'card.externalUrl as externalUrl',
       'scmConnection.provider as connectedForge',
@@ -134,11 +142,14 @@ async function loadChildren(
   const rows = await context.database
     .selectFrom('card')
     .innerJoin('list', 'list.id', 'card.listId')
+    .innerJoin('cardType', 'cardType.id', 'card.cardTypeId')
     .select([
       'card.id as id',
       'card.cardKey as cardKey',
       'card.title as title',
-      'card.type as type',
+      'cardType.id as typeId',
+      'cardType.name as typeName',
+      'cardType.color as typeColor',
       'card.closedAt as closedAt',
       'list.name as listName',
     ])
@@ -151,7 +162,7 @@ async function loadChildren(
     id: row.id,
     cardKey: row.cardKey,
     title: row.title,
-    type: row.type,
+    type: { id: row.typeId, name: row.typeName, color: row.typeColor },
     listName: row.listName,
     closed: row.closedAt !== null,
   }));
@@ -331,13 +342,16 @@ async function loadLinks(
   const rows = await context.database
     .selectFrom('cardLink')
     .innerJoin('card as other', 'other.id', 'cardLink.toCardId')
+    .innerJoin('cardType as otherType', 'otherType.id', 'other.cardTypeId')
     .select([
       'cardLink.id as id',
       'cardLink.kind as kind',
       'other.id as cardId',
       'other.cardKey as cardKey',
       'other.title as title',
-      'other.type as type',
+      'otherType.id as typeId',
+      'otherType.name as typeName',
+      'otherType.color as typeColor',
       'other.closedAt as closedAt',
     ])
     .where('cardLink.fromCardId', '=', cardId)
@@ -350,7 +364,7 @@ async function loadLinks(
     cardId: row.cardId,
     cardKey: row.cardKey,
     title: row.title,
-    type: row.type,
+    type: { id: row.typeId, name: row.typeName, color: row.typeColor },
     closed: row.closedAt !== null,
   }));
 }
@@ -439,7 +453,7 @@ async function toDetail(request: DetailRequest): Promise<CardDetailView> {
     title: card.title,
     description: card.description,
     acceptanceCriteria: card.acceptanceCriteria,
-    type: card.type,
+    type: { id: card.typeId, name: card.typeName, color: card.typeColor },
     priority: card.priority,
     points: card.points,
     estimateMinutes: card.estimateMinutes,

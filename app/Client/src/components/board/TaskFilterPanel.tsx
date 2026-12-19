@@ -1,7 +1,9 @@
-import { CARD_PRIORITIES, CARD_TYPES, describeCardPriority, describeCardType } from '@lpm/shared';
+import { CARD_PRIORITIES, describeCardPriority } from '@lpm/shared';
 
 import { joinClassNames } from '../../lib/join-class-names.js';
 import { Avatar } from '../ui/index.js';
+import { filterableCardTypes } from '../../logic/board/card-type-options.js';
+import { useCardTypes } from '../../logic/board/use-card-types.js';
 import {
   countFilters,
   isFiltering,
@@ -26,6 +28,8 @@ export interface TaskFilterPanelProps {
   readonly people: readonly FilterablePerson[];
   /** Whether any card here has nobody on it, so the choice is worth offering. */
   readonly hasUnassigned: boolean;
+  /** Whose card types to offer: every project names its own. */
+  readonly projectSlug: string;
   readonly onChange: (filters: TaskFilters) => void;
 }
 
@@ -45,9 +49,11 @@ export function TaskFilterPanel({
   filters,
   people,
   hasUnassigned,
+  projectSlug,
   onChange,
 }: TaskFilterPanelProps): React.JSX.Element {
   const chosen = countFilters(filters);
+  const cardTypes = useCardTypes(projectSlug).data?.cardTypes ?? [];
 
   return (
     <section className={styles.panel} aria-label="Filters">
@@ -73,16 +79,20 @@ export function TaskFilterPanel({
       <div className={styles.group}>
         <span className={styles.groupLabel}>Type</span>
         <div className={styles.chips}>
-          {CARD_TYPES.map((type) => (
+          {filterableCardTypes(cardTypes).map((type) => (
             <Chip
-              key={type}
-              label={describeCardType(type)}
-              isOn={filters.types.includes(type)}
+              key={type.id}
+              label={type.name}
+              isOn={filters.types.includes(type.id)}
               onPress={() => {
-                onChange({ ...filters, types: toggle(filters.types, type) });
+                onChange({ ...filters, types: toggle(filters.types, type.id) });
               }}
             >
-              <span className={styles.typeDot} data-type={type} aria-hidden />
+              <span
+                className={styles.typeDot}
+                style={{ '--type-color': type.color } as React.CSSProperties}
+                aria-hidden
+              />
             </Chip>
           ))}
         </div>
@@ -150,7 +160,7 @@ function People({
   people,
   hasUnassigned,
   onChange,
-}: Omit<TaskFilterPanelProps, never>): React.JSX.Element {
+}: Omit<TaskFilterPanelProps, 'projectSlug'>): React.JSX.Element {
   return (
     <div className={styles.group}>
       <span className={styles.groupLabel}>Assigned to — matches a card on any of them</span>

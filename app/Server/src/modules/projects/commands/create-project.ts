@@ -1,5 +1,4 @@
 import {
-  CARD_SEQUENCE_PREFIXES,
   createCommandSuccess,
   createProjectCommand,
   type CommandSuccess,
@@ -19,6 +18,7 @@ import {
   disambiguateProjectSlug,
   ProjectCodeTakenError,
 } from '../../../domain/index.js';
+import { giveProjectItsCardTypes } from '../../board/card-types/seed-card-types.js';
 import { assertProjectPermission, loadMembershipRole } from '../project-access.js';
 
 interface CreateProjectInput {
@@ -33,12 +33,12 @@ interface CreateProjectInput {
 }
 
 /**
- * Creates a project, the counters that issue its ticket keys, and its first
- * member.
+ * Creates a project, its card types and the counters that issue their ticket
+ * keys, and its first member.
  *
- * All three in one transaction: a project with no counters cannot be given a
- * card, and a project with no members is one nobody can open — including the
- * person who just made it.
+ * All in one transaction: a project with no types cannot be given a card, and a
+ * project with no members is one nobody can open — including the person who
+ * just made it.
  */
 export const createProjectHandler = defineCommandHandler({
   definition: createProjectCommand,
@@ -75,10 +75,10 @@ async function createProject(request: CreateProjectRequest): Promise<{ projectId
 
   const project = await insertProject(request, await resolveSlug(request));
 
-  await transaction.database
-    .insertInto('cardSequence')
-    .values(CARD_SEQUENCE_PREFIXES.map((prefix) => ({ projectId: project.id, prefix })))
-    .execute();
+  await giveProjectItsCardTypes(transaction.database, {
+    accountId: actor.accountId,
+    projectId: project.id,
+  });
 
   await transaction.database
     .insertInto('projectMember')

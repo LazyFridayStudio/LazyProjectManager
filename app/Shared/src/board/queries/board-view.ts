@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { defineQuery } from '../../envelope/query-definition.js';
 import { projectSlugSchema } from '../../projects/project-vocabulary.js';
-import { cardPrioritySchema, cardTypeSchema } from '../board-vocabulary.js';
+import { cardPrioritySchema } from '../board-vocabulary.js';
+import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
 import { taskSearchSchema } from './task-search.js';
 
 /**
@@ -41,7 +42,7 @@ export type CardAssignee = z.infer<typeof cardAssigneeSchema>;
 export const gatheredCardSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   title: z.string(),
   closed: z.boolean(),
   /**
@@ -60,7 +61,7 @@ export type GatheredCard = z.infer<typeof gatheredCardSchema>;
 export const cardChipSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   title: z.string(),
   priority: cardPrioritySchema.nullable(),
   points: z.number().int().nullable(),

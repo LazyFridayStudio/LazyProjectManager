@@ -1,8 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { describeCardType, type CardChip } from '@lpm/shared';
+import type { CardChip } from '@lpm/shared';
 
-import { getColorForCardType } from '../../tokens/card-type-colors.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import styles from './CardChipTile.module.css';
 import { formatShortDate, isOverdue } from '../../logic/board/format-card-values.js';
@@ -32,7 +31,7 @@ export function CardChipTile({ card, onOpen, canMove }: CardChipTileProps): Reac
       className={joinClassNames(styles.card, sortable.isDragging && styles.dragging)}
       style={
         {
-          '--type-color': getColorForCardType(card.type),
+          '--type-color': card.type.color,
           transform: CSS.Translate.toString(sortable.transform),
           transition: sortable.transition,
         } as React.CSSProperties
@@ -55,7 +54,7 @@ export function CardChipTile({ card, onOpen, canMove }: CardChipTileProps): Reac
             className={styles.assignee}
           />
         )}
-        <span className={styles.type}>{describeCardType(card.type)}</span>
+        <span className={styles.type}>{card.type.name}</span>
       </span>
 
       <span className={styles.title}>{card.title}</span>
@@ -88,7 +87,7 @@ export function DraggedCard({ card }: { card: CardChip }): React.JSX.Element {
   return (
     <div
       className={joinClassNames(styles.card, styles.lifted)}
-      style={{ '--type-color': getColorForCardType(card.type) } as React.CSSProperties}
+      style={{ '--type-color': card.type.color } as React.CSSProperties}
     >
       <span className={styles.head}>
         <span className={styles.typeDot} aria-hidden />
@@ -100,7 +99,7 @@ export function DraggedCard({ card }: { card: CardChip }): React.JSX.Element {
             className={styles.assignee}
           />
         )}
-        <span className={styles.type}>{describeCardType(card.type)}</span>
+        <span className={styles.type}>{card.type.name}</span>
       </span>
       <span className={styles.title}>{card.title}</span>
     </div>

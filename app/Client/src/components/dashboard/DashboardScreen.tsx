@@ -1,8 +1,6 @@
 import {
   describeAssetPhase,
-  describeCardType,
   ASSET_PHASES,
-  CARD_TYPES,
   type MilestonePlanView,
   type Milestone,
   type ProjectBurndownView,
@@ -355,12 +353,8 @@ function Burndown({
       )}
 
       <ul className={styles.rows}>
-        {CARD_TYPES.map((type) => (
-          <Row
-            key={type}
-            label={describeCardType(type)}
-            value={`${String(work.openByType[type])} open`}
-          />
+        {work.openByType.map((type) => (
+          <Row key={type.id} label={type.name} value={`${String(type.open)} open`} />
         ))}
       </ul>
 

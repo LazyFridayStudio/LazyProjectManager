@@ -161,7 +161,6 @@ describe('GIVEN a board with lists and cards on it', () => {
       projectId,
       listId: listId(list),
       title,
-      type: 'task',
     });
 
     return response.json<{ id: string }>().id;
@@ -846,7 +845,6 @@ describe('GIVEN a board with lists and cards on it', () => {
       expect((await readCard(blocker)).links[0]).toMatchObject({
         cardKey: 'DRCH-TASK-2',
         title: 'Leviathan phase-2 silhouette',
-        type: 'task',
         closed: false,
       });
     });
@@ -916,7 +914,6 @@ describe('GIVEN a board with lists and cards on it', () => {
         projectId: otherProjectId,
         listId: otherList.id,
         title: 'Elsewhere',
-        type: 'task',
       });
 
       const response = await command('board.linkCard', {
@@ -1081,7 +1078,6 @@ describe('GIVEN a board with lists and cards on it', () => {
         projectId: otherProjectId,
         listId: otherList.id,
         title: 'Harbour elsewhere',
-        type: 'task',
       });
 
       expect((await search('harbour')).map((card) => card.title)).not.toContain(

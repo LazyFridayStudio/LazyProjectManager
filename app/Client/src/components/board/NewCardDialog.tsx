@@ -1,25 +1,28 @@
-import { CARD_TYPES, describeCardType, type CardType } from '@lpm/shared';
 import { useState, type ChangeEvent } from 'react';
 
 import { readFieldProblems } from '../../api/failure-messages.js';
 import { Button, Field, Select, useModalDialog } from '../ui/index.js';
 import styles from '../projects/NewProjectDialog.module.css';
+import { cardTypeOptions, defaultCardTypeId } from '../../logic/board/card-type-options.js';
+import { useCardTypes } from '../../logic/board/use-card-types.js';
 import { useCreateCard } from '../../logic/board/use-cards.js';
-
-const TYPE_OPTIONS = CARD_TYPES.map((cardType) => ({
-  value: cardType,
-  label: describeCardType(cardType),
-}));
 
 interface NewCardForm {
   title: string;
-  type: CardType;
+  /** Empty until somebody picks one, which means the project's default. */
+  cardTypeId: string;
   points: string;
   dueOn: string;
   description: string;
 }
 
-const EMPTY_FORM: NewCardForm = { title: '', type: 'task', points: '', dueOn: '', description: '' };
+const EMPTY_FORM: NewCardForm = {
+  title: '',
+  cardTypeId: '',
+  points: '',
+  dueOn: '',
+  description: '',
+};
 
 export interface NewCardDialogProps {
   readonly projectId: string;
@@ -46,6 +49,9 @@ export function NewCardDialog({
   const [form, setForm] = useState<NewCardForm>(EMPTY_FORM);
   const createCard = useCreateCard(projectSlug);
   const problems = readFieldProblems(createCard.error);
+  const types = useCardTypes(projectSlug).data?.cardTypes;
+  // The default until somebody chooses, which is what the server would give it.
+  const chosenType = form.cardTypeId === '' ? (defaultCardTypeId(types) ?? '') : form.cardTypeId;
 
   const update =
     (field: keyof NewCardForm) =>
@@ -60,7 +66,7 @@ export function NewCardDialog({
         projectId,
         listId: list.id,
         title: form.title,
-        type: form.type,
+        cardTypeId: form.cardTypeId === '' ? null : form.cardTypeId,
         points: form.points === '' ? null : Number(form.points),
         dueOn: form.dueOn === '' ? null : form.dueOn,
         description: form.description.trim() === '' ? null : form.description,
@@ -95,10 +101,10 @@ export function NewCardDialog({
         <div className={styles.pair}>
           <Select
             label="Type"
-            options={TYPE_OPTIONS}
-            value={form.type}
-            onChange={update('type')}
-            problem={problems.type}
+            options={cardTypeOptions(types ?? [], null)}
+            value={chosenType}
+            onChange={update('cardTypeId')}
+            problem={problems.cardTypeId}
           />
           <Field
             label="Points"

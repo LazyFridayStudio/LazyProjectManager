@@ -67,6 +67,7 @@ import * as theOverviewIsBuiltFromBlocks from './0064-the-overview-is-built-from
 import * as oneBlockOfEachKind from './0065-one-block-of-each-kind.js';
 import * as aProjectHasManyBoards from './0066-a-project-has-many-boards.js';
 import * as anAssetCanBeCommentedOn from './0067-an-asset-can-be-commented-on.js';
+import * as aProjectNamesItsOwnCardTypes from './0068-a-project-names-its-own-card-types.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -144,6 +145,7 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0065-one-block-of-each-kind': oneBlockOfEachKind,
   '0066-a-project-has-many-boards': aProjectHasManyBoards,
   '0067-an-asset-can-be-commented-on': anAssetCanBeCommentedOn,
+  '0068-a-project-names-its-own-card-types': aProjectNamesItsOwnCardTypes,
 };
 
 export const migrationProvider: MigrationProvider = {

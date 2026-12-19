@@ -218,7 +218,11 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
             json_build_object(
               'id',       card.id,
               'cardKey',  card.card_key,
-              'type',     card.type,
+              'type',     json_build_object(
+                            'id',    card_type.id,
+                            'name',  card_type.name,
+                            'color', card_type.color
+                          ),
               'title',    card.title,
               'priority', card.priority,
               'points',   card.points,
@@ -258,18 +262,25 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
                               select json_agg(json_build_object(
                                 'id',      under.id,
                                 'cardKey', under.card_key,
-                                'type',    under.type,
+                                'type',    json_build_object(
+                                             'id',    under_type.id,
+                                             'name',  under_type.name,
+                                             'color', under_type.color
+                                           ),
                                 'title',   under.title,
                                 'closed',  under.closed_at is not null,
                                 'assigneeId', under.assignee_id
                               ) order by under.position)
                               from card as under
+                                join card_type as under_type
+                                  on under_type.id = under.card_type_id
                               where under.legend_id = card.id
                             ), '[]'::json)
                           end
             )             as chip,
             card.position as chip_position
           from card
+            join card_type on card_type.id = card.card_type_id
             left join app_user as assignee on assignee.id = card.assignee_id
             left join file as assignee_avatar
               on assignee_avatar.id = assignee.avatar_file_id

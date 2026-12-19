@@ -24,15 +24,18 @@ export const dashboardWorkSchema = z.object({
   /**
    * Open cards by what kind of work they are, so bugs can be read on their own.
    *
-   * Every kind, including the ones with nothing in them. A count drawn from
-   * only what is populated is one whose shape changes as a project fills.
+   * Every type the project uses, in its order, including the ones with nothing
+   * open. A count drawn from only what is populated is one whose shape changes
+   * as a project fills. A retired type is left out once nothing open is it.
    */
-  openByType: z.object({
-    art: z.number().int(),
-    task: z.number().int(),
-    bug: z.number().int(),
-    build: z.number().int(),
-  }),
+  openByType: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      color: z.string(),
+      open: z.number().int(),
+    }),
+  ),
 });
 
 /**

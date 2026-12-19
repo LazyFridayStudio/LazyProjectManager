@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineCommand } from '../../envelope/command-definition.js';
 import { calendarDateSchema } from '../../projects/project-vocabulary.js';
-import { cardPrioritySchema, cardTitleSchema, cardTypeSchema } from '../board-vocabulary.js';
+import { cardPrioritySchema, cardTitleSchema } from '../board-vocabulary.js';
 
 const cardIdSchema = z.string().uuid();
 
@@ -21,6 +21,16 @@ const pointsSchema = z.number().int().min(0).max(999);
 const estimateMinutesSchema = z.number().int().min(0).max(48_000);
 
 /**
+ * A type by word rather than by id, the way cards were typed before a project
+ * named its own: `bug`, `art`, or any of the project's prefixes or names.
+ *
+ * Kept so a caller written before then still types its cards, rather than every
+ * bug it files quietly becoming the default. `cardTypeId` is the way to name a
+ * type now, and wins when both are sent.
+ */
+const cardTypeWordSchema = z.string().trim().min(1).max(40);
+
+/**
  * Creates a card.
  *
  * The key is not an input: `card_sequence` issues it inside the same
@@ -34,7 +44,13 @@ export const createCardCommand = defineCommand(
     projectId: z.string().uuid(),
     listId: z.string().uuid(),
     title: cardTitleSchema,
-    type: cardTypeSchema,
+    /**
+     * One of the project's types in use, by id. Left out, the card is the
+     * project's default type. `board.cardTypes` lists them.
+     */
+    cardTypeId: z.string().uuid().nullish(),
+    /** Instead of `cardTypeId`: the type's prefix or name, as `cardTypeWordSchema` says. */
+    type: cardTypeWordSchema.optional(),
     priority: cardPrioritySchema.nullish(),
     points: pointsSchema.nullish(),
     estimateMinutes: estimateMinutesSchema.nullish(),
@@ -71,7 +87,13 @@ export const updateCardCommand = defineCommand(
   z.object({
     cardId: cardIdSchema,
     title: cardTitleSchema.optional(),
-    type: cardTypeSchema.optional(),
+    /**
+     * Another of the project's types, by id. Its key stays as it was: a card
+     * that turns out to be a bug keeps the key somebody already wrote down.
+     */
+    cardTypeId: z.string().uuid().optional(),
+    /** Instead of `cardTypeId`: the type's prefix or name, as `cardTypeWordSchema` says. */
+    type: cardTypeWordSchema.optional(),
     priority: cardPrioritySchema.nullable().optional(),
     points: pointsSchema.nullable().optional(),
     estimateMinutes: estimateMinutesSchema.nullable().optional(),

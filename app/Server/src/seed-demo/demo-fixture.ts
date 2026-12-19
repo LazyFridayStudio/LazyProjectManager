@@ -1,4 +1,4 @@
-import type { CardPriority, CardType } from '@lpm/shared';
+import type { CardPriority } from '@lpm/shared';
 
 /**
  * The demo board, as data.
@@ -27,8 +27,11 @@ export const DEMO_PEOPLE: readonly DemoPerson[] = [
   { email: 'm.kaur@blockfall.demo', displayName: 'Mira Kaur', initials: 'MK' },
 ];
 
+/** Which of the four types every project starts with, by the name it has there. */
+export type DemoCardType = 'Art' | 'Task' | 'Bug' | 'Build';
+
 export interface DemoCard {
-  readonly type: CardType;
+  readonly type: DemoCardType;
   readonly title: string;
   /** Whose initials the card carries, or null for one nobody has picked up. */
   readonly assignee: string | null;
@@ -63,7 +66,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
     name: 'Backlog',
     cards: [
       {
-        type: 'task',
+        type: 'Task',
         title: 'Chunk streaming: second pass',
         assignee: 'LT',
         dueInDays: null,
@@ -72,7 +75,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         isLegend: true,
       },
       {
-        type: 'task',
+        type: 'Task',
         title: 'Rebuild chunk meshes off the main thread',
         assignee: 'LT',
         dueInDays: 6,
@@ -80,7 +83,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'medium',
       },
       {
-        type: 'task',
+        type: 'Task',
         title: 'Greedy meshing for solid runs',
         assignee: 'JI',
         dueInDays: 9,
@@ -88,7 +91,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'low',
       },
       {
-        type: 'art',
+        type: 'Art',
         title: 'Slime mob concept sheet',
         assignee: 'DO',
         dueInDays: 15,
@@ -96,7 +99,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'medium',
       },
       {
-        type: 'task',
+        type: 'Task',
         title: 'Audit the block atlas budget',
         assignee: 'SB',
         dueInDays: 17,
@@ -104,7 +107,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'low',
       },
       {
-        type: 'art',
+        type: 'Art',
         title: 'Lantern wisp: glow and trail pass',
         assignee: 'DO',
         dueInDays: 3,
@@ -117,7 +120,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
     name: 'In progress',
     cards: [
       {
-        type: 'art',
+        type: 'Art',
         title: 'First sixteen blocks in the atlas',
         assignee: 'DO',
         dueInDays: 0,
@@ -125,7 +128,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'highest',
       },
       {
-        type: 'art',
+        type: 'Art',
         title: 'Pickaxe, axe and shovel in hand',
         assignee: 'SB',
         dueInDays: 1,
@@ -133,7 +136,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'high',
       },
       {
-        type: 'task',
+        type: 'Task',
         title: 'Inventory and hotbar drag and drop',
         assignee: 'JI',
         dueInDays: 7,
@@ -141,7 +144,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'medium',
       },
       {
-        type: 'task',
+        type: 'Task',
         title: 'Day and night cycle',
         assignee: 'JI',
         dueInDays: 4,
@@ -154,7 +157,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
     name: 'Ready for review',
     cards: [
       {
-        type: 'art',
+        type: 'Art',
         title: 'Oak tree set: trunk, leaves, sapling',
         assignee: 'LT',
         dueInDays: 0,
@@ -162,7 +165,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'medium',
       },
       {
-        type: 'art',
+        type: 'Art',
         title: 'Crafting table and furnace',
         assignee: 'SB',
         dueInDays: 2,
@@ -170,7 +173,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'low',
       },
       {
-        type: 'bug',
+        type: 'Bug',
         title: 'Chunk seams flicker at draw distance 8',
         assignee: 'JI',
         dueInDays: 0,
@@ -178,7 +181,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'high',
       },
       {
-        type: 'task',
+        type: 'Task',
         title: 'Save and load a world to disk',
         assignee: 'SB',
         dueInDays: 1,
@@ -191,7 +194,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
     name: 'Done',
     cards: [
       {
-        type: 'art',
+        type: 'Art',
         title: 'Player model and walk cycle',
         assignee: 'MK',
         dueInDays: -3,
@@ -199,7 +202,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'low',
       },
       {
-        type: 'build',
+        type: 'Build',
         title: 'Cook and publish the itch.io demo',
         assignee: null,
         dueInDays: -3,
@@ -207,7 +210,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: null,
       },
       {
-        type: 'art',
+        type: 'Art',
         title: 'Stone, cobble and dirt tiling pass',
         assignee: 'SB',
         dueInDays: -4,
@@ -215,7 +218,7 @@ export const DEMO_LISTS: readonly DemoList[] = [
         priority: 'medium',
       },
       {
-        type: 'art',
+        type: 'Art',
         title: 'Hotbar and heart row',
         assignee: 'LT',
         dueInDays: -6,

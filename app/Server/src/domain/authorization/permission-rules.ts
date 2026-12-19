@@ -91,11 +91,12 @@ export const CATALOGUES = {
   'catalog.project': {
     label: 'Projects',
     description:
-      'The project itself rather than the work in it: what it is called, when it ships, what it costs, who is on it, and the repository behind it.',
+      'The project itself rather than the work in it: what it is called, when it ships, what it costs, who is on it, the kinds of card it uses, and the repository behind it.',
     actions: [
       'project.view',
       'project.create',
       'project.update',
+      'project.manageCardTypes',
       'project.archive',
       'member.invite',
       'member.remove',
@@ -234,6 +235,8 @@ export const RULE_DESCRIPTIONS: Readonly<Record<PermittedAction, string>> = {
   'project.view': 'See that a project exists and open it.',
   'project.create': 'Start a new project.',
   'project.update': "Change a project's name, code, dates and budget.",
+  'project.manageCardTypes':
+    "Add, rename, recolour, reorder, retire or delete the project's card types, and say which prefix each gives a key and which repository label it answers to. What every card can be, which is why it is not the same as editing one.",
   'project.archive':
     'Take a project off the launcher. Nothing is deleted; it stops being in the way.',
   'member.invite':

@@ -16,12 +16,9 @@ export {
   cardPrioritySchema,
   cardSourceSchema,
   cardTitleSchema,
-  cardTypeSchema,
   boardNameSchema,
   describeCardLinkKind,
   describeCardPriority,
-  describeCardType,
-  getPrefixForCardType,
   getReciprocalLinkKind,
   listColorSchema,
   listNameSchema,
@@ -29,12 +26,22 @@ export {
   CARD_LINK_KINDS,
   CARD_PRIORITIES,
   CARD_SOURCES,
-  CARD_TYPES,
   type CardLinkKind,
   type CardPriority,
   type CardSource,
-  type CardType,
 } from './board-vocabulary.js';
+
+export {
+  cardTypeColorSchema,
+  cardTypeNameSchema,
+  cardTypePrefixSchema,
+  cardTypeSummarySchema,
+  githubLabelSchema,
+  CARD_TYPE_PREFIX_SHAPE,
+  SEEDED_CARD_TYPES,
+  type CardTypeSummary,
+  type SeededCardType,
+} from './card-type-vocabulary.js';
 
 export {
   formatDuration,
@@ -66,6 +73,23 @@ export {
   moveCardToBoardCommand,
   updateBoardCommand,
 } from './commands/board-commands.js';
+
+export {
+  createCardTypeCommand,
+  deleteCardTypeCommand,
+  makeCardTypeDefaultCommand,
+  moveCardTypeCommand,
+  retireCardTypeCommand,
+  updateCardTypeCommand,
+} from './commands/card-type-commands.js';
+
+export {
+  cardTypesQuery,
+  cardTypesViewSchema,
+  projectCardTypeSchema,
+  type CardTypesView,
+  type ProjectCardType,
+} from './queries/card-types.js';
 
 export {
   addSubtaskCommand,

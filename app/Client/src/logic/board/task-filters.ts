@@ -1,4 +1,4 @@
-import type { CardChip, CardPriority, CardType, TaskRow } from '@lpm/shared';
+import type { CardChip, CardPriority, CardTypeSummary, TaskRow } from '@lpm/shared';
 
 /**
  * What the board has been narrowed to.
@@ -20,7 +20,13 @@ export interface TaskFilters {
    * "mine". Empty means anybody's, which is the whole board.
    */
   readonly assignees: readonly string[];
-  readonly types: readonly CardType[];
+  /**
+   * Which of the project's card types, by id.
+   *
+   * By id rather than by name, so renaming a type while it is chosen keeps
+   * what was chosen.
+   */
+  readonly types: readonly string[];
   readonly priorities: readonly CardPriority[];
   /** Only cards nobody can get on with. */
   readonly blocked: boolean;
@@ -96,6 +102,10 @@ function assigneeMatches(filters: TaskFilters, assigneeId: string | null): boole
     : filters.assignees.includes(assigneeId);
 }
 
+function typeMatches(filters: TaskFilters, type: CardTypeSummary): boolean {
+  return filters.types.length === 0 || filters.types.includes(type.id);
+}
+
 function completedMatches(filters: TaskFilters, closed: boolean): boolean {
   if (filters.completed === 'any') {
     return true;
@@ -108,7 +118,7 @@ function completedMatches(filters: TaskFilters, closed: boolean): boolean {
 function ownMatches(
   filters: TaskFilters,
   card: {
-    type: CardType;
+    type: CardTypeSummary;
     priority: CardPriority | null;
     blocked: boolean;
     closed: boolean;
@@ -117,7 +127,7 @@ function ownMatches(
   },
 ): boolean {
   return (
-    (filters.types.length === 0 || filters.types.includes(card.type)) &&
+    typeMatches(filters, card.type) &&
     (filters.priorities.length === 0 ||
       (card.priority !== null && filters.priorities.includes(card.priority))) &&
     (!filters.blocked || card.blocked) &&
@@ -152,7 +162,7 @@ export function cardChipMatches(chip: CardChip, filters: TaskFilters): boolean {
   return chip.gathers.some(
     (card) =>
       assigneeMatches(filters, card.assigneeId) &&
-      (filters.types.length === 0 || filters.types.includes(card.type)) &&
+      typeMatches(filters, card.type) &&
       completedMatches(filters, card.closed),
   );
 }
@@ -162,7 +172,7 @@ export function countMatchingUnder(chip: CardChip, filters: TaskFilters): number
   return chip.gathers.filter(
     (card) =>
       assigneeMatches(filters, card.assigneeId) &&
-      (filters.types.length === 0 || filters.types.includes(card.type)) &&
+      typeMatches(filters, card.type) &&
       completedMatches(filters, card.closed),
   ).length;
 }

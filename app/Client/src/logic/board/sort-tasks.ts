@@ -1,4 +1,4 @@
-import { CARD_PRIORITIES, describeCardType, type TaskRow } from '@lpm/shared';
+import { CARD_PRIORITIES, type TaskRow } from '@lpm/shared';
 
 /**
  * How a column of the task list is ordered when somebody asks for it.
@@ -84,7 +84,7 @@ type Cell = string | number | null;
 
 function readerFor(column: TaskSortColumn, listOrder: readonly string[]): (row: TaskRow) => Cell {
   if (column === 'type') {
-    return (row) => describeCardType(row.type);
+    return (row) => row.type.name;
   }
 
   if (column === 'summary') {
