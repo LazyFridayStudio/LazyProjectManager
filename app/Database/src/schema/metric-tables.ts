@@ -1,0 +1,64 @@
+import type { ColumnType, Generated, JSONColumnType } from 'kysely';
+
+/**
+ * Table types for what a project tracks on its Metrics tab.
+ *
+ * As in the other schema files, columns are camelCase here and the
+ * `CamelCasePlugin` renders them snake_case in SQL.
+ */
+
+type CreatedAt = ColumnType<Date, Date | undefined, never>;
+
+/** `2026-12-20`: `date` columns come back as text, never as a `Date`. */
+type CalendarDate = string;
+
+export type MetricSourceColumn = 'steamWorkshop';
+
+/**
+ * The numbers one reading found, keyed by figure.
+ *
+ * Every key is one camelCase word with no underscore, which matters: the
+ * `CamelCasePlugin` renames keys inside `jsonb` on the way out, and a key it
+ * would rename would come back as a figure nobody asked for.
+ */
+export type MetricFiguresColumn = Readonly<Record<string, number>>;
+
+/** One thing tracked on a project's Metrics tab. */
+export interface MetricTable {
+  id: Generated<string>;
+  accountId: string;
+  projectId: string;
+  source: MetricSourceColumn;
+  /** Its id where it lives: a Workshop item's `publishedfileid`. */
+  externalId: string;
+  /** What the source called it at the last reading. */
+  title: string;
+  pictureUrl: string | null;
+  /** The last reading, whole. */
+  figures: JSONColumnType<MetricFiguresColumn, string | undefined>;
+  trackedBy: string | null;
+  createdAt: CreatedAt;
+  readAt: Date | null;
+  /** The item's own clock: due once this has passed. */
+  nextReadAt: ColumnType<Date, Date | undefined, Date>;
+  failedAt: Date | null;
+  failure: string | null;
+}
+
+/** What an item read as on one day: the day's last reading. */
+export interface MetricReadingTable {
+  metricId: string;
+  day: CalendarDate;
+  figures: JSONColumnType<MetricFiguresColumn>;
+  readAt: Date;
+}
+
+/** A project's Steam Web API key. At most one, and never read back to a screen. */
+export interface ProjectSteamKeyTable {
+  projectId: string;
+  accountId: string;
+  /** Encrypted with `APP_SECRET`. */
+  keyEnc: string;
+  setBy: string | null;
+  setAt: ColumnType<Date, Date | undefined, Date>;
+}

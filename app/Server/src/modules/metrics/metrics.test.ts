@@ -1,0 +1,713 @@
+import { createTestDatabase, seedInstall, type TestDatabase } from '@lpm/database/testing';
+import {
+  readingDayOf,
+  shiftDay,
+  type DeletedThingsView,
+  type MetricHistoryView,
+  type MetricsView,
+} from '@lpm/shared';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { createServer } from '../../server/create-server.js';
+import { readEnvironment } from '../../server/environment.js';
+import { createStubObjectStore } from '../../storage/index.js';
+import { createStubRedis } from '../../testing/index.js';
+import { hashPassword } from '../identity/password-hasher.js';
+import { readDueMetrics } from './index.js';
+
+const PASSWORD = 'correct-horse-battery';
+const OWNER_EMAIL = 'jake@northwind.test';
+const APP_SECRET = 'a key this test server was started with';
+
+const MAIN_BAR = '3826865706';
+const CORE = '3832843406';
+const UNKNOWN = '1000000001';
+const MAIN_BAR_LINK = `https://steamcommunity.com/sharedfiles/filedetails/?id=${MAIN_BAR}`;
+
+const GOOD_KEY = '0123456789ABCDEF0123456789ABCDEF';
+const BAD_KEY = 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF';
+
+const testEnvironment = readEnvironment({
+  NODE_ENV: 'test',
+  BASE_URL: 'http://localhost:24571',
+  APP_SECRET,
+  DATABASE_URL: 'postgres://unused',
+  REDIS_URL: 'redis://unused',
+  S3_ENDPOINT: 'http://unused:9000',
+  S3_BUCKET: 'lpm-test',
+  S3_ACCESS_KEY: 'unused',
+  S3_SECRET_KEY: 'unused',
+});
+
+/** As Steam's keyless endpoint answers for two of Jake's mods, trimmed to what is read. */
+function openDetail(id: string, title: string, subscriptions: number): Record<string, unknown> {
+  return {
+    publishedfileid: id,
+    result: 1,
+    title,
+    preview_url: `https://images.steamusercontent.com/ugc/${id}/preview/`,
+    banned: 0,
+    subscriptions,
+    favorited: 277,
+    lifetime_subscriptions: subscriptions + 8000,
+    lifetime_favorited: 313,
+    views: 14_299,
+  };
+}
+
+/** What the keyed endpoint says on top: votes, comments, and two kinds of award. */
+const KEYED_EXTRAS = {
+  num_comments_public: 19,
+  vote_data: { score: 0.81, votes_up: 34, votes_down: 7 },
+  reactions: [
+    { reactionid: 5, count: 1 },
+    { reactionid: 18, count: 2 },
+  ],
+};
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+interface SteamCall {
+  readonly endpoint: string;
+  readonly key: string | null;
+  readonly ids: readonly string[];
+}
+
+describe('GIVEN a project that tracks its Steam Workshop items', () => {
+  let testDatabase: TestDatabase;
+  let server: FastifyInstance;
+  let passwordHash: string;
+  let ownerCookie: string;
+  let projectId: string;
+  let slug: string;
+  let commandCount = 0;
+
+  const redis = createStubRedis();
+
+  /** Everything Steam was asked, in order. */
+  let calls: SteamCall[];
+  /** The items Steam will show, by id, as its keyless endpoint describes them. */
+  let known: Map<string, Record<string, unknown>>;
+  /** Whether Steam answers anything at all. */
+  let steamIsDown: boolean;
+
+  /**
+   * Steam, as the test plays it: nothing here ever leaves the machine.
+   *
+   * The three endpoints the app uses, answered the way the real ones were seen
+   * to answer — an unknown id is `result: 9` rather than missing, and a key
+   * Steam does not know is a 403 from one and a 401 from the other.
+   */
+  function steam(url: string, init?: RequestInit): Promise<Response> {
+    const address = new URL(url);
+    const form =
+      typeof init?.body === 'string' ? new URLSearchParams(init.body) : address.searchParams;
+    const ids = [...form.entries()]
+      .filter(([name]) => name.startsWith('publishedfileids['))
+      .map(([, id]) => id);
+    const key = address.searchParams.get('key');
+    const endpoint = address.pathname.split('/').filter(Boolean).slice(0, 2).join('/');
+
+    calls.push({ endpoint, key, ids });
+
+    if (steamIsDown) {
+      return Promise.resolve(new Response('Service Unavailable', { status: 503 }));
+    }
+
+    if (endpoint === 'ISteamWebAPIUtil/GetSupportedAPIList') {
+      return Promise.resolve(
+        key === GOOD_KEY
+          ? json(200, { apilist: { interfaces: [] } })
+          : new Response('Forbidden', { status: 403 }),
+      );
+    }
+
+    const keyed = endpoint === 'IPublishedFileService/GetDetails';
+
+    if (keyed && key !== GOOD_KEY) {
+      return Promise.resolve(new Response('Unauthorized', { status: 401 }));
+    }
+
+    return Promise.resolve(
+      json(200, {
+        response: {
+          result: 1,
+          resultcount: ids.length,
+          publishedfiledetails: ids.map((id) => {
+            const detail = known.get(id);
+
+            if (detail === undefined) return { publishedfileid: id, result: 9 };
+
+            return keyed ? { ...detail, ...KEYED_EXTRAS } : detail;
+          }),
+        },
+      }),
+    );
+  }
+
+  beforeAll(async () => {
+    testDatabase = await createTestDatabase();
+    passwordHash = await hashPassword(PASSWORD);
+    server = await createServer({
+      database: testDatabase.database,
+      redis,
+      storage: createStubObjectStore(),
+      environment: testEnvironment,
+      fetch: (url, init) => steam(url, init),
+    });
+    await server.ready();
+  }, 60_000);
+
+  afterAll(async () => {
+    await server.close();
+    await testDatabase.close();
+  });
+
+  beforeEach(async () => {
+    await testDatabase.truncateAllTables();
+    redis.forgetEverything();
+    calls = [];
+    steamIsDown = false;
+    known = new Map([
+      [MAIN_BAR, openDetail(MAIN_BAR, '[LFS] UI Rethemed - Main Bar', 28_953)],
+      [CORE, openDetail(CORE, '[LFS] UI Rethemed - Core', 40_120)],
+    ]);
+
+    await seedInstall(testDatabase.database, {
+      email: OWNER_EMAIL,
+      passwordHash,
+      displayName: 'Jake Winters',
+    });
+
+    ownerCookie = await signIn(OWNER_EMAIL);
+    projectId = (await command('projects.create', { name: 'Saltmarsh', code: 'SLTM' })).json<{
+      id: string;
+    }>().id;
+    slug = (
+      await testDatabase.database
+        .selectFrom('project')
+        .select('slug')
+        .where('id', '=', projectId)
+        .executeTakeFirstOrThrow()
+    ).slug;
+  });
+
+  function nextCommandId(): string {
+    commandCount += 1;
+
+    return `018f8888-0000-7000-8000-${String(commandCount).padStart(12, '0')}`;
+  }
+
+  async function signIn(email: string): Promise<string> {
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/c/identity.signIn',
+      payload: { commandId: nextCommandId(), email, password: PASSWORD },
+    });
+    const cookie = response.cookies.find((candidate) => candidate.name === 'lpm_session');
+
+    if (cookie === undefined) {
+      throw new Error(`${email} could not sign in.`);
+    }
+
+    return cookie.value;
+  }
+
+  async function command(name: string, body: Record<string, unknown>, cookie = ownerCookie) {
+    return server.inject({
+      method: 'POST',
+      url: `/api/c/${name}`,
+      payload: { commandId: nextCommandId(), ...body },
+      cookies: { lpm_session: cookie },
+    });
+  }
+
+  async function ask(path: string, cookie = ownerCookie) {
+    return server.inject({
+      method: 'GET',
+      url: `/api/q/${path}`,
+      cookies: { lpm_session: cookie },
+    });
+  }
+
+  async function query<T>(path: string, cookie = ownerCookie): Promise<T> {
+    return (await ask(path, cookie)).json<{ data: T }>().data;
+  }
+
+  async function readTab(cookie = ownerCookie): Promise<MetricsView> {
+    return query<MetricsView>(`metrics.list?slug=${slug}`, cookie);
+  }
+
+  async function track(...items: string[]) {
+    return command('metrics.track', { projectId, items });
+  }
+
+  /** Tracks one item and answers its metric id. */
+  async function trackOne(item = MAIN_BAR): Promise<string> {
+    await track(item);
+    const metric = (await readTab()).metrics.find((each) => each.externalId === item);
+
+    if (metric === undefined) {
+      throw new Error(`${item} was not tracked.`);
+    }
+
+    return metric.id;
+  }
+
+  async function readingsOf(metricId: string) {
+    return testDatabase.database
+      .selectFrom('metricReading')
+      .select(['day', 'figures'])
+      .where('metricId', '=', metricId)
+      .orderBy('day')
+      .execute();
+  }
+
+  /** A day's reading, as if the worker had taken it then. */
+  async function recordEarlier(metricId: string, day: string, subscribers: number): Promise<void> {
+    await testDatabase.database
+      .insertInto('metricReading')
+      .values({
+        metricId,
+        day,
+        figures: JSON.stringify({ subscribers }),
+        readAt: new Date(`${day}T12:00:00Z`),
+      })
+      .execute();
+  }
+
+  /** One worker pass, at the moment given. */
+  async function readAt(now: Date, onProjectError?: (projectId: string) => void) {
+    return readDueMetrics({
+      database: testDatabase.database,
+      appSecret: APP_SECRET,
+      fetch: steam,
+      now,
+      ...(onProjectError === undefined ? {} : { onProjectError }),
+    });
+  }
+
+  async function addPerson(email: string, role: 'viewer' | 'member', onProject = true) {
+    const userId = (
+      await command('identity.createUser', {
+        email,
+        displayName: role === 'viewer' ? 'Val Viewer' : 'Mira Member',
+        role,
+        password: PASSWORD,
+      })
+    ).json<{ id: string }>().id;
+
+    if (onProject) {
+      await command('projects.addMember', { projectId, userId });
+    }
+
+    return signIn(email);
+  }
+
+  describe('WHEN a lead pastes a link and an id', () => {
+    it('THEN each is read from Steam at once, and its tile has the title, picture and figures', async () => {
+      const response = await track(MAIN_BAR_LINK, CORE);
+      const view = await readTab();
+
+      expect(response.statusCode).toBe(200);
+      expect(view.canManage).toBe(true);
+      expect(view.steamKey).toBeNull();
+      // Tracked together, so by name: Core before Main Bar.
+      expect(view.metrics).toMatchObject([
+        { externalId: CORE, title: '[LFS] UI Rethemed - Core' },
+        {
+          source: 'steamWorkshop',
+          externalId: MAIN_BAR,
+          title: '[LFS] UI Rethemed - Main Bar',
+          pictureUrl: `https://images.steamusercontent.com/ugc/${MAIN_BAR}/preview/`,
+          url: MAIN_BAR_LINK,
+          lastFailure: null,
+          figures: { subscribers: 28_953, lifetimeSubscribers: 36_953, visitors: 14_299 },
+          trend: [{ day: readingDayOf(new Date()), value: 28_953 }],
+          weekChange: null,
+        },
+      ]);
+      expect(view.metrics[1]?.readAt).not.toBeNull();
+      // Without a key, the figures only a key brings are not claimed at all.
+      expect(view.metrics[1]?.figures).not.toHaveProperty('likes');
+    });
+
+    it('THEN Steam is asked once for both, on the endpoint anybody may use', async () => {
+      await track(MAIN_BAR, CORE);
+
+      expect(calls).toEqual([
+        {
+          endpoint: 'ISteamRemoteStorage/GetPublishedFileDetails',
+          key: null,
+          ids: [MAIN_BAR, CORE],
+        },
+      ]);
+    });
+
+    it('THEN the trail says what was tracked', async () => {
+      await track(MAIN_BAR);
+
+      const events = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('payload')
+        .where('name', '=', 'metrics.tracked')
+        .execute();
+
+      expect(events).toMatchObject([{ payload: { titles: ['[LFS] UI Rethemed - Main Bar'] } }]);
+    });
+  });
+
+  describe('WHEN an item is pasted twice, or is tracked already', () => {
+    it('THEN it is tracked once', async () => {
+      await track(MAIN_BAR, MAIN_BAR_LINK);
+      const again = await track(MAIN_BAR);
+
+      expect(again.statusCode).toBe(200);
+      expect((await readTab()).metrics).toHaveLength(1);
+    });
+  });
+
+  describe('WHEN one of the items is not one Steam shows', () => {
+    it('THEN it is refused by its id, and none of them is tracked', async () => {
+      const response = await track(MAIN_BAR, UNKNOWN);
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json<{ fields?: Record<string, string> }>().fields?.items).toContain(UNKNOWN);
+      expect((await readTab()).metrics).toEqual([]);
+    });
+  });
+
+  describe('WHEN what is pasted is not a link or an id', () => {
+    it('THEN it is refused against its line, before Steam is asked', async () => {
+      const response = await track(MAIN_BAR, 'https://example.com/?id=12');
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json<{ fields?: Record<string, string> }>().fields?.['items.1']).toMatch(
+        /not a Workshop link or id/,
+      );
+      expect(calls).toEqual([]);
+    });
+  });
+
+  describe('WHEN Steam does not answer as an item is tracked', () => {
+    it('THEN it is refused in words worth trying again over, and nothing is kept', async () => {
+      steamIsDown = true;
+
+      const response = await track(MAIN_BAR);
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json<{ fields?: Record<string, string> }>().fields?.items).toMatch(
+        /Steam did not answer \(HTTP 503\)/,
+      );
+      expect((await readTab()).metrics).toEqual([]);
+    });
+  });
+
+  describe('WHEN the worker comes round within the hour', () => {
+    it('THEN an item read at tracking is not asked about again', async () => {
+      await track(MAIN_BAR);
+      calls = [];
+
+      expect(await readAt(new Date())).toBe(0);
+      expect(calls).toEqual([]);
+    });
+  });
+
+  describe('WHEN the worker comes round on later days', () => {
+    // Fixed days well after today, so a pass near midnight cannot move them.
+    const FIRST = new Date('2099-03-01T01:00:00Z');
+    const SAME_DAY = new Date('2099-03-01T05:00:00Z');
+    const NEXT_DAY = new Date('2099-03-02T05:00:00Z');
+
+    it("THEN every item is read again, and a day's later reading replaces its earlier one", async () => {
+      const metricId = await trackOne();
+
+      expect(await readAt(FIRST)).toBe(1);
+
+      known.set(MAIN_BAR, openDetail(MAIN_BAR, '[LFS] UI Rethemed - Main Bar', 29_100));
+      expect(await readAt(SAME_DAY)).toBe(1);
+
+      known.set(MAIN_BAR, openDetail(MAIN_BAR, '[LFS] UI Rethemed - Main Bar', 29_400));
+      expect(await readAt(NEXT_DAY)).toBe(1);
+
+      const readings = await readingsOf(metricId);
+
+      expect(readings.map((reading) => reading.day)).toEqual([
+        readingDayOf(new Date()),
+        '2099-03-01',
+        '2099-03-02',
+      ]);
+      expect(readings[1]?.figures).toMatchObject({ subscribers: 29_100 });
+      expect(readings[2]?.figures).toMatchObject({ subscribers: 29_400 });
+    });
+
+    it("THEN one request answers for all of a project's items", async () => {
+      await track(MAIN_BAR, CORE);
+      calls = [];
+
+      expect(await readAt(FIRST)).toBe(2);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.ids).toEqual(expect.arrayContaining([MAIN_BAR, CORE]));
+    });
+
+    it('THEN an item Steam stops showing says why, and keeps its history and figures', async () => {
+      await track(MAIN_BAR, CORE);
+      known.delete(CORE);
+
+      await readAt(FIRST);
+
+      const core = (await readTab()).metrics.find((metric) => metric.externalId === CORE);
+      const mainBar = (await readTab()).metrics.find((metric) => metric.externalId === MAIN_BAR);
+
+      expect(core?.lastFailure?.reason).toMatch(/Steam no longer shows this item/);
+      expect(core?.figures.subscribers).toBe(40_120);
+      expect(await readingsOf(core?.id ?? '')).toHaveLength(1);
+      expect(mainBar?.lastFailure).toBeNull();
+    });
+
+    it('THEN Steam not answering is written on every item, which is tried again an hour on', async () => {
+      const metricId = await trackOne();
+      const refused: string[] = [];
+
+      steamIsDown = true;
+      await readAt(FIRST, (project) => refused.push(project));
+
+      const metric = await testDatabase.database
+        .selectFrom('metric')
+        .select(['nextReadAt', 'failure'])
+        .where('id', '=', metricId)
+        .executeTakeFirstOrThrow();
+
+      expect(refused).toEqual([projectId]);
+      expect(metric.failure).toMatch(/Steam did not answer \(HTTP 503\)/);
+      expect(metric.nextReadAt.toISOString()).toBe('2099-03-01T02:00:00.000Z');
+
+      steamIsDown = false;
+      await readAt(SAME_DAY);
+
+      expect((await readTab()).metrics[0]?.lastFailure).toBeNull();
+    });
+
+    it("THEN an archived project's items are left alone", async () => {
+      await track(MAIN_BAR);
+      await command('projects.archive', { projectId });
+      calls = [];
+
+      expect(await readAt(FIRST)).toBe(0);
+      expect(calls).toEqual([]);
+    });
+  });
+
+  describe('WHEN a tile has a reading from a week ago', () => {
+    it('THEN its week is the change since then, and its line has both days', async () => {
+      const metricId = await trackOne();
+      const today = readingDayOf(new Date());
+
+      await recordEarlier(metricId, shiftDay(today, -7), 28_000);
+
+      const [metric] = (await readTab()).metrics;
+
+      expect(metric?.weekChange).toEqual({
+        change: 953,
+        since: shiftDay(today, -7),
+        isWholeWindow: true,
+      });
+      expect(metric?.trend).toEqual([
+        { day: shiftDay(today, -7), value: 28_000 },
+        { day: today, value: 28_953 },
+      ]);
+    });
+
+    it('THEN its whole history is there to open, oldest first', async () => {
+      const metricId = await trackOne();
+      const today = readingDayOf(new Date());
+
+      await recordEarlier(metricId, shiftDay(today, -40), 20_000);
+      await recordEarlier(metricId, shiftDay(today, -7), 28_000);
+
+      const history = await query<MetricHistoryView>(`metrics.history?metricId=${metricId}`);
+
+      expect(history.readings.map((reading) => reading.day)).toEqual([
+        shiftDay(today, -40),
+        shiftDay(today, -7),
+        today,
+      ]);
+      expect(history.readings[0]?.figures).toEqual({ subscribers: 20_000 });
+    });
+  });
+
+  describe('WHEN a lead gives the project a Steam key', () => {
+    it('THEN a key Steam refuses is refused on its field, and nothing is kept', async () => {
+      const response = await command('metrics.setSteamKey', { projectId, key: BAD_KEY });
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json<{ fields?: Record<string, string> }>().fields?.key).toMatch(
+        /did not accept that key/,
+      );
+      expect((await readTab()).steamKey).toBeNull();
+    });
+
+    it('THEN a key Steam accepts is kept encrypted, and nobody is ever sent it back', async () => {
+      await trackOne();
+      const response = await command('metrics.setSteamKey', { projectId, key: GOOD_KEY });
+      const tab = await ask(`metrics.list?slug=${slug}`);
+      const stored = await testDatabase.database
+        .selectFrom('projectSteamKey')
+        .select('keyEnc')
+        .executeTakeFirstOrThrow();
+      const events = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('payload')
+        .where('name', '=', 'metrics.steamKeySet')
+        .execute();
+
+      expect(response.statusCode).toBe(200);
+      expect(tab.json<{ data: MetricsView }>().data.steamKey).toMatchObject({
+        setBy: 'Jake Winters',
+      });
+      expect(tab.body).not.toContain(GOOD_KEY);
+      expect(stored.keyEnc).not.toContain(GOOD_KEY);
+      expect(JSON.stringify(events)).not.toContain(GOOD_KEY);
+      expect(events).toHaveLength(1);
+    });
+
+    it('THEN every item is read again at once, with likes, comments and awards', async () => {
+      const metricId = await trackOne();
+
+      await command('metrics.setSteamKey', { projectId, key: GOOD_KEY });
+      calls = [];
+
+      expect(await readAt(new Date())).toBe(1);
+      expect(calls).toEqual([
+        { endpoint: 'IPublishedFileService/GetDetails', key: GOOD_KEY, ids: [MAIN_BAR] },
+      ]);
+
+      const [reading] = await readingsOf(metricId);
+
+      expect(reading?.figures).toMatchObject({
+        likes: 34,
+        dislikes: 7,
+        comments: 19,
+        awards: 3,
+      });
+    });
+
+    it('THEN a key Steam stops accepting is said on the tiles, and the history stays', async () => {
+      await trackOne();
+      await command('metrics.setSteamKey', { projectId, key: GOOD_KEY });
+
+      // As if the key were revoked on Steam after it was kept.
+      await readDueMetrics({
+        database: testDatabase.database,
+        appSecret: APP_SECRET,
+        fetch: () => Promise.resolve(new Response('Unauthorized', { status: 401 })),
+        now: new Date(),
+      });
+
+      const [metric] = (await readTab()).metrics;
+
+      expect(metric?.lastFailure?.reason).toMatch(/did not accept the project's Steam key/);
+      expect(metric?.figures.subscribers).toBe(28_953);
+    });
+
+    it('THEN removing it goes back to the open figures', async () => {
+      await trackOne();
+      await command('metrics.setSteamKey', { projectId, key: GOOD_KEY });
+
+      const response = await command('metrics.setSteamKey', { projectId, key: null });
+
+      calls = [];
+      await readAt(new Date());
+
+      expect(response.statusCode).toBe(200);
+      expect((await readTab()).steamKey).toBeNull();
+      expect(calls[0]?.endpoint).toBe('ISteamRemoteStorage/GetPublishedFileDetails');
+    });
+  });
+
+  describe('WHEN a lead stops tracking an item', () => {
+    async function binned(): Promise<DeletedThingsView['things'][number] | undefined> {
+      return (await query<DeletedThingsView>('recovery.deletedThings')).things.find(
+        (thing) => thing.what === 'Metric',
+      );
+    }
+
+    it('THEN it leaves the tab and waits in the bin with its readings', async () => {
+      const metricId = await trackOne();
+      const today = readingDayOf(new Date());
+
+      await recordEarlier(metricId, shiftDay(today, -2), 28_500);
+      await recordEarlier(metricId, shiftDay(today, -1), 28_700);
+
+      const response = await command('metrics.remove', { metricId });
+
+      expect(response.statusCode).toBe(200);
+      expect((await readTab()).metrics).toEqual([]);
+      expect(await readingsOf(metricId)).toEqual([]);
+      expect(await binned()).toMatchObject({
+        name: '[LFS] UI Rethemed - Main Bar',
+        about: '3 days of readings, in Saltmarsh',
+      });
+    });
+
+    it('THEN putting it back brings every reading with it', async () => {
+      const metricId = await trackOne();
+      const today = readingDayOf(new Date());
+
+      await recordEarlier(metricId, shiftDay(today, -2), 28_500);
+      await command('metrics.remove', { metricId });
+
+      const restored = await command('recovery.restore', { deletedThingId: (await binned())?.id });
+
+      expect(restored.statusCode).toBe(200);
+      expect((await readTab()).metrics).toMatchObject([{ id: metricId }]);
+      expect(await readingsOf(metricId)).toHaveLength(2);
+    });
+  });
+
+  describe('WHEN somebody on the project who is not a lead opens the tab', () => {
+    it('THEN they see the tiles, and may not track, remove, or set the key', async () => {
+      const metricId = await trackOne();
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      const view = await readTab(member);
+
+      expect(view.canManage).toBe(false);
+      expect(view.metrics).toHaveLength(1);
+      expect(
+        (await command('metrics.track', { projectId, items: [CORE] }, member)).statusCode,
+      ).toBe(403);
+      expect((await command('metrics.remove', { metricId }, member)).statusCode).toBe(403);
+      expect(
+        (await command('metrics.setSteamKey', { projectId, key: GOOD_KEY }, member)).statusCode,
+      ).toBe(403);
+    });
+  });
+
+  describe('WHEN somebody who is not on the project asks', () => {
+    it('THEN the project and its items are not there', async () => {
+      const metricId = await trackOne();
+      const stranger = await addPerson('val@northwind.test', 'viewer', false);
+
+      expect((await ask(`metrics.list?slug=${slug}`, stranger)).statusCode).toBe(404);
+      expect((await ask(`metrics.history?metricId=${metricId}`, stranger)).statusCode).toBe(404);
+    });
+  });
+
+  describe('WHEN the project is archived', () => {
+    it('THEN its tiles are read-only', async () => {
+      const metricId = await trackOne();
+
+      await command('projects.archive', { projectId });
+
+      expect((await readTab()).canManage).toBe(false);
+      expect((await command('metrics.remove', { metricId })).statusCode).toBe(422);
+    });
+  });
+});

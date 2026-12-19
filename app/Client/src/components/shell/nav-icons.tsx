@@ -68,6 +68,16 @@ export function TimelineIcon(): React.JSX.Element {
   );
 }
 
+/** A line climbing across a frame: a number over time, which is what the tab keeps. */
+export function MetricsIcon(): React.JSX.Element {
+  return (
+    <svg {...SHARED}>
+      <path d="M2 2.4v11.2h11.6" />
+      <path d="M4.4 10.6 7 7.4l2.4 1.8 3.8-4.6" />
+    </svg>
+  );
+}
+
 /** A stack of coins, seen from the side. */
 export function BudgetIcon(): React.JSX.Element {
   return (

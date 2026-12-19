@@ -1,0 +1,155 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 22px 60px;
+}
+
+/*
+ * As many tiles to a row as fit at a width a picture still reads at. A phone
+ * gets one, a laptop three or four, the way the app this was asked after
+ * shows a shelf of mods.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The tile fills its cell, so a row of them stands level. */
+.cell {
+  display: grid;
+}
+
+.empty {
+  margin: 4px 0;
+  max-width: 62ch;
+  font-size: var(--font-size-small);
+  color: var(--color-text-faint);
+}
+
+.note {
+  margin: 0;
+  max-width: 80ch;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.noteLink {
+  color: var(--color-accent);
+}
+
+.problem {
+  margin: 22px;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+/*
+ * The dialog that starts tracking. No padding on the element itself: the
+ * backdrop is part of it, and `useModalDialog` decides a click landed on the
+ * backdrop by asking whether the dialog was the thing pressed.
+ */
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  overflow-y: auto;
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box;
+}
+
+.dialogHeading {
+  margin: 0;
+  font-size: var(--font-size-h2);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* A field's look, for a box: the UI kit's Field is a single line. */
+.pasteField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pasteLabel {
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.pasteBox {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 140px;
+  padding: 8px 10px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  background: var(--color-control);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-panel);
+}
+
+.pasteBox:hover {
+  border-color: var(--color-control-border-hover);
+}
+
+.pasteBox:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.pasteBox::placeholder {
+  color: var(--color-text-dim);
+}
+
+.pasteBox[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.pasteProblems {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}
+
+.pasteHint {
+  font-size: var(--font-size-small);
+  color: var(--color-text-faint);
+}

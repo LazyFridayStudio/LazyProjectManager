@@ -16,6 +16,7 @@ export const projectSectionSchema = z.enum([
   'board',
   'timeline',
   'builds',
+  'metrics',
   'budget',
   'docs',
   'settings',
@@ -41,6 +42,7 @@ export const SWITCHABLE_PROJECT_SECTIONS = [
   'board',
   'timeline',
   'builds',
+  'metrics',
   'budget',
   'docs',
 ] as const satisfies readonly ProjectSection[];
@@ -79,6 +81,7 @@ const LABEL_BY_SECTION: Readonly<Record<ProjectSection, string>> = {
   board: 'Tasks',
   timeline: 'Timeline',
   builds: 'Builds',
+  metrics: 'Metrics',
   budget: 'Budget',
   docs: 'Design doc',
   settings: 'Settings',

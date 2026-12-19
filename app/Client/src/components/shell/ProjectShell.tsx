@@ -20,6 +20,7 @@ import {
   CollapseIcon,
   DashboardIcon,
   DocsIcon,
+  MetricsIcon,
   SettingsIcon,
   TasksIcon,
   TimelineIcon,
@@ -54,6 +55,7 @@ const SECTIONS: readonly {
     ['board', TasksIcon],
     ['timeline', TimelineIcon],
     ['builds', BuildsIcon],
+    ['metrics', MetricsIcon],
     ['budget', BudgetIcon],
     ['docs', DocsIcon],
     ['settings', SettingsIcon],
@@ -290,6 +292,7 @@ type SectionPath =
   | '/p/$slug/tasks'
   | '/p/$slug/timeline'
   | '/p/$slug/builds'
+  | '/p/$slug/metrics'
   | '/p/$slug/budget'
   | '/p/$slug/doc'
   | '/p/$slug/settings';
@@ -319,6 +322,8 @@ function pathFor(section: ProjectSection): SectionPath {
       return '/p/$slug/timeline';
     case 'builds':
       return '/p/$slug/builds';
+    case 'metrics':
+      return '/p/$slug/metrics';
     case 'budget':
       return '/p/$slug/budget';
     case 'docs':

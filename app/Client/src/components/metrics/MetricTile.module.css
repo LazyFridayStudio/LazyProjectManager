@@ -1,0 +1,135 @@
+/*
+ * A tracked item, as the launcher draws a project: a framed tile, its picture
+ * across the top, and what it is doing under it.
+ */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-inset-highlight);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--hover-tile);
+}
+
+.tile:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 16:9, the shape every picture in the product is given. */
+.picture {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-tag);
+  object-fit: cover;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h3);
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--color-text-strong);
+}
+
+img.picture {
+  padding: 0;
+}
+
+.title {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h3);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.headline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.headlineValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  line-height: 1.05;
+}
+
+.headlineLabel {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* Held to the right, so a column of tiles reads its changes down one edge. */
+.change {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.change[data-tone='up'] {
+  color: var(--color-ok);
+}
+
+.change[data-tone='down'] {
+  color: var(--color-danger);
+}
+
+.changeWindow {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+/* As tall as the line it stands in for, so tiles in a row keep their rows level. */
+.noLine {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* A figure and its name kept on one line, so a narrow tile wraps between them. */
+.other {
+  white-space: nowrap;
+}
+
+.otherValue {
+  font-family: var(--font-mono);
+  color: var(--color-text);
+}
+
+.failure {
+  font-size: var(--font-size-micro);
+  color: var(--color-warn);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

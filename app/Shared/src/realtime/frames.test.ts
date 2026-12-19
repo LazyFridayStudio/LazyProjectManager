@@ -42,6 +42,14 @@ describe('GIVEN an event that has just been recorded', () => {
     });
   });
 
+  describe('WHEN it is about what the Metrics tab tracks', () => {
+    it('THEN only the Metrics tab goes stale, which is the only screen that draws it', () => {
+      for (const name of ['metrics.tracked', 'metrics.removed', 'metrics.steamKeySet']) {
+        expect([...getScopesForEvent(name)]).toEqual(['metrics']);
+      }
+    });
+  });
+
   describe('WHEN a file has arrived or been thumbnailed', () => {
     it('THEN everything that could be showing it goes stale', () => {
       // The event does not say whether it landed on a card or an asset, and

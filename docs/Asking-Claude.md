@@ -478,6 +478,56 @@ message:
 and, when the last part is finished, that all of them are. Do not post in the
 thread yourself to say a card is done: finishing the card is what says it.
 
+## Metrics: how what a project put out there is doing
+
+A project's Metrics tab tracks its Steam Workshop items. Each is read from
+Steam every hour, and one reading a day is kept, so the history starts the day
+an item is tracked: Steam keeps none.
+
+Tracking takes links or ids, up to fifty at a time, and is
+**`metric.manage`** — leads and owners:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>",
+       "items":["https://steamcommunity.com/sharedfiles/filedetails/?id=3826865706","3832843406"]}' \
+  "$LPM_URL/api/c/metrics.track"
+```
+
+Every item is checked with Steam before anything is kept. One Steam does not
+show is a 422 on `items` naming it, and none of them is tracked; text that is
+not a link or an id is a 422 on `items.<n>`. An item already tracked is skipped.
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/metrics.list?slug=<project slug>" | jq '.data'
+# { project, canManage, steamKey: { setAt, setBy } | null,
+#   metrics: [{ id, source, externalId, title, pictureUrl, url, trackedAt, readAt,
+#               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
+#               weekChange, monthChange }] }
+
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data.readings'
+# [{ day: "2026-12-19", figures: { subscribers, … } }, …]  — oldest first
+
+-d '{"commandId":"<uuid>","metricId":"<id>"}'  → /api/c/metrics.remove  # to the bin, readings and all
+```
+
+`figures` holds `subscribers`, `lifetimeSubscribers`, `favourites`,
+`lifetimeFavourites` and `visitors` for any item, and `likes`, `dislikes`,
+`comments` and `awards` only once the project has a Steam key. A figure that was
+never read is absent, not nought. `weekChange` and `monthChange` are
+`{ change, since, isWholeWindow }` — the latest reading less the first one in
+the window, with `isWholeWindow` false while the item has less history than
+that — or `null` with fewer than two days. `trend` is the subscribers line for
+the last thirty days.
+
+The key is a Steam Web API key from steamcommunity.com/dev/apikey, set with
+`metrics.setSteamKey` (`"key": null` removes it). Steam is asked about it first,
+and one it refuses is a 422 on `key`. **Nothing ever returns it** — `steamKey`
+says only that there is one, who set it and when. Reading the tab is
+`metric.view`, which everybody on the project has.
+
 ## Finding a card by what it says
 
 `board.view` and `board.taskList` take `search`, the same box the Tasks screen

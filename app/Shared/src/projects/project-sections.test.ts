@@ -16,6 +16,7 @@ describe('GIVEN the sections a project has', () => {
         'board',
         'timeline',
         'builds',
+        'metrics',
         'budget',
         'docs',
       ]);

@@ -67,6 +67,10 @@ const POLICY_BY_COMMAND: Readonly<Record<string, RateLimitPolicy>> = {
   // waits, so a loop pressing them is a loop aimed at Discord or Slack.
   'webhooks.create': { max: 30, windowMs: HOUR },
   'webhooks.test': { max: 30, windowMs: HOUR },
+  // The same for Steam, and a key that is refused is worth a few tries, not a
+  // dictionary: Steam limits a key's owner, not this install.
+  'metrics.track': { max: 60, windowMs: HOUR },
+  'metrics.setSteamKey': { max: 20, windowMs: HOUR },
 };
 
 /**

@@ -292,6 +292,17 @@ const RECIPES = {
       { table: 'card_post', by: 'card_id' },
     ],
   },
+  metric: {
+    what: 'Metric',
+    parts: [
+      // Due again the moment it is back, since its clock stopped in the past:
+      // the worker's next pass reads it and its line carries on.
+      { table: 'metric', by: 'id', forgets: [{ column: 'tracked_by', table: 'app_user' }] },
+      // Every day it was read. The part nobody could put back by hand, because
+      // Steam keeps no history to ask.
+      { table: 'metric_reading', by: 'metric_id' },
+    ],
+  },
   // Typed against the wire's own list rather than inferred from these keys,
   // so a kind offered to the client with no recipe behind it — or a recipe
   // nothing can ask for — is a compile error rather than a button that fails.

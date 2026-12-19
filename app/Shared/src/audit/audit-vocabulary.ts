@@ -125,6 +125,10 @@ const PHRASE_BY_EVENT: Readonly<Record<string, string>> = {
   'webhooks.ruleAdded': 'Added a rule to a webhook',
   'webhooks.ruleUpdated': "Changed a webhook's rule",
   'webhooks.ruleRemoved': "Removed a webhook's rule",
+  'metrics.tracked': 'Started tracking on the Metrics tab',
+  'metrics.removed': 'Stopped tracking on the Metrics tab',
+  'metrics.steamKeySet': "Set the project's Steam key",
+  'metrics.steamKeyRemoved': "Removed the project's Steam key",
   'recovery.restored': 'Put a deleted thing back',
   'recovery.purged': 'Threw a deleted thing away for good',
 };

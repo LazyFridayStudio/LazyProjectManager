@@ -90,3 +90,20 @@
 .legendSwatch[data-dashed='true'] {
   background: repeating-linear-gradient(to right, var(--legend-color) 0 4px, transparent 4px 7px);
 }
+
+/*
+ * An opened metric's chart: a height of its own, as the burndown has, so the
+ * panel does not grow taller every time it is made wider.
+ */
+.figureChart {
+  height: 220px;
+}
+
+/* A tile's line: the shape of a month, in a strip under its number. */
+.trendRoot {
+  width: 100%;
+}
+
+.trend {
+  height: 44px;
+}

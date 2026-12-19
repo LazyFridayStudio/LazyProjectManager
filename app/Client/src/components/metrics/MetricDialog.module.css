@@ -1,0 +1,245 @@
+/*
+ * A tracked item, opened. Wider than a form dialog, because most of it is a
+ * chart and a chart wants the room.
+ */
+.dialog {
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  overflow-y: auto;
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/* The picture at a thumbnail, so the figures are what the eye lands on. */
+.picture {
+  width: 128px;
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-tag);
+  object-fit: cover;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.onward {
+  align-self: flex-start;
+  font-size: var(--font-size-small);
+  color: var(--color-accent);
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-tag);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--hover-row);
+  color: var(--color-text);
+}
+
+.close:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.failure {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-warn);
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+/* A tile per figure, as many to a row as fit, the way the app it was asked after lays them. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-tag);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.figure:hover {
+  background: var(--hover-tile);
+}
+
+.figure:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Lit, so it is plain which figure the chart below is of. */
+.figurePicked {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+}
+
+.figureLabel {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-muted);
+}
+
+.figureValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h3);
+  line-height: 1.1;
+}
+
+.figureNote {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.figureNote[data-tone='up'],
+.chartMeta[data-tone='up'] {
+  color: var(--color-ok);
+}
+
+.figureNote[data-tone='down'],
+.chartMeta[data-tone='down'] {
+  color: var(--color-danger);
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.chartHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.chartTitle {
+  margin: 0;
+  font-size: var(--font-size-h3);
+}
+
+.chartMeta {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.ranges {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.range {
+  padding: 3px 10px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-tag);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.range:hover {
+  background: var(--hover-row);
+  color: var(--color-text);
+}
+
+.range:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.rangePicked {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.empty {
+  margin: 0;
+  padding: 28px 0;
+  text-align: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-faint);
+}
+
+.footing {
+  display: flex;
+  justify-content: flex-end;
+}

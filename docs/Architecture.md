@@ -207,6 +207,37 @@ posts and Slack threads it answers (`card_post`), and a rule can reply there.
 - Read-only towards the platforms in every other sense: nothing is read back
   from a post, and nothing a post says changes a card.
 
+## Metrics
+
+One way, inwards. A project's Metrics tab tracks what it has put out there —
+Steam Workshop items for now — and keeps the history Steam does not: Steam
+shows today's subscribers and nothing about yesterday's.
+
+- An item is a `metric` row: the source, the item's id there, and the last
+  figures read. Every reading is also kept as a `metric_reading`, one per item
+  per UTC day, the day's last reading replacing its earlier ones. The figures are
+  a JSON object, so another source is a new `source` value and new figure names,
+  not new columns.
+- The worker reads every item once an hour on the same pass as everything else:
+  it claims what is due with `skip locked`, asks Steam about all of a project's
+  items in one request, and writes what it heard. An item Steam stops showing,
+  or a Steam that does not answer, is written on the item and tried again an
+  hour on; the history stays.
+- Readings are not events. The audit trail reads every domain event, and a line
+  an hour per item would bury everything a person did. So the tab asks again
+  every five minutes on its own, and only what people do — track, remove, set
+  the key — is an event.
+- Steam shows subscribers, favourites and visitors to anybody. Likes, dislikes,
+  comments and awards come with a Steam Web API key, which a project may be
+  given. It is checked with Steam before it is kept, kept encrypted with
+  `APP_SECRET`, and no query, event or log line ever has it.
+- Tracking asks Steam inside the command, before anything is written, so an id
+  it does not know is refused by name rather than becoming a tile that never
+  fills in. Stopping bins the item with every reading, because the history is
+  the part nobody can ask Steam for twice.
+- Viewing is `metric.view`, anybody on the project; tracking, removing and the
+  key are `metric.manage`, a lead's.
+
 ## Decisions taken, and what would reopen them
 
 Three things this deliberately does not do. Two of them were settled by building

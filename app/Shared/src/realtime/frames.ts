@@ -10,7 +10,14 @@ import { z } from 'zod';
  */
 
 /** The families of cached answer a change can invalidate. */
-export const INVALIDATION_SCOPES = ['board', 'card', 'projects', 'assets', 'asset'] as const;
+export const INVALIDATION_SCOPES = [
+  'board',
+  'card',
+  'projects',
+  'assets',
+  'asset',
+  'metrics',
+] as const;
 
 export type InvalidationScope = (typeof INVALIDATION_SCOPES)[number];
 
@@ -75,9 +82,24 @@ const ASSET_WORK_EVENTS = [
 const CARD_ONLY_EVENTS: ReadonlySet<string> = new Set(['board.commented', 'scm.linked']);
 const CARD_ONLY_PREFIXES = ['board.post', 'webhooks.'] as const;
 
+/** Whole families of events that make the same caches stale, whichever of them it is. */
+const SCOPES_BY_FAMILY: readonly {
+  readonly prefix: string;
+  readonly scopes: readonly InvalidationScope[];
+}[] = [
+  { prefix: 'projects.', scopes: ['projects'] },
+  // An item tracked or taken away, or a key that changes which figures it has.
+  // Only the Metrics tab draws any of it. The hourly readings are not events at
+  // all: the tab asks again on its own clock, and a reading an hour is not
+  // something to write in the audit trail.
+  { prefix: 'metrics.', scopes: ['metrics'] },
+];
+
 export function getScopesForEvent(eventName: string): readonly InvalidationScope[] {
-  if (eventName.startsWith('projects.')) {
-    return ['projects'];
+  const family = SCOPES_BY_FAMILY.find(({ prefix }) => eventName.startsWith(prefix));
+
+  if (family !== undefined) {
+    return family.scopes;
   }
 
   if (eventName === 'assets.commented') {

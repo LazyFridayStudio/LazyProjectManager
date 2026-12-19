@@ -147,8 +147,8 @@ Fastify. Serves the API _and_ the built Client. Package name `@lpm/server`.
 src/
   index.ts            API entry point
   worker.ts           The worker on its own. The app runs the same one itself
-  worker/             One pass: deliveries, the issue sync, the bin, the outbox,
-                      and the webhook messages that are due
+  worker/             One pass: deliveries, the issue sync, the bin, the metrics
+                      that are due, the outbox, and the webhook messages
   domain/             Pure business rules. No database, no HTTP, no files
   server/             Fastify setup, environment, errors, rate limits, static files
   security/           Encrypting the few secrets the server must read back
@@ -168,6 +168,8 @@ src/
                       `ingest/` reads what arrived
     webhooks/         A project's webhooks and their rules, and `deliveries/`:
                       the messages a card change owes them
+    metrics/          What a project tracks on its Metrics tab, the Steam key,
+                      and `reading/`: the hourly read of everything due
     …                 teams, permissions, milestones, releases, docs, work,
                       notifications, audit, recovery, system
   outbox/             Draining domain events to their consumers

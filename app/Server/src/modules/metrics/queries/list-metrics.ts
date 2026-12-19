@@ -1,0 +1,198 @@
+import type { Database } from '@lpm/database';
+import {
+  changeOver,
+  headlineFigureOf,
+  metricsQuery,
+  readingDayOf,
+  seriesOf,
+  shiftDay,
+  workshopItemUrl,
+  type MetricReading,
+  type MetricSummary,
+  type MetricsView,
+} from '@lpm/shared';
+
+import { defineQueryHandler } from '../../../cqrs/query-registry.js';
+import { requireActor } from '../../../cqrs/request-context.js';
+import { ProjectNotFoundError } from '../../../domain/index.js';
+import {
+  assertProjectPermission,
+  canReachProject,
+  loadMembershipRole,
+  loadProjectLevel,
+  mayDo,
+} from '../../projects/project-access.js';
+import { readFigures } from '../stored-figures.js';
+
+/** The longest window a tile says anything about: its line, and its "30 days". */
+const TILE_WINDOW_DAYS = 30;
+
+/**
+ * Everything a project tracks, as its Metrics tab draws it.
+ *
+ * Each item with its last reading, its headline's last month as a line, and how
+ * far that moved in a week and a month. Two statements whatever the number of
+ * items: the items, then their last month of readings together.
+ *
+ * Never the Steam key. Whether there is one, and since when, is all anybody is
+ * told; nothing could hand it back if it wanted to, because it is not selected.
+ */
+export const listMetricsHandler = defineQueryHandler({
+  definition: metricsQuery,
+
+  async execute(params: { slug: string }, context): Promise<MetricsView> {
+    const actor = requireActor(context, metricsQuery.name);
+    const role = await loadMembershipRole(context.database, actor);
+
+    assertProjectPermission({ actor, role, action: 'metric.view' });
+
+    const project = await context.database
+      .selectFrom('project')
+      .select(['id', 'name', 'slug', 'archivedAt'])
+      .where('slug', '=', params.slug)
+      .where('accountId', '=', actor.accountId)
+      .where(canReachProject({ actor, role }))
+      .executeTakeFirst();
+
+    if (project === undefined) {
+      // Also what another account's project looks like, and one this actor was
+      // never added to. Nobody learns a project exists by guessing at its slug.
+      throw new ProjectNotFoundError();
+    }
+
+    const projectLevel = await loadProjectLevel(context.database, { actor, role }, project.id);
+
+    // The other half: a rule allowing `metric.view` says they read metrics, and
+    // this says whether they read this project's.
+    assertProjectPermission({ actor, role, action: 'metric.view', projectLevel });
+
+    const today = readingDayOf(new Date());
+
+    return {
+      project: {
+        id: project.id,
+        name: project.name,
+        slug: project.slug,
+        archived: project.archivedAt !== null,
+      },
+      canManage:
+        project.archivedAt === null &&
+        mayDo({ actor, role, action: 'metric.manage', projectLevel }),
+      steamKey: await loadSteamKeyStamp(context.database, project.id),
+      metrics: await loadSummaries(context.database, { projectId: project.id, today }),
+    };
+  },
+});
+
+async function loadSteamKeyStamp(
+  database: Database,
+  projectId: string,
+): Promise<MetricsView['steamKey']> {
+  const row = await database
+    .selectFrom('projectSteamKey')
+    .leftJoin('appUser', 'appUser.id', 'projectSteamKey.setBy')
+    .select(['projectSteamKey.setAt', 'appUser.displayName'])
+    .where('projectSteamKey.projectId', '=', projectId)
+    .executeTakeFirst();
+
+  return row === undefined
+    ? null
+    : { setAt: row.setAt.toISOString(), setBy: row.displayName ?? null };
+}
+
+async function loadSummaries(
+  database: Database,
+  request: { readonly projectId: string; readonly today: string },
+): Promise<MetricSummary[]> {
+  const metrics = await database
+    .selectFrom('metric')
+    .select([
+      'id',
+      'source',
+      'externalId',
+      'title',
+      'pictureUrl',
+      'figures',
+      'createdAt',
+      'readAt',
+      'failedAt',
+      'failure',
+    ])
+    .where('projectId', '=', request.projectId)
+    .orderBy('createdAt')
+    // Items pasted together were tracked at the same moment, and an id is no
+    // order at all: by name among them, so the tab does not reshuffle a paste
+    // between two refreshes.
+    .orderBy('title')
+    .orderBy('id')
+    .execute();
+
+  if (metrics.length === 0) {
+    return [];
+  }
+
+  const readings = await loadRecentReadings(database, {
+    metricIds: metrics.map((metric) => metric.id),
+    since: shiftDay(request.today, -TILE_WINDOW_DAYS),
+  });
+
+  return metrics.map((metric) => {
+    const history = readings.get(metric.id) ?? [];
+    const headline = headlineFigureOf(metric.source);
+
+    return {
+      id: metric.id,
+      source: metric.source,
+      externalId: metric.externalId,
+      title: metric.title,
+      pictureUrl: metric.pictureUrl,
+      url: workshopItemUrl(metric.externalId),
+      trackedAt: metric.createdAt.toISOString(),
+      readAt: metric.readAt?.toISOString() ?? null,
+      // Recorded and cleared together, so either being set says there is one.
+      lastFailure:
+        metric.failedAt === null || metric.failure === null
+          ? null
+          : { at: metric.failedAt.toISOString(), reason: metric.failure },
+      figures: readFigures(metric.figures),
+      trend: [...seriesOf(history, headline)],
+      weekChange: changeOver({
+        readings: history,
+        figure: headline,
+        days: 7,
+        today: request.today,
+      }),
+      monthChange: changeOver({
+        readings: history,
+        figure: headline,
+        days: TILE_WINDOW_DAYS,
+        today: request.today,
+      }),
+    };
+  });
+}
+
+/** Every item's readings from `since` on, oldest first, by item. */
+async function loadRecentReadings(
+  database: Database,
+  request: { readonly metricIds: readonly string[]; readonly since: string },
+): Promise<Map<string, MetricReading[]>> {
+  const rows = await database
+    .selectFrom('metricReading')
+    .select(['metricId', 'day', 'figures'])
+    .where('metricId', 'in', [...request.metricIds])
+    .where('day', '>=', request.since)
+    .orderBy('day')
+    .execute();
+
+  const byMetric = new Map<string, MetricReading[]>();
+
+  for (const row of rows) {
+    const readings = byMetric.get(row.metricId) ?? [];
+
+    readings.push({ day: row.day, figures: readFigures(row.figures) });
+    byMetric.set(row.metricId, readings);
+  }
+
+  return byMetric;
+}

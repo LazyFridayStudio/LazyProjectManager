@@ -35,6 +35,14 @@ export type {
   WebhookTable,
 } from './webhook-tables.js';
 
+export type {
+  MetricFiguresColumn,
+  MetricReadingTable,
+  MetricSourceColumn,
+  MetricTable,
+  ProjectSteamKeyTable,
+} from './metric-tables.js';
+
 export type { CardAttachmentTable, FileTable } from './file-tables.js';
 
 export type {

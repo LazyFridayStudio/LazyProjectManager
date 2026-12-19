@@ -18,6 +18,7 @@ export const RECOVERABLE_KINDS = [
   'asset',
   'assetTab',
   'card',
+  'metric',
 ] as const;
 
 export type RecoverableKind = (typeof RECOVERABLE_KINDS)[number];

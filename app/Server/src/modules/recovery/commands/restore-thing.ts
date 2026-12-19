@@ -184,6 +184,9 @@ const AGGREGATE_TYPE_BY_KIND: Readonly<Record<RecoverableKind, string>> = {
   // again — so the trail can join to it and name it by its key, which is how
   // anybody refers to a card.
   card: 'card',
+  // Under its project, which is the only thing a tracked item belongs to that
+  // the trail can name.
+  metric: 'project',
 };
 
 /**

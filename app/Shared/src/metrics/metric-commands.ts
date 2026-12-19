@@ -1,0 +1,72 @@
+import { z } from 'zod';
+
+import { defineCommand } from '../envelope/command-definition.js';
+import { readWorkshopItemId, steamKeySchema } from './metric-vocabulary.js';
+
+/** The most items one paste can track: a studio's whole Workshop page, with room to spare. */
+export const MOST_ITEMS_TRACKED_AT_ONCE = 50;
+
+/**
+ * Starts tracking Workshop items on a project's Metrics tab.
+ *
+ * `items` are links or ids, as pasted: the item's page, its change notes, or
+ * the number on its own. Every one is asked of Steam before anything is kept,
+ * so an id Steam does not know is refused, naming it — and the same answer is
+ * the item's first reading, so its tile has numbers at once.
+ *
+ * An item the project already tracks is left as it is rather than refused:
+ * pasting the whole list again to add the one new mod should add that mod.
+ * Answers with the id of the first item it started tracking, if any.
+ */
+export const trackMetricsCommand = defineCommand(
+  'metrics.track',
+  z
+    .object({
+      projectId: z.string().uuid(),
+      items: z
+        .array(z.string().trim().min(1).max(500))
+        .min(1, 'Paste a Workshop link or id.')
+        .max(
+          MOST_ITEMS_TRACKED_AT_ONCE,
+          `Track up to ${String(MOST_ITEMS_TRACKED_AT_ONCE)} items at once.`,
+        ),
+    })
+    .superRefine((input, context) => {
+      for (const [index, item] of input.items.entries()) {
+        if (readWorkshopItemId(item) === null) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['items', index],
+            message: `${item} is not a Workshop link or id.`,
+          });
+        }
+      }
+    }),
+);
+
+/**
+ * Stops tracking an item. It goes to the bin with its history for a week, and
+ * comes back with every reading it had: Steam keeps no history, so a reading
+ * thrown away is one nobody can ask for again.
+ */
+export const removeMetricCommand = defineCommand(
+  'metrics.remove',
+  z.object({ metricId: z.string().uuid() }),
+);
+
+/**
+ * Gives a project a Steam Web API key, or takes it away with `null`.
+ *
+ * Optional: without one the Workshop still says subscribers, favourites and
+ * visitors. With one it says likes, dislikes, comments and awards as well. The
+ * key is checked with Steam before it is kept, kept encrypted, and never
+ * returned by anything. Every item is read again straight away, with or
+ * without it.
+ */
+export const setSteamKeyCommand = defineCommand(
+  'metrics.setSteamKey',
+  z.object({
+    projectId: z.string().uuid(),
+    key: steamKeySchema.nullable(),
+  }),
+);
