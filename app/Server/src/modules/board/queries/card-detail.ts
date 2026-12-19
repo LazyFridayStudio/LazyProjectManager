@@ -67,7 +67,8 @@ const PEOPLE_ON_THE_CARD = [
  * The card's own row, with the people, milestone and legend it points at.
  *
  * The forge connection is joined too, for the issue link: a project has one at
- * most, so it cannot multiply the card.
+ * most, so it cannot multiply the card. Whether the project has a webhook is
+ * asked on its own, because it can have any number.
  */
 async function selectCard(request: CardDetailQuery, cardId: string) {
   return request.context.database
@@ -390,16 +391,61 @@ function readExternalIssue(card: {
   return { ref: card.externalRef, url: card.externalUrl };
 }
 
+/**
+ * The posts the card answers, in the order they were linked.
+ *
+ * Only what the post is: who linked it is on the record, and the panel has no
+ * use for it.
+ */
+async function loadPosts(
+  context: RequestContext,
+  cardId: string,
+): Promise<CardDetailView['posts']> {
+  const rows = await context.database
+    .selectFrom('cardPost')
+    .select(['url', 'platform', 'createdAt'])
+    .where('cardId', '=', cardId)
+    .orderBy('createdAt')
+    .orderBy('id')
+    .execute();
+
+  return rows.map((row) => ({
+    url: row.url,
+    platform: row.platform,
+    linkedAt: row.createdAt.toISOString(),
+  }));
+}
+
+/** Whether the project has a webhook switched on, which is whether a linked post can hear anything. */
+async function hasWebhooks(context: RequestContext, projectId: string): Promise<boolean> {
+  const webhook = await context.database
+    .selectFrom('webhook')
+    .select('id')
+    .where('projectId', '=', projectId)
+    .where('enabled', '=', true)
+    .limit(1)
+    .executeTakeFirst();
+
+  return webhook !== undefined;
+}
+
+type WhereItLives = Pick<
+  CardDetailView,
+  'boardId' | 'lists' | 'boards' | 'externalIssue' | 'posts' | 'hasWebhooks'
+>;
+
 /** Where the card lives, and so where the panel can send it or link out to. */
 async function loadWhereItLives(
   context: RequestContext,
   card: DetailRequest['card'],
-): Promise<Pick<CardDetailView, 'boardId' | 'lists' | 'boards' | 'externalIssue'>> {
+): Promise<WhereItLives> {
   return {
     boardId: card.boardId,
     lists: await loadLists(context, card.boardId),
     boards: await loadBoards(context, card.projectId),
     externalIssue: readExternalIssue(card),
+    posts: await loadPosts(context, card.id),
+    hasWebhooks: await hasWebhooks(context, card.projectId),
   };
 }
 

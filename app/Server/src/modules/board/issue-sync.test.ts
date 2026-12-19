@@ -516,6 +516,66 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
       expect((await cardsOnBoard())[0]?.list).toBe('Done');
     });
 
+    it('THEN its card is moved and finished once, which is what tells the webhooks', async () => {
+      await connectRepository();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      forge = forgeHolding([forgeIssue({ state: 'closed' })]);
+      await sync();
+      await sync();
+
+      const events = async (name: string) =>
+        testDatabase.database
+          .selectFrom('domainEvent')
+          .select('payload')
+          .where('name', '=', name)
+          .execute();
+      const finished = await events('board.cardFinished');
+      const moved = await events('board.cardMoved');
+
+      expect(finished).toHaveLength(1);
+      expect(finished[0]?.payload).toMatchObject({ projectId });
+      expect(moved).toHaveLength(1);
+      expect(moved[0]?.payload).toMatchObject({ projectId, closed: true, source: 'github' });
+    });
+
+    it('THEN words the issue changed are an edit the forge made, and the same words again are none', async () => {
+      await connectRepository();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      forge = forgeHolding([forgeIssue({ title: 'Winch clips at full travel' })]);
+      await sync();
+      await sync();
+
+      const updated = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('payload')
+        .where('name', '=', 'board.cardUpdated')
+        .execute();
+
+      expect(updated).toEqual([
+        { payload: { projectId, changedFields: ['title'], source: 'github' } },
+      ]);
+    });
+
+    it('THEN an issue that arrives closed says so, so a webhook for new cards is not told about history', async () => {
+      await connectRepository();
+      forge = forgeHolding([forgeIssue({ state: 'closed' })]);
+      await sync();
+
+      const created = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('payload')
+        .where('name', '=', 'board.cardCreated')
+        .execute();
+
+      expect(created).toEqual([
+        { payload: expect.objectContaining({ closed: true, source: 'github' }) as unknown },
+      ]);
+    });
+
     it('THEN reopening it brings the card back out', async () => {
       await connectRepository();
       forge = forgeHolding([forgeIssue({ state: 'closed' })]);

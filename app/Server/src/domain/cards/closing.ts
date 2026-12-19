@@ -40,3 +40,18 @@ export function closingStampFor({ isFinishingList, closedAt, now }: ClosingStamp
 
   return closedAt ?? now;
 }
+
+/**
+ * Whether a landing finished the card: it was open and now it is not.
+ *
+ * Read from the two stamps rather than from the lists, so every route that
+ * closes a card answers it the same way — a move, a change of board, an issue
+ * closed on the forge — and so a card that was already finished and only moved
+ * along, or to another board, is not finished again.
+ */
+export function isNewlyFinished(stamps: {
+  readonly before: Date | null;
+  readonly after: Date | null;
+}): boolean {
+  return stamps.before === null && stamps.after !== null;
+}

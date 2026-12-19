@@ -14,6 +14,7 @@ import { joinClassNames } from '../../../lib/join-class-names.js';
 import { formatTimeAgo } from '../../../logic/projects/format-project-values.js';
 import styles from './CardActivity.module.css';
 import { CardAssets } from './CardAssets.js';
+import { CardPosts } from './CardPosts.js';
 import { Conversation } from './Conversation.js';
 import { CardFiles } from './CardFiles.js';
 import { CardLegend } from './CardLegend.js';
@@ -93,6 +94,7 @@ export function CardActivity({
         onOpenAsset={onOpenAsset}
       />
       <CardFiles card={card} projectSlug={projectSlug} canWrite={canEdit} />
+      <CardPosts card={card} actions={actions} canWrite={canEdit} />
       <Repository card={card} />
       <Comments
         card={card}

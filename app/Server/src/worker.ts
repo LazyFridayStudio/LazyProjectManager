@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   createInvalidationPublisher,
   createThumbnailMaker,
+  createWebhookPlanner,
   type DomainEventConsumer,
 } from './outbox/index.js';
 import { ObjectStore } from './storage/index.js';
@@ -20,7 +21,8 @@ const environmentSchema = z.object({
    * The same key the API encrypts a repository's private key with.
    *
    * The worker needs it to read that key back and mint a token, which is how it
-   * keeps the board and the issue list in step on the half hour. Optional, for
+   * keeps the board and the issue list in step on the half hour, and to read a
+   * project's webhooks back to tell them about its cards. Optional, for
    * the reason the API's is: an install with no repository connected has
    * nothing to decrypt, and should not refuse to boot over a feature it does
    * not use.
@@ -30,6 +32,19 @@ const environmentSchema = z.object({
     // hands the process an empty string rather than nothing at all.
     (value) => (value === '' ? undefined : value),
     z.string().min(16).optional(),
+  ),
+  /**
+   * Where people open LPM, the API's own `BASE_URL`, so a webhook's message can
+   * link to the card. Optional: without it a message names the card's key and
+   * links nowhere.
+   */
+  BASE_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .url()
+      .transform((value) => value.replace(/\/+$/, ''))
+      .optional(),
   ),
   S3_SECRET_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z
@@ -56,12 +71,22 @@ const environmentSchema = z.object({
  * The drain runs whether or not any of them care about a given event, so one
  * nothing listens for is marked processed rather than piling up.
  */
-function createConsumers(
-  redis: Redis,
-  database: Database,
-  storage: ObjectStore,
-): readonly DomainEventConsumer[] {
-  return [createInvalidationPublisher(redis), createThumbnailMaker(database, storage)];
+function createConsumers({
+  redis,
+  database,
+  storage,
+  baseUrl,
+}: {
+  redis: Redis;
+  database: Database;
+  storage: ObjectStore;
+  baseUrl: string | null;
+}): readonly DomainEventConsumer[] {
+  return [
+    createInvalidationPublisher(redis),
+    createThumbnailMaker(database, storage),
+    createWebhookPlanner(database, { baseUrl }),
+  ];
 }
 
 async function startWorker(): Promise<void> {
@@ -106,7 +131,12 @@ async function startWorker(): Promise<void> {
   try {
     await runOutboxLoop({
       database,
-      consumers: createConsumers(redis, database, storage),
+      consumers: createConsumers({
+        redis,
+        database,
+        storage,
+        baseUrl: environment.BASE_URL ?? null,
+      }),
       pollIntervalMs: environment.OUTBOX_POLL_INTERVAL_MS,
       heartbeatFile: environment.WORKER_HEARTBEAT_FILE,
       appSecret: environment.APP_SECRET,

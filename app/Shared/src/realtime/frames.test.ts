@@ -63,6 +63,24 @@ describe('GIVEN an event that has just been recorded', () => {
     });
   });
 
+  describe('WHEN a post is linked, or a webhook changes', () => {
+    it('THEN only the card goes stale, because no chip shows a post', () => {
+      for (const name of [
+        'board.postLinked',
+        'board.postUnlinked',
+        'webhooks.created',
+        'webhooks.removed',
+        'webhooks.ruleAdded',
+      ]) {
+        expect([...getScopesForEvent(name)]).toEqual(['card']);
+      }
+    });
+
+    it('THEN a card being finished stales what a move does', () => {
+      expect([...getScopesForEvent('board.cardFinished')]).toEqual(['board', 'card', 'projects']);
+    });
+  });
+
   describe('WHEN it is about a list', () => {
     it('THEN the board goes stale', () => {
       expect([...getScopesForEvent('board.listArchived')]).toEqual(['board']);

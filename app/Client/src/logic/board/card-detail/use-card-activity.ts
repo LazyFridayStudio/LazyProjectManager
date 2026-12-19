@@ -2,10 +2,12 @@ import {
   addSubtaskCommand,
   commentCommand,
   linkCardCommand,
+  linkPostCommand,
   putUnderLegendCommand,
   removeSubtaskCommand,
   setLegendCommand,
   unlinkCardCommand,
+  unlinkPostCommand,
   updateSubtaskCommand,
 } from '@lpm/shared';
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
@@ -37,6 +39,8 @@ export interface CardActivityActions {
     Error,
     z.input<typeof putUnderLegendCommand.inputSchema>
   >;
+  readonly linkPost: UseMutationResult<unknown, Error, { url: string }>;
+  readonly unlinkPost: UseMutationResult<unknown, Error, { url: string }>;
 }
 
 export function useCardActivity(cardId: string, projectSlug: string): CardActivityActions {
@@ -92,6 +96,16 @@ export function useCardActivity(cardId: string, projectSlug: string): CardActivi
     putUnderLegend: useMutation({
       mutationFn: (input: z.input<typeof putUnderLegendCommand.inputSchema>) =>
         client.command(putUnderLegendCommand, input),
+      onSuccess: refresh,
+    }),
+
+    linkPost: useMutation({
+      mutationFn: ({ url }: { url: string }) => client.command(linkPostCommand, { cardId, url }),
+      onSuccess: refresh,
+    }),
+
+    unlinkPost: useMutation({
+      mutationFn: ({ url }: { url: string }) => client.command(unlinkPostCommand, { cardId, url }),
       onSuccess: refresh,
     }),
   };

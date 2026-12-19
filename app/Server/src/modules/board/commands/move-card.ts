@@ -6,6 +6,7 @@ import { requireActor, type RequestActor } from '../../../cqrs/request-context.j
 import { assertListHasRoom, closingStampFor, type MembershipRole } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { readBoardEnds } from '../cards/board-ends.js';
+import { recordWhenFinished } from '../cards/card-finished.js';
 import { countOpenCards, loadListOnBoard, loadWritableCard } from '../cards/card-access.js';
 import { placeCard } from '../cards/card-positions.js';
 
@@ -116,4 +117,6 @@ async function moveCard(request: MoveCardRequest): Promise<void> {
       closed: closedAt !== null,
     },
   });
+
+  recordWhenFinished(transaction, { card, before: card.closedAt, after: closedAt });
 }

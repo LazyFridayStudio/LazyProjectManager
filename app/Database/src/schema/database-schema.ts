@@ -26,6 +26,12 @@ import type {
   CardAssetLinkTable,
 } from './asset-tables.js';
 import type { BoardTable, CardTable, CardTypeTable, ListTable } from './board-tables.js';
+import type {
+  CardPostTable,
+  WebhookDeliveryTable,
+  WebhookRuleTable,
+  WebhookTable,
+} from './webhook-tables.js';
 import type { CardAttachmentTable, FileTable } from './file-tables.js';
 import type {
   AccountTable,
@@ -96,6 +102,10 @@ export interface DatabaseSchema {
   scmEventRaw: ScmEventRawTable;
   scmLink: ScmLinkTable;
   dismissedIssue: DismissedIssueTable;
+  cardPost: CardPostTable;
+  webhook: WebhookTable;
+  webhookRule: WebhookRuleTable;
+  webhookDelivery: WebhookDeliveryTable;
   assetCategory: AssetCategoryTable;
   asset: AssetTable;
   assetReference: AssetReferenceTable;

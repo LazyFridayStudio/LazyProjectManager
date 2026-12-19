@@ -45,6 +45,8 @@ export {
   updateSubtaskHandler,
 } from './commands/activity-commands.js';
 
+export { linkPostHandler, unlinkPostHandler } from './commands/post-link-commands.js';
+
 export { boardViewHandler } from './queries/board-view.js';
 export { taskListHandler } from './queries/task-list.js';
 export { cardDetailHandler } from './queries/card-detail.js';

@@ -37,6 +37,10 @@ export const commandSuccessSchema = z.object({
    * reply. Only its hash is stored, so there is no query that could hand it
    * back and no retry that returns it a second time.
    *
+   * A JSON webhook's signing secret is the other: the server has to read it
+   * back to sign with, so it is kept encrypted rather than hashed, but no query
+   * returns it and a retry does not either. Lost, it is replaced, not fetched.
+   *
    * Nothing else should use this. A value that can be fetched again belongs
    * behind a query, where a permission can be asked about it every time.
    */

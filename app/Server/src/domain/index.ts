@@ -3,6 +3,7 @@ export * from './authorization/index.js';
 export * from './board/index.js';
 export * from './ordering/index.js';
 export * from './cards/index.js';
+export * from './webhooks/index.js';
 export * from './errors/index.js';
 export * from './identity/index.js';
 export * from './milestones/index.js';

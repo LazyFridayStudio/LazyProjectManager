@@ -105,18 +105,19 @@ headings in the prose, so the two cannot fall out of step.
 
 ## Also in the box
 
-|                              |                                                                                                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Your repository**          | GitHub issues and releases read straight in, and card keys are found in the commit messages people already write. Gitea and GitLab by webhook.              |
-| **Permissions, not roles**   | Granted to a team, per project, and inherited by the people in it. No hidden admin tier doing the real work.                                                |
-| **Agents**                   | A scoped key and two endpoints — `POST /api/c/:command`, `GET /api/q/:query` — make the whole product scriptable. Every call lands in the same audit trail. |
-| **Live boards**              | Pushed over a WebSocket, so a card somebody else moves arrives without a refresh and without polling.                                                       |
-| **Notifications**            | When something lands on you, with a link that opens the card itself.                                                                                        |
-| **An audit trail**           | Who did what, to which thing, and when — written in the same transaction as the change.                                                                     |
-| **Deleted things come back** | Deletion is a state, not a hole in the database.                                                                                                            |
-| **A work log**               | So an estimate can be compared with what the thing actually took.                                                                                           |
-| **Themes**                   | Dark, light and paper — or one you write yourself.                                                                                                          |
-| **Backup and restore**       | With a rehearsal that proves the copy comes back before you need it to.                                                                                     |
+|                              |                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Your repository**          | GitHub issues and releases read straight in, and card keys are found in the commit messages people already write. Gitea and GitLab by webhook.               |
+| **Webhooks**                 | Discord, Slack or any JSON endpoint is told when a card is made, moved, finished or changed — in the Discord post or Slack thread it answers, if it has one. |
+| **Permissions, not roles**   | Granted to a team, per project, and inherited by the people in it. No hidden admin tier doing the real work.                                                 |
+| **Agents**                   | A scoped key and two endpoints — `POST /api/c/:command`, `GET /api/q/:query` — make the whole product scriptable. Every call lands in the same audit trail.  |
+| **Live boards**              | Pushed over a WebSocket, so a card somebody else moves arrives without a refresh and without polling.                                                        |
+| **Notifications**            | When something lands on you, with a link that opens the card itself.                                                                                         |
+| **An audit trail**           | Who did what, to which thing, and when — written in the same transaction as the change.                                                                      |
+| **Deleted things come back** | Deletion is a state, not a hole in the database.                                                                                                             |
+| **A work log**               | So an estimate can be compared with what the thing actually took.                                                                                            |
+| **Themes**                   | Dark, light and paper — or one you write yourself.                                                                                                           |
+| **Backup and restore**       | With a rehearsal that proves the copy comes back before you need it to.                                                                                      |
 
 ## Documentation
 
@@ -133,13 +134,13 @@ headings in the prose, so the two cannot fall out of step.
 
 **Working on it**
 
-| Guide                                              | Covers                                                                        |
-| -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **[Project layout](docs/Project-Layout.md)**       | The four packages, and where a new thing goes                                 |
-| **[Engineering rules](docs/Engineering-Rules.md)** | Layer boundaries, CQRS, migrations, design tokens, what may import what       |
-| **[Clean code](docs/CleanCode.md)**                | The naming and comment standard. It applies to every line, not just new files |
-| **[Testing standards](docs/Testing-Standards.md)** | GIVEN/WHEN/THEN, the coverage floors, and why the web UI is exempt            |
-| **[Flows](docs/Flows.md)**                         | A command end to end, signing in, an upload, a delivery from a repository     |
+| Guide                                              | Covers                                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **[Project layout](docs/Project-Layout.md)**       | The four packages, and where a new thing goes                                                             |
+| **[Engineering rules](docs/Engineering-Rules.md)** | Layer boundaries, CQRS, migrations, design tokens, what may import what                                   |
+| **[Clean code](docs/CleanCode.md)**                | The naming and comment standard. It applies to every line, not just new files                             |
+| **[Testing standards](docs/Testing-Standards.md)** | GIVEN/WHEN/THEN, the coverage floors, and why the web UI is exempt                                        |
+| **[Flows](docs/Flows.md)**                         | A command end to end, signing in, an upload, a delivery from a repository, a card change telling webhooks |
 
 ## Built with AI, designed by a person
 

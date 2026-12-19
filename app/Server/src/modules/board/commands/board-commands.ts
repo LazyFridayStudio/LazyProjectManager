@@ -27,6 +27,7 @@ import { giveBoardItsLists } from '../boards/board-lists.js';
 import { placeAfterLastBoard, placeBoard } from '../boards/board-positions.js';
 import { landOnBoard } from '../boards/land-on-board.js';
 import { readProjectBoards } from '../cards/board-ends.js';
+import { recordWhenFinished } from '../cards/card-finished.js';
 import {
   loadWritableBoard,
   loadWritableProject,
@@ -358,6 +359,12 @@ async function handCardsOn(transaction: CommandTransaction, handing: HandingOn):
     const landing = await landOnBoard(transaction.database, { card, from, to: destination, now });
 
     await transaction.database.updateTable('card').set(landing).where('id', '=', card.id).execute();
+
+    recordWhenFinished(transaction, {
+      card: { id: card.id, accountId: handing.board.accountId, projectId: handing.board.projectId },
+      before: card.closedAt,
+      after: landing.closedAt,
+    });
   }
 
   return cards.length;

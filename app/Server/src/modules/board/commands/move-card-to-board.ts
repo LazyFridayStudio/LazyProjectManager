@@ -11,6 +11,7 @@ import {
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { landOnBoard } from '../boards/land-on-board.js';
 import { readProjectBoards } from '../cards/board-ends.js';
+import { recordWhenFinished } from '../cards/card-finished.js';
 import { countOpenCards, loadListOnBoard, loadWritableCard } from '../cards/card-access.js';
 
 interface MoveCardToBoardInput {
@@ -112,4 +113,7 @@ async function moveCardToBoard(request: MoveRequest): Promise<void> {
       toListId: landing.listId,
     },
   });
+
+  // Only when it lands on a board of one list: a finished card keeps its stamp.
+  recordWhenFinished(transaction, { card, before: card.closedAt, after: landing.closedAt });
 }

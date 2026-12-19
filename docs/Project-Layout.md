@@ -147,7 +147,8 @@ Fastify. Serves the API _and_ the built Client. Package name `@lpm/server`.
 src/
   index.ts            API entry point
   worker.ts           Worker entry point — same package, different process
-  worker/             One pass: deliveries, the issue sync, the bin, the outbox
+  worker/             One pass: deliveries, the issue sync, the bin, the outbox,
+                      and the webhook messages that are due
   domain/             Pure business rules. No database, no HTTP, no files
   server/             Fastify setup, environment, errors, rate limits, static files
   security/           Encrypting the few secrets the server must read back
@@ -165,6 +166,8 @@ src/
     scm/              A project's repository, and the deliveries it sends
                       `forge/` asks it things, `webhook/` is asked by it,
                       `ingest/` reads what arrived
+    webhooks/         A project's webhooks and their rules, and `deliveries/`:
+                      the messages a card change owes them
     …                 teams, permissions, milestones, releases, docs, work,
                       notifications, audit, recovery, system
   outbox/             Draining domain events to their consumers

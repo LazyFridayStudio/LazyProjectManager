@@ -5,6 +5,7 @@ import { cardLinkKindSchema, cardPrioritySchema } from '../board-vocabulary.js';
 import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
 import { assetPhaseSchema } from '../../assets/asset-vocabulary.js';
 import { scmLinkKindSchema } from '../../scm/scm-vocabulary.js';
+import { POST_PLATFORMS } from '../../webhooks/post-links.js';
 import { cardAssigneeSchema } from './board-view.js';
 import { workDoneSchema } from '../../work/work-view.js';
 
@@ -152,6 +153,21 @@ export const externalIssueSchema = z.object({
 
 export type ExternalIssue = z.infer<typeof externalIssueSchema>;
 
+/**
+ * A post this card answers: a Discord forum post or a Slack thread.
+ *
+ * Somebody asked for something there, and this card is the work, or a part of
+ * it. A webhook with a rule that sends to linked posts replies in it.
+ */
+export const cardPostSchema = z.object({
+  /** The post, to open in a new tab. Written one way whichever way it was pasted. */
+  url: z.string(),
+  platform: z.enum(POST_PLATFORMS),
+  linkedAt: z.string(),
+});
+
+export type CardPost = z.infer<typeof cardPostSchema>;
+
 export const cardDetailViewSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
@@ -212,6 +228,16 @@ export const cardDetailViewSchema = z.object({
    * somebody disconnected points at work this board no longer follows.
    */
   externalIssue: externalIssueSchema.nullable(),
+  /** The posts this card answers, in the order they were linked. */
+  posts: z.array(cardPostSchema),
+  /**
+   * Whether the project has a webhook that is switched on.
+   *
+   * False while it has none, so the panel can say the links are kept but
+   * nothing will be posted in them, rather than leave somebody waiting for a
+   * message that cannot come.
+   */
+  hasWebhooks: z.boolean(),
   /** The assets this card is about. */
   assetLinks: z.array(cardAssetLinkSchema),
   /** Every list on the card's own board, in order, so it can be moved along it. */
