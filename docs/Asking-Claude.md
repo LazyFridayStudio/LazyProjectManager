@@ -297,6 +297,29 @@ agent starts holding neither: a 403 naming one of them means the agent's
 permission group needs it allowed, which is a person's decision in Permissions,
 not something to work around.
 
+## Finding a card by what it says
+
+`board.view` and `board.taskList` take `search`, the same box the Tasks screen
+has. It matches a card whose title or description contains the text, ignoring
+case, or whose key is the text or ends with it after a dash — so `31` finds
+`DRCH-ART-31` and not `ART-131` or `ART-310`. A legend stays when a card under it
+matches. Up to 100 characters.
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/board.view?slug=saltmarsh&search=31" | jq '.data.lists[].cards[].cardKey'
+```
+
+A searched board still gives each list's `count` as every open card on it,
+because that is what the work-in-progress limit counts; only `cards` narrows.
+`board.taskList` adds `total`, every card on the board, beside the rows that
+matched. It also combines with `boardId`.
+
+A card synced with a GitHub issue carries it in `board.cardDetail` as
+`externalIssue` (`ref`, the issue number, and `url`). It is `null` for a card
+that was never synced, and for every card once the project is no longer
+connected to GitHub.
+
 ## Working an asset in tabs
 
 An asset is in one of three phases — `pre_dev`, `dev`, `production` — and its

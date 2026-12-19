@@ -2,7 +2,7 @@ import { taskListQuery, type TaskListView } from '@lpm/shared';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { useApiClient } from '../../components/ApiClientProvider.js';
-import { taskListKey, type BoardAddress } from './board-address.js';
+import { boardQueryParams, taskListKey, type BoardAddress } from './board-address.js';
 import { sameProject } from './use-board.js';
 
 /**
@@ -17,7 +17,7 @@ export function useTaskList(address: BoardAddress): UseQueryResult<TaskListView>
 
   return useQuery({
     queryKey: taskListKey(baseUrl, address),
-    queryFn: () => client.query(taskListQuery, { slug: address.slug, boardId: address.boardId }),
+    queryFn: () => client.query(taskListQuery, boardQueryParams(address)),
     // The list on screen stays while another board's arrives, as the board does.
     placeholderData: (previous) => sameProject(previous, address.slug),
   });
