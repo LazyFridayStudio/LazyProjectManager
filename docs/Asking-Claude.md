@@ -291,6 +291,12 @@ main board) and `board.archiveBoard`, which needs `moveCardsToBoardId` when the
 board still has cards. New issues from a connected repository arrive on the main
 board; a linked card on any board closes onto that board's last list.
 
+Making and removing boards is shaping the board, the same permission as adding a
+list (`board.manageList`), and moving a card to another board is `card.move`. An
+agent starts holding neither: a 403 naming one of them means the agent's
+permission group needs it allowed, which is a person's decision in Permissions,
+not something to work around.
+
 ## Working an asset in tabs
 
 An asset is in one of three phases — `pre_dev`, `dev`, `production` — and its

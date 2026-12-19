@@ -311,6 +311,139 @@ describe('GIVEN a project that starts with one board', () => {
     });
   });
 
+  describe('WHEN an agent works the boards with its key rather than a session', () => {
+    let agentUserId: string;
+    let agentKey: string;
+
+    beforeEach(async () => {
+      agentUserId = (await command('identity.createAgent', { displayName: 'Claude' })).json<{
+        id: string;
+      }>().id;
+
+      agentKey = (
+        await command('identity.issueAgentToken', { userId: agentUserId, name: 'the laptop' })
+      ).json<{ secret: string }>().secret;
+
+      // Where it may work. Being on the project is the where; a group is the what.
+      await command('projects.addMember', { projectId, userId: agentUserId });
+    });
+
+    /** Lets the agent shape the board and move cards, the way an admin would. */
+    async function letTheAgentShapeBoards(): Promise<void> {
+      const groupId = (await command('permissions.createGroup', { name: 'Board keeper' })).json<{
+        id: string;
+      }>().id;
+
+      await command('permissions.setRule', {
+        groupId,
+        subject: 'board.manageList',
+        effect: 'allow',
+      });
+      await command('permissions.setRule', { groupId, subject: 'card.move', effect: 'allow' });
+      await command('permissions.setUserGroup', { userId: agentUserId, groupId, held: true });
+    }
+
+    /** A command sent the way something without a browser sends one. */
+    async function asAgent(name: string, body: Record<string, unknown>): Promise<Response> {
+      return server.inject({
+        method: 'POST',
+        url: `/api/c/${name}`,
+        headers: { authorization: `Bearer ${agentKey}` },
+        payload: { commandId: nextCommandId(), ...body },
+      });
+    }
+
+    async function agentReads(boardId: string): Promise<Response> {
+      return server.inject({
+        method: 'GET',
+        url: `/api/q/board.view?slug=drowned-reach&boardId=${boardId}`,
+        headers: { authorization: `Bearer ${agentKey}` },
+      });
+    }
+
+    describe('AND nobody has let it shape the board', () => {
+      it('THEN making a board is refused', async () => {
+        const response = await asAgent('board.createBoard', { projectId, name: 'QOL sprint' });
+
+        expect(response.statusCode).toBe(403);
+      });
+    });
+
+    describe('AND it holds a group that lets it shape the board', () => {
+      beforeEach(async () => {
+        await letTheAgentShapeBoards();
+      });
+
+      it('THEN it makes a board with the same lists as the main one, and reads it back', async () => {
+        const made = await asAgent('board.createBoard', {
+          projectId,
+          name: 'QOL sprint',
+          copyListsFrom: mainBoardId,
+        });
+
+        expect(made.statusCode).toBe(200);
+
+        const boardId = made.json<{ id: string }>().id;
+        const read = await agentReads(boardId);
+
+        expect(read.statusCode).toBe(200);
+        const view = read.json<{ data: BoardView }>().data;
+
+        expect(view.boardId).toBe(boardId);
+        expect(view.lists.map((list) => list.name)).toEqual(
+          (await readBoard()).lists.map((list) => list.name),
+        );
+        expect(view.boards.map((board) => board.name)).toEqual(['Board', 'QOL sprint']);
+      });
+
+      it('THEN it renames the board, makes it the main one, and moves a card onto it', async () => {
+        const boardId = (
+          await asAgent('board.createBoard', {
+            projectId,
+            name: 'Sprint',
+            copyListsFrom: mainBoardId,
+          })
+        ).json<{ id: string }>().id;
+        const cardId = await createCard(mainBoardId, 'Ward the reliquary');
+
+        expect(
+          (await asAgent('board.updateBoard', { boardId, name: 'QOL sprint' })).statusCode,
+        ).toBe(200);
+        expect(
+          (await asAgent('board.moveBoard', { boardId, beforeBoardId: mainBoardId })).statusCode,
+        ).toBe(200);
+        expect(
+          (await asAgent('board.moveCardToBoard', { cardId, toBoardId: boardId })).statusCode,
+        ).toBe(200);
+
+        const view = (await agentReads(boardId)).json<{ data: BoardView }>().data;
+
+        expect(view.boards.map((board) => board.name)).toEqual(['QOL sprint', 'Board']);
+        expect(titlesOn(view).Backlog).toEqual(['Ward the reliquary']);
+      });
+
+      it('THEN it removes the board and its cards go where it says', async () => {
+        const boardId = (
+          await asAgent('board.createBoard', {
+            projectId,
+            name: 'Sprint',
+            copyListsFrom: mainBoardId,
+          })
+        ).json<{ id: string }>().id;
+        const cardId = await createCard(boardId, 'Ward the reliquary');
+
+        const removed = await asAgent('board.archiveBoard', {
+          boardId,
+          moveCardsToBoardId: mainBoardId,
+        });
+
+        expect(removed.statusCode).toBe(200);
+        expect((await readCard(cardId)).boardId).toBe(mainBoardId);
+        expect((await readBoard()).boards).toHaveLength(1);
+      });
+    });
+  });
+
   describe('WHEN cards are written onto two boards', () => {
     it('THEN each board shows its own, and the picker counts the open ones', async () => {
       const sprintId = await makeBoard('QOL sprint');
