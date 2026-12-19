@@ -1,0 +1,31 @@
+/*
+ * Something you type in, so the control's ground rather than a step of the
+ * neutral ramp: a field has to read as a hole in the header it sits in.
+ *
+ * The audit trail's search box, at the height of the Filters button it sits
+ * beside, so the two read as one group of controls rather than a box and a
+ * button that happen to be next to each other.
+ */
+.search {
+  width: min(240px, 22vw);
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+  background: var(--color-control);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-panel);
+}
+
+.search::placeholder {
+  color: var(--color-text-faint);
+}
+
+.search:hover:not(:disabled) {
+  border-color: var(--color-control-border-hover);
+}
+
+.search:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

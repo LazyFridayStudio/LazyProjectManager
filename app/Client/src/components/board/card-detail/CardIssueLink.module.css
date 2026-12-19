@@ -1,0 +1,40 @@
+/*
+ * A small box rather than a line of text: it is the one thing on the panel that
+ * leaves the app, and a bordered box says it is a thing to press rather than a
+ * value to read.
+ */
+.issue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+}
+
+/* The rail's own label, so it reads as one of the panel's headings. */
+.label {
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+/* Monospace, as every key and ref on the panel is. */
+.link {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  color: var(--color-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

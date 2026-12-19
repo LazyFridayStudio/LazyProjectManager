@@ -8,6 +8,7 @@ import {
 } from '@lpm/shared';
 
 import { BOARDS_IN_USE, chosenBoard, type BoardsInUse } from './board-choice.js';
+import { foundBySearch } from './found-by-search.js';
 import { defineQueryHandler } from '../../../cqrs/query-registry.js';
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
 import { ProjectNotFoundError, type MembershipRole } from '../../../domain/index.js';
@@ -32,7 +33,10 @@ import {
 export const boardViewHandler = defineQueryHandler({
   definition: boardViewQuery,
 
-  async execute(params: { slug: string; boardId?: string }, context): Promise<BoardView> {
+  async execute(
+    params: { slug: string; boardId?: string; search?: string },
+    context,
+  ): Promise<BoardView> {
     const actor = requireActor(context, boardViewQuery.name);
     const role = await loadMembershipRole(context.database, actor);
 
@@ -44,6 +48,7 @@ export const boardViewHandler = defineQueryHandler({
       role,
       slug: params.slug,
       boardId: params.boardId,
+      search: params.search,
     });
     const first = rows[0];
 
@@ -151,6 +156,8 @@ interface BoardQuery {
   readonly slug: string;
   /** The board asked for, or nothing for the main one. */
   readonly boardId: string | undefined;
+  /** What the cards are narrowed to, or nothing for every one of them. */
+  readonly search: string | undefined;
 }
 
 /**
@@ -267,6 +274,10 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
             left join file as assignee_avatar
               on assignee_avatar.id = assignee.avatar_file_id
           where card.list_id = list.id
+            -- Before the limit, so a card past the first two hundred of its
+            -- list is still found. The count above is not narrowed: it is what
+            -- the work-in-progress limit is held against.
+            and ${foundBySearch('card', query.search)}
             /*
              * Closed cards are drawn on the list the board finishes on, and
              * nowhere else. Hiding them there would make closing a card look

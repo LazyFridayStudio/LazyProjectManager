@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import type { z } from 'zod';
 
 import { useApiClient } from '../../components/ApiClientProvider.js';
-import { boardViewKey, type BoardAddress } from './board-address.js';
+import { boardQueryParams, boardViewKey, type BoardAddress } from './board-address.js';
 
 /**
  * One of a project's boards: the one asked for, or the main one.
@@ -26,7 +26,7 @@ export function useBoard(address: BoardAddress): UseQueryResult<BoardView> {
 
   return useQuery({
     queryKey: boardViewKey(baseUrl, address),
-    queryFn: () => client.query(boardViewQuery, { slug: address.slug, boardId: address.boardId }),
+    queryFn: () => client.query(boardViewQuery, boardQueryParams(address)),
     placeholderData: (previous) => sameProject(previous, address.slug),
   });
 }

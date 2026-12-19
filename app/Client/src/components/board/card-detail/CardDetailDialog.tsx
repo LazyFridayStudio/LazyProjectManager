@@ -30,6 +30,7 @@ import { useAskToDeleteCard } from '../../../logic/board/use-delete-card.js';
 import { MarkdownField, MarkdownText } from '../../markdown/index.js';
 import { CardActivity } from './CardActivity.js';
 import { WorkLog } from '../../work/index.js';
+import { CardIssueLink } from './CardIssueLink.js';
 import { CardWorkflow } from './CardWorkflow.js';
 import styles from './CardDetailDialog.module.css';
 import {
@@ -258,6 +259,8 @@ function CardFieldRail({
 }: CardFieldRailProps): React.JSX.Element {
   return (
     <div className={styles.rail}>
+      <CardIssueLink issue={card.externalIssue} />
+
       <h3 className={styles.sectionHeading}>Fields</h3>
 
       <div className={styles.pair}>

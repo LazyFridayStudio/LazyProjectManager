@@ -102,15 +102,19 @@ export function BoardPicker(props: BoardPickerProps): React.JSX.Element {
  *
  * One component for both Tasks screens, because they ask the same two
  * questions of the same board: which board, then which way to look at it.
+ * Both keep the search, so changing either answer is not starting again.
  */
 export function BoardAndView({
   view,
   active,
+  search,
 }: {
   readonly view: Pick<BoardView | TaskListView, 'project' | 'boards' | 'boardId'>;
   readonly active: 'board' | 'list';
+  /** What the board on screen is searched for, or `''`. */
+  readonly search: string;
 }): React.JSX.Element {
-  const showBoard = useShowsBoard(view.project.slug, active);
+  const showBoard = useShowsBoard(view.project.slug, active, search);
 
   return (
     <>
@@ -122,7 +126,7 @@ export function BoardAndView({
         canWrite={!view.project.archived}
         onChoose={showBoard}
       />
-      <TaskTabs slug={view.project.slug} boardId={view.boardId} active={active} />
+      <TaskTabs slug={view.project.slug} boardId={view.boardId} search={search} active={active} />
     </>
   );
 }
