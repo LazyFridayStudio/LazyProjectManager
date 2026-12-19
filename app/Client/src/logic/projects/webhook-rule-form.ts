@@ -1,4 +1,5 @@
 import {
+  canClosePosts,
   renderMessage,
   type CardField,
   type MessageFacts,
@@ -26,6 +27,8 @@ export interface RuleForm {
   /** Empty for the event's own words. */
   readonly template: string;
   readonly enabled: boolean;
+  /** Whether a Discord forum post is closed once everything in it is done. */
+  readonly closePost: boolean;
 }
 
 /** What a new rule starts as: the one most people want, a finished card's posts told. */
@@ -40,6 +43,7 @@ export function emptyRuleForm(): RuleForm {
     fields: null,
     template: '',
     enabled: true,
+    closePost: false,
   };
 }
 
@@ -54,6 +58,7 @@ export function ruleFormFrom(rule: WebhookRuleView): RuleForm {
     fields: rule.filters.fields,
     template: rule.template ?? '',
     enabled: rule.enabled,
+    closePost: rule.closePost,
   };
 }
 
@@ -62,8 +67,10 @@ export function ruleFormFrom(rule: WebhookRuleView): RuleForm {
  *
  * Only the filters the event has: a list filter on anything but a move, or a
  * field filter on anything but an edit, is refused rather than ignored, so one
- * left over from changing the event is dropped here. An empty choice is no
- * filter, and a template of nothing but spaces is the event's own words.
+ * left over from changing the event is dropped here, and so is closing posts
+ * left over from a rule that no longer tells a finished card's posts. An empty
+ * choice is no filter, and a template of nothing but spaces is the event's own
+ * words.
  */
 export function toRuleInput(form: RuleForm): WebhookRuleInput {
   const isMove = form.event === 'card.moved';
@@ -80,6 +87,7 @@ export function toRuleInput(form: RuleForm): WebhookRuleInput {
     },
     template: form.template.trim() === '' ? null : form.template,
     enabled: form.enabled,
+    closePost: form.closePost && canClosePosts(form),
   };
 }
 

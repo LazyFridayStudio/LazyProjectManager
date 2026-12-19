@@ -1,11 +1,24 @@
 import { sql, type Database } from '@lpm/database';
 import type { WebhookKind } from '@lpm/shared';
 
-import { DomainError, judgeWebhookAnswer } from '../../../domain/index.js';
+import {
+  DomainError,
+  judgeCloseAnswer,
+  judgeWebhookAnswer,
+  type WebhookOutcome,
+} from '../../../domain/index.js';
 import { decryptSecret } from '../../../security/secret-box.js';
 import type { FetchLike } from '../../scm/forge/github-app.js';
+import { closeDiscordPost } from '../discord-bot.js';
 import { sendWebhook, type Signing } from '../webhook-client.js';
-import { recordOutcome, waitForTheKey, type HeldDelivery } from './record-outcome.js';
+import {
+  recordCloseOutcome,
+  recordLeftOpen,
+  recordOutcome,
+  recordSentBeforeClosing,
+  waitForTheKey,
+  type HeldDelivery,
+} from './record-outcome.js';
 
 /** How many messages one pass sends at most, so a backlog shares the worker. */
 const MOST_PER_PASS = 10;
@@ -35,6 +48,11 @@ export interface WebhookSending {
  * long the platform holds that one up. What came back is judged by
  * `judgeWebhookAnswer`, and written down on the message and, when it is a
  * failure worth telling somebody about, on the webhook.
+ *
+ * A message that closes its post goes first, and the post is closed straight
+ * after with the webhook's bot. Closing is a step of its own: once the message
+ * has gone it is never sent again, whatever closing the post comes to, and a
+ * close that has to wait is tried again by itself.
  */
 export async function sendDueWebhookDeliveries(sending: WebhookSending): Promise<number> {
   const most = sending.mostPerPass ?? MOST_PER_PASS;
@@ -74,6 +92,8 @@ async function holdNextDue(database: Database, now: Date): Promise<HeldDelivery 
         'delivery.target',
         'delivery.threadId',
         'delivery.attempts',
+        'delivery.closePost',
+        'delivery.sentAt',
       ])
       // As text, and parsed here: read as JSON, the database's camel-casing
       // would turn Slack's `thread_ts` into a `threadTs` Slack has never heard of.
@@ -127,7 +147,13 @@ async function deliver(sending: WebhookSending, delivery: HeldDelivery): Promise
     // the webhook's failure: nothing went wrong with it.
     await database
       .updateTable('webhookDelivery')
-      .set({ state: 'failed', failure: 'The webhook was switched off before this could be sent.' })
+      .set({
+        state: 'failed',
+        failure:
+          delivery.sentAt === null
+            ? 'The webhook was switched off before this could be sent.'
+            : 'The webhook was switched off before the post could be closed.',
+      })
       .where('id', '=', delivery.id)
       .execute();
     return;
@@ -138,6 +164,28 @@ async function deliver(sending: WebhookSending, delivery: HeldDelivery): Promise
     return;
   }
 
+  if (delivery.sentAt !== null) {
+    await closeThePost(sending, delivery, webhook);
+    return;
+  }
+
+  const outcome = await sendTheMessage(sending, delivery, webhook);
+
+  if (outcome.kind === 'sent' && delivery.closePost) {
+    await recordSentBeforeClosing(database, { delivery, now });
+    await closeThePost(sending, { ...delivery, sentAt: now, attempts: 0 }, webhook);
+    return;
+  }
+
+  await recordOutcome(database, { delivery, outcome, now });
+}
+
+async function sendTheMessage(
+  sending: WebhookSending,
+  delivery: HeldDelivery,
+  webhook: ReadyWebhook,
+): Promise<WebhookOutcome> {
+  const { now } = sending;
   const signing: Signing | null =
     webhook.signingSecret === null
       ? null
@@ -154,22 +202,55 @@ async function deliver(sending: WebhookSending, delivery: HeldDelivery): Promise
     threadId: delivery.threadId,
     signing,
   });
-  const outcome = judgeWebhookAnswer(answer, {
+
+  return judgeWebhookAnswer(answer, {
     kind: webhook.webhookKind,
     attempts: delivery.attempts,
     now,
   });
+}
 
-  await recordOutcome(database, { delivery, outcome, now });
+/**
+ * Closes the post a message went to, with the webhook's bot.
+ *
+ * A bot taken away since the message was written leaves the post open, and
+ * says so on the message only: nothing went wrong that needs fixing.
+ */
+async function closeThePost(
+  sending: WebhookSending,
+  delivery: HeldDelivery,
+  webhook: ReadyWebhook,
+): Promise<void> {
+  const { database, now } = sending;
+
+  if (webhook.botToken === null || delivery.threadId === null) {
+    await recordLeftOpen(database, {
+      delivery,
+      reason: 'The post was left open: the webhook no longer has a bot to close it with.',
+    });
+    return;
+  }
+
+  const answer = await closeDiscordPost(sending.fetch, {
+    token: webhook.botToken,
+    threadId: delivery.threadId,
+  });
+  const outcome = judgeCloseAnswer(answer, { attempts: delivery.attempts, now });
+
+  await recordCloseOutcome(database, { delivery, outcome, now });
+}
+
+interface ReadyWebhook {
+  readonly kind: 'ready';
+  readonly webhookKind: WebhookKind;
+  readonly url: string;
+  readonly signingSecret: string | null;
+  /** A Discord webhook's bot, which closes posts; null when it has none. */
+  readonly botToken: string | null;
 }
 
 type WebhookReading =
-  | {
-      readonly kind: 'ready';
-      readonly webhookKind: WebhookKind;
-      readonly url: string;
-      readonly signingSecret: string | null;
-    }
+  | ReadyWebhook
   | { readonly kind: 'gone' }
   | { readonly kind: 'unreadable'; readonly reason: string };
 
@@ -183,7 +264,7 @@ type WebhookReading =
 async function readTheWebhook(sending: WebhookSending, webhookId: string): Promise<WebhookReading> {
   const webhook = await sending.database
     .selectFrom('webhook')
-    .select(['kind', 'urlEnc', 'signingSecretEnc', 'enabled'])
+    .select(['kind', 'urlEnc', 'signingSecretEnc', 'botTokenEnc', 'enabled'])
     .where('id', '=', webhookId)
     .executeTakeFirst();
 
@@ -200,6 +281,8 @@ async function readTheWebhook(sending: WebhookSending, webhookId: string): Promi
         webhook.signingSecretEnc === null
           ? null
           : decryptSecret(webhook.signingSecretEnc, sending.appSecret),
+      botToken:
+        webhook.botTokenEnc === null ? null : decryptSecret(webhook.botTokenEnc, sending.appSecret),
     };
   } catch (error) {
     if (error instanceof DomainError) {

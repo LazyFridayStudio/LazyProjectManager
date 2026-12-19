@@ -241,3 +241,21 @@ export const slackChannelIdSchema = z
   .string()
   .trim()
   .regex(/^[CDG][A-Z0-9]{6,}$/, "That is not a Slack channel's id. It looks like C0123ABCD.");
+
+/**
+ * A Discord bot's token: three parts with dots between, as the Developer
+ * Portal shows it once on the application's Bot page.
+ *
+ * Only a bot can close a forum post. A webhook can post in one but has no
+ * permissions of its own, so a Discord webhook that is to close posts is given
+ * a bot's token beside its URL.
+ */
+export const discordBotTokenSchema = z
+  .string()
+  .trim()
+  .min(1, "Paste the bot's token.")
+  .max(200)
+  .regex(
+    /^[\w-]+\.[\w-]+\.[\w-]+$/,
+    "That is not a Discord bot's token. In the Discord Developer Portal: the application, Bot, Reset Token.",
+  );

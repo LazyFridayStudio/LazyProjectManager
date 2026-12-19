@@ -1,6 +1,6 @@
 import type { Database } from '@lpm/database';
 
-import type { WebhookOutcome } from '../../../domain/index.js';
+import type { CloseOutcome, WebhookOutcome } from '../../../domain/index.js';
 
 /** One message through one webhook, taken by a worker to send. */
 export interface HeldDelivery {
@@ -12,7 +12,12 @@ export interface HeldDelivery {
   readonly target: string;
   readonly threadId: string | null;
   readonly body: Record<string, unknown>;
+  /** Tries at the step it is on: the message, or once that went, closing the post. */
   readonly attempts: number;
+  /** Whether the post is closed after the message. */
+  readonly closePost: boolean;
+  /** When the message went, for one still waiting to close its post; otherwise null. */
+  readonly sentAt: Date | null;
 }
 
 /** How long messages wait for a worker that cannot read the webhook to be given its key. */
@@ -133,4 +138,100 @@ export async function waitForTheKey(
       .where('id', '=', delivery.webhookId)
       .execute();
   });
+}
+
+/**
+ * A message that went, and whose post is closed next.
+ *
+ * Written down before the post is closed, so however closing goes, the message
+ * is never sent again. The tries start again at nought, for closing.
+ */
+export async function recordSentBeforeClosing(
+  database: Database,
+  { delivery, now }: { readonly delivery: HeldDelivery; readonly now: Date },
+): Promise<void> {
+  await database.transaction().execute(async (transaction) => {
+    await transaction
+      .updateTable('webhookDelivery')
+      .set({ sentAt: now, attempts: 0, failure: null })
+      .where('id', '=', delivery.id)
+      .execute();
+    await transaction
+      .updateTable('webhook')
+      .set({ lastSentAt: now, failedAt: null, failure: null, failedTarget: null })
+      .where('id', '=', delivery.webhookId)
+      .execute();
+  });
+}
+
+interface CloseRecord {
+  readonly delivery: HeldDelivery;
+  readonly outcome: CloseOutcome;
+  readonly now: Date;
+}
+
+/**
+ * Writes down what came of closing a post.
+ *
+ * Closed, and the delivery is done. Told to wait, or Discord having a bad
+ * moment, and closing is tried again later, by itself: Discord limits closing
+ * one post at a time, so nothing else the webhook has waiting is held up.
+ * Refused, and the reason goes on the webhook, saying what to fix; the message
+ * stays sent.
+ */
+export async function recordCloseOutcome(
+  database: Database,
+  { delivery, outcome, now }: CloseRecord,
+): Promise<void> {
+  if (outcome.kind === 'closed') {
+    await database.transaction().execute(async (transaction) => {
+      await transaction
+        .updateTable('webhookDelivery')
+        .set({ state: 'sent', closedAt: now, failure: null })
+        .where('id', '=', delivery.id)
+        .execute();
+      await transaction
+        .updateTable('webhook')
+        .set({ failedAt: null, failure: null, failedTarget: null })
+        .where('id', '=', delivery.webhookId)
+        .execute();
+    });
+    return;
+  }
+
+  if (outcome.kind === 'failed') {
+    await recordFailure(database, {
+      delivery,
+      now,
+      reason: outcome.reason,
+      target: outcome.aboutTheTarget ? delivery.target : null,
+    });
+    return;
+  }
+
+  await database
+    .updateTable('webhookDelivery')
+    .set({
+      nextAttemptAt: outcome.at,
+      attempts: delivery.attempts + (outcome.counts ? 1 : 0),
+      failure: outcome.reason,
+    })
+    .where('id', '=', delivery.id)
+    .execute();
+}
+
+/**
+ * A post that was to be closed and now cannot be, because the webhook's bot was
+ * taken away after the message was written. The message went, and that is all:
+ * nothing went wrong that anybody needs telling about.
+ */
+export async function recordLeftOpen(
+  database: Database,
+  { delivery, reason }: { readonly delivery: HeldDelivery; readonly reason: string },
+): Promise<void> {
+  await database
+    .updateTable('webhookDelivery')
+    .set({ state: 'sent', failure: reason })
+    .where('id', '=', delivery.id)
+    .execute();
 }

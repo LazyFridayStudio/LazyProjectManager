@@ -66,6 +66,7 @@ async function addRule({ transaction, actor, place, rule }: AddRule): Promise<st
     projectId: webhook.projectId,
     kind: webhook.kind,
     channelId: webhook.channelId,
+    hasBot: webhook.hasBot,
     rule,
     field: 'rule',
   });
@@ -98,6 +99,7 @@ async function addRule({ transaction, actor, place, rule }: AddRule): Promise<st
       ruleId: added.id,
       event: rule.event,
       target: rule.target,
+      closePost: rule.closePost,
     },
   });
 
@@ -137,6 +139,7 @@ export const updateWebhookRuleHandler = defineCommandHandler({
           projectId: webhook.projectId,
           kind: webhook.kind,
           channelId: webhook.channelId,
+          hasBot: webhook.hasBot,
           rule: input.rule,
           field: 'rule',
         });
@@ -167,6 +170,7 @@ export const updateWebhookRuleHandler = defineCommandHandler({
             event: input.rule.event,
             target: input.rule.target,
             enabled: input.rule.enabled,
+            closePost: input.rule.closePost,
           },
         });
       },

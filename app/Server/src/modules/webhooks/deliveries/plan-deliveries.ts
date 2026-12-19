@@ -12,6 +12,7 @@ import {
 import {
   buildBody,
   chooseTargets,
+  closesThePost,
   describeHappening,
   ruleMatches,
   type CardHappening,
@@ -34,6 +35,7 @@ interface RuleRow {
   readonly filters: WebhookRuleFilters;
   readonly target: WebhookTarget;
   readonly template: string | null;
+  readonly closePost: boolean;
 }
 
 /**
@@ -48,7 +50,9 @@ interface RuleRow {
  * being told twice when it is drained again after a crash.
  *
  * The words are decided now rather than when they are sent, so a message held
- * up by a platform still says what was true when the card changed.
+ * up by a platform still says what was true when the card changed. So is
+ * whether it closes its post, from the same count of the post's cards, so a
+ * post closes exactly when its message says everything in it is done.
  *
  * Nothing is read about the card at all for a project with no webhook switched
  * on with a rule for this kind of event, which is nearly every event.
@@ -131,6 +135,7 @@ async function readRules(
       'webhookRule.filters',
       'webhookRule.target',
       'webhookRule.template',
+      'webhookRule.closePost',
     ])
     .where('webhook.projectId', '=', request.projectId)
     .where('webhook.accountId', '=', request.accountId)
@@ -191,6 +196,7 @@ async function writeDelivery(database: Database, write: DeliveryWrite): Promise<
       // Discord takes the post on the address; Slack's thread is in the body.
       threadId: target.kind === 'post' && rule.kind === 'discord' ? target.post.threadId : null,
       body: JSON.stringify(body),
+      closePost: closesThePost({ kind: rule.kind, closePost: rule.closePost, target, parts }),
     })
     .onConflict((conflict) =>
       conflict.columns(['domainEventId', 'webhookId', 'ruleId', 'target']).doNothing(),

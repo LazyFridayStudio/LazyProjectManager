@@ -243,6 +243,15 @@ function formatParts(
   };
 }
 
+/**
+ * Whether everything a post asked for is done, which is when a message says so
+ * and when a rule that closes posts closes it: the one judgement, so the post
+ * closes exactly when its message says it is all done.
+ */
+export function isEveryPartDone(parts: readonly PostPart[]): boolean {
+  return parts.every((part) => part.done);
+}
+
 function summarise({ done, total, left }: { done: number; total: number; left: string }): string {
   if (done === total) {
     return total === 1

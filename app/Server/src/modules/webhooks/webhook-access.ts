@@ -77,6 +77,8 @@ export interface WritableWebhook {
   readonly kind: WebhookKind;
   readonly enabled: boolean;
   readonly channelId: string | null;
+  /** Whether it has a bot to close posts with. Never the bot's token. */
+  readonly hasBot: boolean;
 }
 
 /**
@@ -98,6 +100,7 @@ export async function loadWritableWebhook(
   const webhook = await database
     .selectFrom('webhook')
     .select(['id', 'accountId', 'projectId', 'name', 'kind', 'enabled', 'channelId'])
+    .select((builder) => builder('botTokenEnc', 'is not', null).$castTo<boolean>().as('hasBot'))
     .where('id', '=', place.webhookId)
     .where('accountId', '=', actor.accountId)
     .forUpdate()

@@ -6,6 +6,8 @@ export {
   type WebhookOutcome,
 } from './webhook-answer.js';
 
+export { judgeCloseAnswer, type CloseJudging, type CloseOutcome } from './close-answer.js';
+
 export {
   WebhookNameTakenError,
   WebhookNotFoundError,
@@ -15,6 +17,7 @@ export {
 export {
   buildBody,
   chooseTargets,
+  closesThePost,
   describeHappening,
   ruleMatches,
   type BodyRequest,

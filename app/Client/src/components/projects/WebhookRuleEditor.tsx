@@ -1,4 +1,5 @@
 import {
+  canClosePosts,
   CARD_FIELDS,
   defaultTemplate,
   describeCardField,
@@ -29,6 +30,8 @@ import styles from './WebhooksPanel.module.css';
 export interface RuleEditorProps {
   readonly project: { readonly slug: string; readonly name: string };
   readonly kind: WebhookKind;
+  /** Whether the webhook has a bot, which closing a post needs. */
+  readonly hasBot: boolean;
   readonly start: RuleForm;
   readonly saving: boolean;
   readonly failure: Error | null;
@@ -106,6 +109,10 @@ export function WebhookRuleEditor(props: RuleEditorProps): React.JSX.Element {
         <pre className={styles.preview} aria-label="What it would say">
           {preview}
         </pre>
+      )}
+
+      {kind === 'discord' && canClosePosts(form) && (
+        <ClosePost form={form} hasBot={props.hasBot} change={change} />
       )}
 
       <label className={styles.check}>
@@ -256,6 +263,39 @@ function Choices<T extends string>({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * Whether the post is closed once everything in it is done. A webhook can post
+ * in a forum post but not close it, so this waits for the webhook to be given a
+ * bot, and says so rather than hiding.
+ */
+function ClosePost({
+  form,
+  hasBot,
+  change,
+}: FormPart & { readonly hasBot: boolean }): React.JSX.Element {
+  return (
+    <div>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={form.closePost}
+          disabled={!hasBot}
+          onChange={(event) => {
+            change({ closePost: event.target.checked });
+          }}
+        />
+        <span>Close the post when everything in it is done</span>
+      </label>
+      {!hasBot && (
+        <p className={styles.hint}>
+          A webhook can post in a forum post but not close it. Give this webhook a bot token first,
+          from a bot with Manage Threads on the forum channel.
+        </p>
+      )}
+    </div>
   );
 }
 

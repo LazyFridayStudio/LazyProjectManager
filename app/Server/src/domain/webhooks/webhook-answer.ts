@@ -49,7 +49,7 @@ export interface Judging {
 export const MOST_ATTEMPTS = 6;
 
 /** The first wait after a failure, doubled each time after. */
-const FIRST_BACKOFF_SECONDS = 30;
+export const FIRST_BACKOFF_SECONDS = 30;
 
 /** A 429 with no time on it is waited out for this long. */
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
@@ -221,7 +221,8 @@ function saidNo(name: string, answer: WebhookAnswer): string {
   return clip(`${name} refused the message (${String(answer.status)})${words}`);
 }
 
-function readWait(seconds: number | null): number {
+/** How long a 429 is waited out: as long as it asked, within reason. */
+export function readWait(seconds: number | null): number {
   if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) {
     return DEFAULT_RETRY_AFTER_SECONDS;
   }
@@ -229,10 +230,11 @@ function readWait(seconds: number | null): number {
   return Math.min(seconds, LONGEST_WAIT_SECONDS);
 }
 
-function secondsAfter(now: Date, seconds: number): Date {
+export function secondsAfter(now: Date, seconds: number): Date {
   return new Date(now.getTime() + Math.ceil(seconds * 1000));
 }
 
-function clip(text: string): string {
+/** A reason cut to the length a webhook's failure is shown at. */
+export function clip(text: string): string {
   return text.length > LONGEST_REASON ? `${text.slice(0, LONGEST_REASON - 1)}…` : text;
 }

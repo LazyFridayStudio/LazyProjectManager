@@ -105,19 +105,19 @@ headings in the prose, so the two cannot fall out of step.
 
 ## Also in the box
 
-|                              |                                                                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Your repository**          | GitHub issues and releases read straight in, and card keys are found in the commit messages people already write. Gitea and GitLab by webhook.               |
-| **Webhooks**                 | Discord, Slack or any JSON endpoint is told when a card is made, moved, finished or changed — in the Discord post or Slack thread it answers, if it has one. |
-| **Permissions, not roles**   | Granted to a team, per project, and inherited by the people in it. No hidden admin tier doing the real work.                                                 |
-| **Agents**                   | A scoped key and two endpoints — `POST /api/c/:command`, `GET /api/q/:query` — make the whole product scriptable. Every call lands in the same audit trail.  |
-| **Live boards**              | Pushed over a WebSocket, so a card somebody else moves arrives without a refresh and without polling.                                                        |
-| **Notifications**            | When something lands on you, with a link that opens the card itself.                                                                                         |
-| **An audit trail**           | Who did what, to which thing, and when — written in the same transaction as the change.                                                                      |
-| **Deleted things come back** | Deletion is a state, not a hole in the database.                                                                                                             |
-| **A work log**               | So an estimate can be compared with what the thing actually took.                                                                                            |
-| **Themes**                   | Dark, light and paper — or one you write yourself.                                                                                                           |
-| **Backup and restore**       | With a rehearsal that proves the copy comes back before you need it to.                                                                                      |
+|                              |                                                                                                                                                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Your repository**          | GitHub issues and releases read straight in, and card keys are found in the commit messages people already write. Gitea and GitLab by webhook.                                                                    |
+| **Webhooks**                 | Discord, Slack or any JSON endpoint is told when a card is made, moved, finished or changed — in the Discord post or Slack thread it answers, if it has one, and a Discord post is closed once all of it is done. |
+| **Permissions, not roles**   | Granted to a team, per project, and inherited by the people in it. No hidden admin tier doing the real work.                                                                                                      |
+| **Agents**                   | A scoped key and two endpoints — `POST /api/c/:command`, `GET /api/q/:query` — make the whole product scriptable. Every call lands in the same audit trail.                                                       |
+| **Live boards**              | Pushed over a WebSocket, so a card somebody else moves arrives without a refresh and without polling.                                                                                                             |
+| **Notifications**            | When something lands on you, with a link that opens the card itself.                                                                                                                                              |
+| **An audit trail**           | Who did what, to which thing, and when — written in the same transaction as the change.                                                                                                                           |
+| **Deleted things come back** | Deletion is a state, not a hole in the database.                                                                                                                                                                  |
+| **A work log**               | So an estimate can be compared with what the thing actually took.                                                                                                                                                 |
+| **Themes**                   | Dark, light and paper — or one you write yourself.                                                                                                                                                                |
+| **Backup and restore**       | With a rehearsal that proves the copy comes back before you need it to.                                                                                                                                           |
 
 ## Documentation
 

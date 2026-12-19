@@ -24,6 +24,7 @@ import {
 import { encryptSecret } from '../../../security/secret-box.js';
 import { authoriseWithinProject, loadProjectForWrite } from '../../projects/project-access.js';
 import type { FetchLike } from '../../scm/forge/github-app.js';
+import { readDiscordBot } from '../discord-bot.js';
 import { findWebhook, isNameTaken, loadWritableWebhook } from '../webhook-access.js';
 import { readDiscordWebhook, WebhookCheckError } from '../webhook-client.js';
 import { assertRuleFits, ruleRow } from './rule-fit.js';
@@ -42,6 +43,7 @@ interface CreateWebhookInput {
   readonly kind: WebhookKind;
   readonly url: string;
   readonly channelId: string | null;
+  readonly botToken: string | null;
   readonly enabled: boolean;
   readonly rules: readonly WebhookRule[];
 }
@@ -59,6 +61,8 @@ interface CreateWebhookInput {
  * sending a test.
  *
  * A JSON webhook is made a signing secret, returned here once and never again.
+ * A Discord webhook given a bot token has the bot checked too: that the token
+ * is a bot's, and that the bot can see the webhook's channel.
  */
 export const createWebhookHandler = defineCommandHandler({
   definition: createWebhookCommand,
@@ -79,7 +83,15 @@ export const createWebhookHandler = defineCommandHandler({
     const urlEnc = encryptSecret(url, context.environment.APP_SECRET);
     const signingSecretEnc =
       secret === null ? null : encryptSecret(secret, context.environment.APP_SECRET);
+    const botTokenEnc =
+      input.botToken === null
+        ? null
+        : encryptSecret(input.botToken, context.environment.APP_SECRET);
     const remote = await proveWebhook(context.fetch, input.kind, url);
+    const botName =
+      input.botToken === null
+        ? null
+        : await proveBot(context.fetch, { token: input.botToken, channelId: remote.channelId });
 
     const outcome = await executeCommand({
       database: context.database,
@@ -91,7 +103,7 @@ export const createWebhookHandler = defineCommandHandler({
           transaction,
           actor,
           input,
-          sealed: { urlEnc, signingSecretEnc, host: hostOf(input.kind, url) },
+          sealed: { urlEnc, signingSecretEnc, host: hostOf(input.kind, url), botTokenEnc, botName },
           remote,
         }),
     });
@@ -113,6 +125,8 @@ interface Sealed {
   readonly urlEnc: string;
   readonly signingSecretEnc: string | null;
   readonly host: string;
+  readonly botTokenEnc: string | null;
+  readonly botName: string | null;
 }
 
 interface CreateRequest {
@@ -144,6 +158,7 @@ async function createWebhook(request: CreateRequest): Promise<string> {
       projectId: project.id,
       kind: input.kind,
       channelId,
+      hasBot: sealed.botTokenEnc !== null,
       rule,
       field: `rules.${String(index)}`,
     });
@@ -185,6 +200,7 @@ async function createWebhook(request: CreateRequest): Promise<string> {
       name: input.name,
       kind: input.kind,
       host: sealed.host,
+      hasBot: sealed.botTokenEnc !== null,
       rules: input.rules.length,
     },
   });
@@ -334,6 +350,25 @@ export function hostOf(kind: WebhookKind, url: string): string {
  */
 function makeSigningSecret(): string {
   return `whsec_${randomBytes(32).toString('base64url')}`;
+}
+
+/**
+ * Asks Discord about a bot, and turns a no into words on `botToken`. Says the
+ * bot's name, which is what the settings show for it.
+ */
+export async function proveBot(
+  fetchImpl: FetchLike,
+  request: { readonly token: string; readonly channelId: string | null },
+): Promise<string> {
+  try {
+    return (await readDiscordBot(fetchImpl, request)).name;
+  } catch (error) {
+    if (error instanceof WebhookCheckError) {
+      throw new WebhookRefusedError(error.message, 'botToken');
+    }
+
+    throw error;
+  }
 }
 
 /** Asks Discord about a Discord webhook, and turns a no into words on the field. */

@@ -1,5 +1,6 @@
 import {
   createCommandSuccess,
+  ONLY_DISCORD_HAS_A_BOT,
   updateWebhookCommand,
   type CommandSuccess,
   type WebhookKind,
@@ -7,9 +8,9 @@ import {
 
 import { defineCommandHandler } from '../../../cqrs/command-registry.js';
 import { executeCommand, type CommandTransaction } from '../../../cqrs/execute-command.js';
-import type { RequestActor } from '../../../cqrs/request-context.js';
+import type { RequestActor, RequestContext } from '../../../cqrs/request-context.js';
 import { WebhookNameTakenError, WebhookRefusedError } from '../../../domain/index.js';
-import { encryptSecret } from '../../../security/secret-box.js';
+import { decryptSecret, encryptSecret } from '../../../security/secret-box.js';
 import { authoriseWithinProject } from '../../projects/project-access.js';
 import {
   findWebhook,
@@ -17,7 +18,7 @@ import {
   loadWritableWebhook,
   type WebhookPlace,
 } from '../webhook-access.js';
-import { hostOf, proveWebhook, readUrl, type RemoteWebhook } from './webhook-commands.js';
+import { hostOf, proveBot, proveWebhook, readUrl, type RemoteWebhook } from './webhook-commands.js';
 
 interface UpdateWebhookInput {
   readonly commandId: string;
@@ -25,6 +26,7 @@ interface UpdateWebhookInput {
   readonly name?: string | undefined;
   readonly url?: string | undefined;
   readonly channelId?: string | null | undefined;
+  readonly botToken?: string | null | undefined;
   readonly enabled?: boolean | undefined;
 }
 
@@ -33,6 +35,12 @@ interface NewAddress {
   readonly urlEnc: string;
   readonly host: string;
   readonly remote: RemoteWebhook;
+}
+
+/** A bot given, changed or taken away: sealed and checked before the transaction opens. */
+interface NewBot {
+  readonly botTokenEnc: string | null;
+  readonly botName: string | null;
 }
 
 /**
@@ -45,6 +53,10 @@ interface NewAddress {
  *
  * Switching a webhook off drops whatever it had waiting: a message held back
  * until it is switched on again would be about something long past.
+ *
+ * A bot token, given or changed, is checked with Discord against the channel
+ * the webhook will post in, as is the bot it has when a new URL moves it to
+ * another channel. A bot cannot be taken away while a rule closes posts with it.
  */
 export const updateWebhookHandler = defineCommandHandler({
   definition: updateWebhookCommand,
@@ -62,6 +74,10 @@ export const updateWebhookHandler = defineCommandHandler({
       throw new WebhookRefusedError('Only a Slack webhook is told its channel.', 'channelId');
     }
 
+    if (input.botToken !== undefined && place.kind !== 'discord') {
+      throw new WebhookRefusedError(ONLY_DISCORD_HAS_A_BOT, 'botToken');
+    }
+
     let address: NewAddress | null = null;
 
     if (input.url !== undefined) {
@@ -75,12 +91,14 @@ export const updateWebhookHandler = defineCommandHandler({
       };
     }
 
+    const bot = await prepareBot(context, { place, input, address });
+
     await executeCommand({
       database: context.database,
       commandName: updateWebhookCommand.name,
       commandId: input.commandId,
       actorId: actor.userId,
-      run: (transaction) => updateWebhook({ transaction, actor, place, input, address }),
+      run: (transaction) => updateWebhook({ transaction, actor, place, input, address, bot }),
     });
 
     return createCommandSuccess(input.webhookId);
@@ -93,10 +111,11 @@ interface UpdateRequest {
   readonly place: WebhookPlace;
   readonly input: UpdateWebhookInput;
   readonly address: NewAddress | null;
+  readonly bot: NewBot | null;
 }
 
 async function updateWebhook(request: UpdateRequest): Promise<void> {
-  const { transaction, actor, place, input, address } = request;
+  const { transaction, actor, place, input, address, bot } = request;
   const { database } = transaction;
   const webhook = await loadWritableWebhook(database, actor, place);
 
@@ -111,7 +130,7 @@ async function updateWebhook(request: UpdateRequest): Promise<void> {
     throw new WebhookNameTakenError(input.name);
   }
 
-  const changed = (['name', 'url', 'channelId', 'enabled'] as const).filter(
+  const changed = (['name', 'url', 'channelId', 'botToken', 'enabled'] as const).filter(
     (key) => input[key] !== undefined,
   );
 
@@ -119,16 +138,13 @@ async function updateWebhook(request: UpdateRequest): Promise<void> {
     return;
   }
 
-  const changes = {
-    ...(input.name === undefined ? {} : { name: input.name }),
-    ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-    ...(input.channelId === undefined ? {} : { channelId: input.channelId }),
-    ...(address === null ? {} : addressChanges(webhook.kind, address)),
-  };
+  if (input.botToken === null) {
+    await assertNoRuleCloses(database, webhook.id);
+  }
 
   await database
     .updateTable('webhook')
-    .set({ ...changes, updatedAt: new Date() })
+    .set({ ...changesFor(webhook.kind, { input, address, bot }), updatedAt: new Date() })
     .where('id', '=', webhook.id)
     .execute();
 
@@ -152,6 +168,97 @@ async function updateWebhook(request: UpdateRequest): Promise<void> {
       changed,
     },
   });
+}
+
+function changesFor(
+  kind: WebhookKind,
+  { input, address, bot }: Pick<UpdateRequest, 'input' | 'address' | 'bot'>,
+) {
+  return {
+    ...(input.name === undefined ? {} : { name: input.name }),
+    ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+    ...(input.channelId === undefined ? {} : { channelId: input.channelId }),
+    ...(address === null ? {} : addressChanges(kind, address)),
+    ...(bot ?? {}),
+  };
+}
+
+/**
+ * A bot that closes posts cannot be taken away from under a rule that closes
+ * them: the rule would be kept, and then quietly close nothing.
+ */
+async function assertNoRuleCloses(
+  database: CommandTransaction['database'],
+  webhookId: string,
+): Promise<void> {
+  const closing = await database
+    .selectFrom('webhookRule')
+    .select('id')
+    .where('webhookId', '=', webhookId)
+    .where('closePost', '=', true)
+    .executeTakeFirst();
+
+  if (closing !== undefined) {
+    throw new WebhookRefusedError(
+      'A rule on this webhook closes posts with this bot. Untick that on the rule first, or give the webhook a new token rather than taking this one away.',
+      'botToken',
+    );
+  }
+}
+
+/**
+ * The bot as it will be after this change, checked, or null when it does not
+ * change.
+ *
+ * A new token is checked against the channel the webhook will post in. So is
+ * the bot it already has when a new URL moves the webhook to another channel:
+ * a bot that cannot see the new one would otherwise be found out the first
+ * time it tried to close a post there.
+ */
+async function prepareBot(
+  context: RequestContext,
+  {
+    place,
+    input,
+    address,
+  }: { place: WebhookPlace; input: UpdateWebhookInput; address: NewAddress | null },
+): Promise<NewBot | null> {
+  const secret = context.environment.APP_SECRET;
+
+  if (input.botToken === null) {
+    return { botTokenEnc: null, botName: null };
+  }
+
+  if (input.botToken === undefined && address === null) {
+    return null;
+  }
+
+  const stored = await context.database
+    .selectFrom('webhook')
+    .select(['channelId', 'botTokenEnc'])
+    .where('id', '=', place.webhookId)
+    .executeTakeFirstOrThrow();
+  const channelId = address?.remote.channelId ?? stored.channelId;
+
+  if (input.botToken !== undefined) {
+    const botTokenEnc = encryptSecret(input.botToken, secret);
+
+    return {
+      botTokenEnc,
+      botName: await proveBot(context.fetch, { token: input.botToken, channelId }),
+    };
+  }
+
+  if (address === null || stored.botTokenEnc === null || channelId === stored.channelId) {
+    return null;
+  }
+
+  const token = decryptSecret(stored.botTokenEnc, secret);
+
+  return {
+    botTokenEnc: stored.botTokenEnc,
+    botName: await proveBot(context.fetch, { token, channelId }),
+  };
 }
 
 /** What a new address changes: the address, what Discord said about it, and the last failure. */

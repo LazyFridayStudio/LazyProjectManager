@@ -17,6 +17,8 @@ export const webhookRuleViewSchema = z.object({
   /** Null when the rule uses the event's default, which `defaultTemplate` gives. */
   template: z.string().nullable(),
   enabled: z.boolean(),
+  /** Whether the post is closed once everything in it is done. */
+  closePost: z.boolean(),
 });
 
 export type WebhookRuleView = z.infer<typeof webhookRuleViewSchema>;
@@ -25,7 +27,7 @@ export type WebhookRuleView = z.infer<typeof webhookRuleViewSchema>;
  * One webhook, as anybody who can open the project may read it.
  *
  * Its URL is not here and never will be, and neither is a JSON webhook's
- * signing secret. A Discord or Slack URL is all anybody needs to post as the
+ * signing secret or a Discord webhook's bot token. A Discord or Slack URL is all anybody needs to post as the
  * webhook, so a screen that could show one again would hand that to everybody
  * on the project. `host` says where it goes without saying how to get in.
  */
@@ -42,6 +44,11 @@ export const webhookViewSchema = z.object({
   channelId: z.string().nullable(),
   /** Whether it signs what it sends. True for every JSON webhook. */
   signed: z.boolean(),
+  /**
+   * The name of the Discord bot that closes its posts, as Discord gave it when
+   * the token was checked. Null when it has no bot, and so closes nothing.
+   */
+  botName: z.string().nullable(),
   createdAt: z.string(),
   /** Null until a message has gone, which is how "is this working?" is answered. */
   lastSentAt: z.string().nullable(),

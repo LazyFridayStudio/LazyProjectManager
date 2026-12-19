@@ -13,8 +13,8 @@ import { authoriseWithinProject } from '../../projects/project-access.js';
  * The webhooks a project tells about its cards, their rules, and how each is
  * doing.
  *
- * The URL and the signing secret are never read here: not selected, so not even
- * in memory on the way to being left out. A screen that could show a URL would
+ * The URL, the signing secret and the bot's token are never read here: not
+ * selected, so not even in memory on the way to being left out. A screen that could show a URL would
  * let anybody who can open the project post in the channel as the webhook.
  * Where it sends is said by its host alone.
  */
@@ -39,6 +39,7 @@ export const listWebhooksHandler = defineQueryHandler({
         'host',
         'remoteName',
         'channelId',
+        'botName',
         'createdAt',
         'lastSentAt',
         'failedAt',
@@ -81,6 +82,7 @@ interface WebhookRow {
   readonly host: string;
   readonly remoteName: string | null;
   readonly channelId: string | null;
+  readonly botName: string | null;
   readonly signed: boolean;
   readonly createdAt: Date;
   readonly lastSentAt: Date | null;
@@ -102,6 +104,7 @@ function toView(
     remoteName: webhook.remoteName,
     channelId: webhook.channelId,
     signed: webhook.signed,
+    botName: webhook.botName,
     createdAt: webhook.createdAt.toISOString(),
     lastSentAt: webhook.lastSentAt?.toISOString() ?? null,
     waiting,
@@ -124,7 +127,7 @@ async function loadRules(
 ): Promise<Map<string, WebhookRuleView[]>> {
   const rows = await database
     .selectFrom('webhookRule')
-    .select(['id', 'webhookId', 'event', 'filters', 'target', 'template', 'enabled'])
+    .select(['id', 'webhookId', 'event', 'filters', 'target', 'template', 'enabled', 'closePost'])
     .where('webhookId', 'in', [...webhookIds])
     .orderBy('position')
     .orderBy('createdAt')
@@ -144,6 +147,7 @@ async function loadRules(
       target: row.target,
       template: row.template,
       enabled: row.enabled,
+      closePost: row.closePost,
     });
     byWebhook.set(row.webhookId, rules);
   }

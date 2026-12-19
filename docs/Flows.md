@@ -398,6 +398,17 @@ sequenceDiagram
     W->>P: POST — Discord ?thread_id={post}, Slack thread_ts in the body,<br/>JSON signed with X-LPM-Signature
     alt 2xx
         W->>DB: sent; the webhook's last failure cleared
+        opt the rule closes posts, and everything in this one is done
+            W->>DB: the message marked sent first, so it is never sent again
+            W->>P: PATCH /channels/{post} {"archived": true}<br/>with the webhook's bot, X-Audit-Log-Reason naming LPM
+            alt 2xx, or already archived
+                W->>DB: closed
+            else 429 or 5xx
+                W->>DB: closing due again later, by itself
+            else 403 or 404
+                W->>DB: closing failed, and what to fix<br/>shown on the webhook
+            end
+        end
     else 429
         W->>DB: due again at retry_after,<br/>and so is everything else the webhook has waiting
     else 5xx or no answer
@@ -464,11 +475,24 @@ address. A missing or wrong `APP_SECRET` leaves messages waiting rather than
 failing them, since setting the key is the fix. The last failure is on the
 webhook until a message goes through.
 
+**A post closes after its message, never instead of it.** A Discord webhook
+can post in a forum post but not close one, so a webhook that closes posts has
+a bot, whose token is kept encrypted beside the address; the bot needs **View
+Channel** and **Manage Threads** on the forum channel. Whether a message closes
+its post is decided when it is planned, from the same count of the post's cards
+the words use, so the post closes exactly when the message says it is all done.
+Once Discord has taken the message, the delivery is marked sent before the post
+is closed, and stays pending only for closing: a close that has to wait is tried
+again by itself, and the message is never sent again. The post is archived, not
+locked, so a reply opens it again. A bot missing a permission (403) or a post
+deleted (404) is not retried, and the webhook says what to fix.
+
 > `modules/board/cards/card-finished.ts`, `outbox/tell-webhooks.ts`,
 > `modules/webhooks/deliveries/read-happening.ts`,
 > `modules/webhooks/deliveries/plan-deliveries.ts`,
 > `modules/webhooks/deliveries/send-deliveries.ts`,
 > `modules/webhooks/deliveries/record-outcome.ts`,
-> `modules/webhooks/webhook-client.ts`, `domain/webhooks/card-happening.ts`,
-> `domain/webhooks/webhook-answer.ts`, `@lpm/shared` `webhooks/webhook-message.ts`,
+> `modules/webhooks/webhook-client.ts`, `modules/webhooks/discord-bot.ts`,
+> `domain/webhooks/card-happening.ts`, `domain/webhooks/webhook-answer.ts`,
+> `domain/webhooks/close-answer.ts`, `@lpm/shared` `webhooks/webhook-message.ts`,
 > `worker/run-outbox-loop.ts`
