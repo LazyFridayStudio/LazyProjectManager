@@ -5,6 +5,7 @@ import {
   CARD_TYPES,
   type MilestonePlanView,
   type Milestone,
+  type ProjectBurndownView,
   type ProjectDashboardView,
   type ProjectSection,
 } from '@lpm/shared';
@@ -36,8 +37,12 @@ export function DashboardScreen({ slug }: { slug: string }): React.JSX.Element {
   // thing with its own screen, and a milestone rollup written twice is two
   // rollups that disagree.
   const plan = useMilestonePlan(slug);
+  // Asked beside the other two rather than once the burndown block is drawn,
+  // so the line arrives with the screen instead of pushing it down a moment
+  // later. Failing it loses the line and nothing else.
+  const burndown = useBurndown(slug);
 
-  if (dashboard.isPending || plan.isPending) {
+  if (dashboard.isPending || plan.isPending || burndown.isPending) {
     return <LoadingProject slug={slug} active="dashboard" />;
   }
 
@@ -69,6 +74,7 @@ export function DashboardScreen({ slug }: { slug: string }): React.JSX.Element {
       view={dashboard.data}
       plan={plan.data ?? null}
       refusal={refused ? describeFailure(plan.error) : null}
+      burndown={burndown.data}
       slug={slug}
     />
   );
@@ -78,12 +84,15 @@ function Dashboard({
   view,
   plan,
   refusal,
+  burndown,
   slug,
 }: {
   view: ProjectDashboardView;
   /** Null when this person may not see it, which is what `refusal` says. */
   plan: MilestonePlanView | null;
   refusal: string | null;
+  /** Undefined when it could not be read, which draws the burndown without its line. */
+  burndown: ProjectBurndownView | undefined;
   slug: string;
 }): React.JSX.Element {
   const { work, pipeline, budget, project } = view;
@@ -178,7 +187,7 @@ function Dashboard({
                 title="Milestone burndown"
                 meta={active === null ? undefined : describeDaysLeft(active)}
               >
-                <Burndown work={work} active={active} slug={slug} />
+                <Burndown work={work} active={active} burndown={burndown} slug={slug} />
               </Block>
             )}
           </div>
@@ -302,11 +311,13 @@ function Spend({
 function Burndown({
   work,
   active,
+  burndown,
   slug,
 }: {
   work: ProjectDashboardView['work'];
   /** The running milestone, when there is one. Its points are the ones that matter. */
   active: Milestone | null;
+  burndown: ProjectBurndownView | undefined;
   slug: string;
 }): React.JSX.Element {
   // A burndown of the whole project is a number that only ever goes up as the
@@ -335,7 +346,11 @@ function Burndown({
             value={`${String(Math.round((closed / total) * 100))}%`}
             note={`of ${String(total)} points closed${active === null ? '' : ` on ${active.name}`}`}
           />
-          <BurndownLine slug={slug} closed={closed} total={total} />
+          <ProgressGauge
+            share={closed / total}
+            label={`${String(closed)} of ${String(total)} points closed`}
+          />
+          <BurndownLine burndown={burndown} />
         </>
       )}
 
@@ -363,35 +378,20 @@ function Burndown({
 }
 
 /**
- * The points left, as a line over the days so far.
+ * The points left, as a line over the days, under the gauge saying where they
+ * stand today.
  *
- * The share closed until there is a line to draw: on a milestone's first day
- * there is one point, and before the days have arrived there are none. The
- * same gauge, rather than a gap, so the block does not change shape when the
- * second day comes.
+ * Only once there are two days to draw it across: on a milestone's first there
+ * is one point, and the gauge already says where that leaves it.
  */
 function BurndownLine({
-  slug,
-  closed,
-  total,
+  burndown,
 }: {
-  slug: string;
-  closed: number;
-  total: number;
-}): React.JSX.Element {
-  const burndown = useBurndown(slug);
-  const days = burndown.data?.days ?? [];
+  burndown: ProjectBurndownView | undefined;
+}): React.JSX.Element | null {
+  if (burndown === undefined || burndown.days.length < 2) return null;
 
-  if (days.length < 2) {
-    return (
-      <ProgressGauge
-        share={closed / total}
-        label={`${String(closed)} of ${String(total)} points closed`}
-      />
-    );
-  }
-
-  return <BurndownChart days={days} />;
+  return <BurndownChart burndown={burndown} />;
 }
 
 function Headline({
