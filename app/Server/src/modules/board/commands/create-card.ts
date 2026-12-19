@@ -11,7 +11,11 @@ import { requireActor, type RequestActor } from '../../../cqrs/request-context.j
 import { assertListHasRoom } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { assertPeopleAreOnTheProject } from '../../projects/project-people.js';
-import { loadUsableCardType } from '../card-types/card-type-access.js';
+import {
+  cardTypeIdAsked,
+  loadUsableCardType,
+  type CardTypeAsked,
+} from '../card-types/card-type-access.js';
 import { allocateCardKey } from '../cards/card-keys.js';
 import { countOpenCards, loadListInProject, loadWritableProject } from '../cards/card-access.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
@@ -23,6 +27,8 @@ interface CreateCardInput {
   title: string;
   /** Absent for the project's default type. */
   cardTypeId?: string | null;
+  /** The type by prefix or name, for callers that name it the old way. */
+  type?: string;
   priority?: CardPriority | null;
   points?: number | null;
   estimateMinutes?: number | null;
@@ -90,7 +96,7 @@ async function createCard(request: CreateCardRequest): Promise<{ cardId: string 
     isAdvisory: project.wipIsAdvisory,
   });
 
-  const { cardType, cardKey } = await keyCardAs(transaction, project, input.cardTypeId);
+  const { cardType, cardKey } = await keyCardAs(transaction, project, input);
 
   // The same rule an edit is held to: a card is never created already given to
   // somebody who could not open it.
@@ -146,16 +152,17 @@ async function createCard(request: CreateCardRequest): Promise<{ cardId: string 
  * The type a new card is, and the key it is given under that type's prefix.
  *
  * No type named means the project's default; a retired one is refused, since
- * retiring a type is what stops new cards being made as it.
+ * retiring a type is what stops new cards being made as it. A type named by word
+ * is read as the one it names, as `cardTypeIdAsked` says.
  */
 async function keyCardAs(
   transaction: CommandTransaction,
   project: { readonly projectId: string; readonly projectCode: string },
-  cardTypeId: string | null | undefined,
+  asked: CardTypeAsked,
 ): Promise<{ cardType: { id: string }; cardKey: string }> {
   const cardType = await loadUsableCardType(transaction.database, {
     projectId: project.projectId,
-    cardTypeId,
+    cardTypeId: await cardTypeIdAsked(transaction.database, project.projectId, asked),
   });
   const cardKey = await allocateCardKey({
     database: transaction.database,

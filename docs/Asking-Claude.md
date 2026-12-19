@@ -320,6 +320,11 @@ made as it or changed to it. That refusal is a 422 on `cardTypeId`, so pick a
 type with `"retired": false`. The prefix only names keys still to be made:
 changing a card's type, or a type's prefix, never changes a key already given.
 
+A caller written before types were the project's own can still send `"type"`
+with a word instead of `cardTypeId`: `bug`, `art`, or any type's prefix or name,
+ignoring case. A word that names no type is a 404 rather than the default, and
+`cardTypeId` wins when both are sent. New callers should use the id.
+
 Shaping the types is `board.createCardType`, `board.updateCardType`,
 `board.moveCardType`, `board.retireCardType` (`retired: true` or `false`),
 `board.makeCardTypeDefault` and `board.deleteCardType`. A type that still has

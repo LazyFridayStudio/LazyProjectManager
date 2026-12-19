@@ -11,7 +11,7 @@ import { requireActor, type RequestActor } from '../../../cqrs/request-context.j
 import type { MembershipRole } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { assertPeopleAreOnTheProject } from '../../projects/project-people.js';
-import { loadUsableCardType } from '../card-types/card-type-access.js';
+import { cardTypeIdAsked, loadUsableCardType } from '../card-types/card-type-access.js';
 import { loadWritableCard, type WritableCard } from '../cards/card-access.js';
 
 interface UpdateCardInput {
@@ -19,6 +19,8 @@ interface UpdateCardInput {
   cardId: string;
   title?: string;
   cardTypeId?: string;
+  /** The type by prefix or name, for callers that name it the old way. */
+  type?: string;
   priority?: CardPriority | null;
   points?: number | null;
   estimateMinutes?: number | null;
@@ -94,12 +96,17 @@ interface UpdateCardRequest {
 }
 
 async function applyUpdate(request: UpdateCardRequest): Promise<void> {
-  const { transaction, input, actor } = request;
+  const { transaction, actor } = request;
 
   const card = await loadWritableCard(
     { database: transaction.database, actor, role: request.role },
-    input.cardId,
+    request.input.cardId,
   );
+  const input: UpdateCardInput = {
+    ...request.input,
+    cardTypeId:
+      (await cardTypeIdAsked(transaction.database, card.projectId, request.input)) ?? undefined,
+  };
 
   const patch = buildPatch(input);
   const changedFields = Object.keys(patch);

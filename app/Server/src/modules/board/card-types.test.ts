@@ -620,4 +620,61 @@ describe('GIVEN a project that starts with the four card types', () => {
       expect(response.statusCode).toBe(404);
     });
   });
+
+  describe('WHEN a caller names a type by word, the way cards were typed before', () => {
+    async function makeCardTyped(title: string, fields: Record<string, unknown>) {
+      return command('board.createCard', { projectId, listId: backlogId, title, ...fields });
+    }
+
+    it('THEN `bug` makes a bug, and its key takes the Bug prefix', async () => {
+      const response = await makeCardTyped('Smoke renders through walls', { type: 'bug' });
+
+      expect(response.statusCode).toBe(200);
+
+      const card = await readCard(response.json<{ id: string }>().id);
+
+      expect(card.type.name).toBe('Bug');
+      expect(card.cardKey).toMatch(/-BUG-\d+$/);
+    });
+
+    it('THEN a word finds a type by its name when no prefix matches', async () => {
+      await makeType({ name: 'Story', prefix: 'STRY' });
+
+      const response = await makeCardTyped('The ferry crossing', { type: 'Story' });
+
+      expect((await readCard(response.json<{ id: string }>().id)).type.name).toBe('Story');
+    });
+
+    it('THEN an id sent beside a word is the one that counts', async () => {
+      const art = await typeNamed('Art');
+      const response = await makeCardTyped('Glaze the kiln door', {
+        cardTypeId: art.id,
+        type: 'bug',
+      });
+
+      expect((await readCard(response.json<{ id: string }>().id)).type.name).toBe('Art');
+    });
+
+    it('THEN an edit by word changes the type and leaves the key alone', async () => {
+      const card = await makeCard('Write the firing schedule');
+
+      const response = await command('board.updateCard', { cardId: card.id, type: 'art' });
+
+      expect(response.statusCode).toBe(200);
+
+      const after = await readCard(card.id);
+
+      expect(after.type.name).toBe('Art');
+      expect(after.cardKey).toBe(card.cardKey);
+    });
+
+    it('THEN a word that names no type is refused, and no card is made', async () => {
+      const before = (await readBoard()).lists.flatMap((list) => list.cards).length;
+
+      const response = await makeCardTyped('An epic', { type: 'epic' });
+
+      expect(response.statusCode).toBe(404);
+      expect((await readBoard()).lists.flatMap((list) => list.cards)).toHaveLength(before);
+    });
+  });
 });

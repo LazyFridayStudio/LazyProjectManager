@@ -59,6 +59,53 @@ export async function loadUsableCardType(
   return { id: type.id, name: type.name, prefix: type.prefix };
 }
 
+/** How a command names the type it wants: by id, by word, or not at all. */
+export interface CardTypeAsked {
+  readonly cardTypeId?: string | null;
+  /** The type's prefix or name, as cards were typed before a project named its own. */
+  readonly type?: string;
+}
+
+/**
+ * The id of the type a command asked for, reading a word as the type it names.
+ *
+ * The id wins when both are sent. A word is matched against the project's
+ * prefixes first and then its names, ignoring case, so `bug` finds the Bug type
+ * whether or not its prefix is still BUG. A word that names no type is refused
+ * rather than read as the default: a bug quietly filed as a task is the mistake
+ * keeping the word is there to prevent. Retired types are found here and refused
+ * by `loadUsableCardType`, like an id would be.
+ */
+export async function cardTypeIdAsked(
+  database: Reader,
+  projectId: string,
+  asked: CardTypeAsked,
+): Promise<string | null | undefined> {
+  if (asked.cardTypeId !== undefined && asked.cardTypeId !== null) {
+    return asked.cardTypeId;
+  }
+
+  if (asked.type === undefined) {
+    return asked.cardTypeId;
+  }
+
+  const word = asked.type.trim().toLowerCase();
+  const types = await database
+    .selectFrom('cardType')
+    .select(['id', 'prefix', 'name'])
+    .where('projectId', '=', projectId)
+    .execute();
+  const named =
+    types.find((type) => type.prefix.toLowerCase() === word) ??
+    types.find((type) => type.name.toLowerCase() === word);
+
+  if (named === undefined) {
+    throw new CardTypeNotFoundError();
+  }
+
+  return named.id;
+}
+
 /** A type the caller may reshape, with what a change to it needs to check. */
 export interface WritableCardType {
   readonly accountId: string;
