@@ -4,6 +4,11 @@ import { Redis } from 'ioredis';
 import { createServer } from './server/create-server.js';
 import { ObjectStore } from './storage/index.js';
 import { readEnvironment, type Environment } from './server/environment.js';
+import {
+  startWorkerInProcess,
+  type RunningWorker,
+  type WorkerSettings,
+} from './worker/run-worker.js';
 
 /**
  * Process entrypoint.
@@ -36,10 +41,36 @@ async function startApi(): Promise<void> {
 
   const server = await createServer({ environment, database, redis, storage });
 
-  closeConnectionsOnShutdown({ server: () => server.close(), database, redis });
+  // After the migrations, so the worker never asks for a table that is not
+  // there yet, which is what a worker starting beside the API used to do.
+  const worker = environment.RUN_WORKER ? startWorkerInProcess(workerSettings(environment)) : null;
+
+  closeConnectionsOnShutdown({ server: () => server.close(), database, redis, worker });
 
   await server.listen({ host: environment.HOST, port: environment.PORT });
   server.log.info(`${environment.SERVER_NAME} listening on ${describeOrigin(environment)}`);
+
+  if (worker !== null) {
+    server.log.info('Outbox worker running inside the app.');
+  }
+}
+
+function workerSettings(environment: Environment): WorkerSettings {
+  return {
+    databaseUrl: environment.DATABASE_URL,
+    redisUrl: environment.REDIS_URL,
+    storage: {
+      endpoint: environment.S3_ENDPOINT,
+      bucket: environment.S3_BUCKET,
+      accessKey: environment.S3_ACCESS_KEY,
+      secretKey: environment.S3_SECRET_KEY,
+      forcePathStyle: environment.S3_FORCE_PATH_STYLE,
+    },
+    appSecret: environment.APP_SECRET,
+    baseUrl: environment.BASE_URL.replace(/\/+$/, ''),
+    pollIntervalMs: environment.OUTBOX_POLL_INTERVAL_MS,
+    heartbeatFile: environment.WORKER_HEARTBEAT_FILE,
+  };
 }
 
 function describeOrigin(environment: Environment): string {
@@ -70,6 +101,8 @@ interface ShutdownTargets {
   readonly server: () => Promise<void>;
   readonly database: Database;
   readonly redis: Redis;
+  /** The worker running inside the app, if it is. */
+  readonly worker: RunningWorker | null;
 }
 
 /**
@@ -89,8 +122,9 @@ function closeConnectionsOnShutdown(targets: ShutdownTargets): void {
     alreadyClosing = true;
     process.stdout.write(`\nReceived ${signal}, shutting down.\n`);
 
-    void targets
-      .server()
+    // The worker finishes the pass it is in while the server finishes its
+    // requests: both before Docker's ten seconds are up.
+    void Promise.all([targets.server(), targets.worker?.stop()])
       .then(() => targets.database.destroy())
       .then(() => {
         targets.redis.disconnect();

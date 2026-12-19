@@ -45,9 +45,15 @@ fi
 
 printf 'Restoring from %s\n' "$source_directory"
 
-# Nothing may be writing while this happens.
+# Nothing may be writing while this happens. The app runs the worker itself;
+# a compose file with a worker of its own as well has that one stopped too. One
+# at a time, because `stop app worker` on a compose file with no worker fails as
+# a whole and would leave the app running underneath the restore.
 printf '  stopping the app ... '
-compose stop app worker > /dev/null 2>&1 || true
+compose stop app > /dev/null
+if compose --profile app config --services | grep -qx worker; then
+  compose stop worker > /dev/null
+fi
 printf 'done\n'
 
 # `--clean --if-exists` drops what it is about to recreate, so this is a

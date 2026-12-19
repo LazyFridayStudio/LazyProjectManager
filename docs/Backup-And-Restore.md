@@ -85,7 +85,7 @@ It says what it is about to replace and stops. Add `--yes` when you mean it:
 sh scripts/restore.sh ./backups/2026-08-19T12-00-00Z --yes
 ```
 
-It stops the app and the worker first — restoring underneath a running server
+It stops the app first, and a worker of its own if the compose file has one — restoring underneath a running server
 leaves it holding rows that no longer exist — then replaces the database and
 mirrors the objects back, removing any that were created after the backup. Then
 it starts the app again, which runs any pending migrations on the way up.

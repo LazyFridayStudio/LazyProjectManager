@@ -26,6 +26,13 @@ import { describe, expect, it } from 'vitest';
  * a delivery from a repository was stored and never read, thumbnails were never
  * made, and a second tab never heard that the first had changed anything. This
  * file compared the settings and never thought to compare the services.
+ *
+ * Then it happened again on an install nobody had re-downloaded. Its compose
+ * file came from before the worker, and the fix was only in a newer compose
+ * file, which an upgrade (`pull`, then `up`) never fetches. Six weeks of
+ * webhooks and thumbnails silently did not happen. So the worker is the image's
+ * now: the app runs it, and the guarantee below is about the image rather than
+ * about any compose file, which an install is free to keep for ever.
  */
 const root = new URL('../../../../', import.meta.url);
 
@@ -71,19 +78,28 @@ describe('GIVEN the compose file a release ships with', () => {
       const developmentServices = readServiceNames('docker/compose.yml');
       // The fake forge is a workbench, not a service: it answers as a repository
       // and takes anybody's word for everything, which is fine on a laptop and
-      // nowhere else.
+      // nowhere else. The development stack runs the worker on its own as well,
+      // so `worker.js` stays exercised; an install has the app's.
       const missing = [...developmentServices].filter(
-        (name) => name !== 'fake-forge' && !shippedServices.has(name),
+        (name) => name !== 'fake-forge' && name !== 'worker' && !shippedServices.has(name),
       );
 
       expect(missing).toEqual([]);
     });
 
-    it('THEN the worker is one of them, because a release shipped without one', () => {
-      // Spelled out as well as compared, for the reason the settings below are.
-      // Without it a delivery is stored and never read, and a card never hears
-      // about the commit that named it.
-      expect(readServiceNames('docker/install/compose.yml')).toContain('worker');
+    it('THEN the image runs the worker itself, so an install has one whatever its compose file says', () => {
+      // Spelled out, for the reason the settings below are. Without a worker a
+      // delivery is stored and never read, no webhook is told anything, and a
+      // card never hears about the commit that named it.
+      const dockerfile = readFileSync(fileURLToPath(new URL('docker/Dockerfile', root)), 'utf8');
+
+      expect(dockerfile).toMatch(/^ENV RUN_WORKER=true$/mu);
+    });
+
+    it('THEN neither compose file switches the worker in the app off', () => {
+      // The one way an install could lose it again: a compose file that says no.
+      expect(shipped).not.toContain('RUN_WORKER');
+      expect(development).not.toContain('RUN_WORKER');
     });
 
     it('THEN the setting that was missing is named, so this cannot silently pass', () => {

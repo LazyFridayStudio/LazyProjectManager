@@ -99,6 +99,27 @@ const environmentSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+
+  /**
+   * Run the outbox worker inside this process, beside the API.
+   *
+   * On in the image, so an install has a worker whatever its compose file says:
+   * one that predates the worker, or was never told about it, gets one by
+   * pulling the new image. The worker sends webhooks, makes thumbnails, tells a
+   * second tab what changed, and syncs issues on the half hour; without one,
+   * all of that silently never happens. Off by default everywhere else, as
+   * migrations are, because a developer or a test run starts its own.
+   */
+  RUN_WORKER: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  /** How long the worker waits after an empty pass before looking again. */
+  OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(500),
+
+  /** Where the worker says it is still going round. */
+  WORKER_HEARTBEAT_FILE: z.string().min(1).default('/tmp/lpm-worker-heartbeat'),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;

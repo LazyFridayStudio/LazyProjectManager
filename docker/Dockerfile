@@ -49,6 +49,9 @@ ENV PORT=3000
 ENV WEB_ROOT=/app/web
 # A fresh install has an empty database; upgrading brings the schema forward.
 ENV RUN_MIGRATIONS_ON_BOOT=true
+# The app runs the outbox worker itself, so an install has one whatever its
+# compose file says. A compose file never has to change for an upgrade.
+ENV RUN_WORKER=true
 
 WORKDIR /app
 

@@ -25,20 +25,19 @@ this before putting it on a network.
 
 ## Upgrade
 
-Download the new release's zip and copy its `compose.yml` over the one in **this
-folder**, keeping your `.env`. Then:
+Set `LPM_VERSION` in `.env` to the new version, then, in **this folder**:
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-`pull` fetches the images the `compose.yml` here names, so a new release's
-images only arrive with its `compose.yml` — the other services are pinned there,
-not only the app. Stay in this folder: Docker names the data volumes after it,
-and the same install unzipped somewhere else starts with empty ones.
+That is all. Your `compose.yml` never has to change, however old it is:
+migrations run when the app starts, and the app runs the worker itself, so
+anything a new release needs comes in the image. A release's `compose.yml` is
+for new installs.
 
-Migrations run when the app container starts, so there is no separate step. Pin
-a specific version by setting `LPM_VERSION` in `.env`.
+Stay in this folder: Docker names the data volumes after it, and the same
+install unzipped somewhere else starts with empty ones.
 
 ## Behind a Cloudflare tunnel
 
@@ -62,11 +61,15 @@ configure.
 
 | Service    | What it does                                                     | Reachable from              |
 | ---------- | ---------------------------------------------------------------- | --------------------------- |
-| `app`      | The API and the web UI, together                                 | your network, on `APP_PORT` |
-| `worker`   | Live updates, thumbnails, and syncing a connected repository     | inside the stack only       |
+| `app`      | The API, the web UI and the worker, together                     | your network, on `APP_PORT` |
 | `postgres` | Everything except files                                          | inside the stack only       |
 | `redis`    | Carries live updates from the worker to the app, and rate limits | inside the stack only       |
 | `minio`    | File and asset storage                                           | inside the stack only       |
+
+The worker is what sends webhooks, makes thumbnails, tells a second tab what
+changed and syncs a connected repository. A `compose.yml` from 1.0 to 1.10 runs
+it as a `worker` service of its own as well; that is fine, and the two share the
+work.
 
 Only the app is published to your network. Everything else is reachable only from
 inside the compose network.

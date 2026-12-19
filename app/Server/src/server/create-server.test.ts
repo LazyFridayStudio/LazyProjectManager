@@ -260,6 +260,11 @@ describe('GIVEN the environment a server boots from', () => {
       expect(testEnvironment.RUN_MIGRATIONS_ON_BOOT).toBe(false);
     });
 
+    it('THEN the app runs no worker of its own outside the container, where one is started apart', () => {
+      expect(testEnvironment.RUN_WORKER).toBe(false);
+      expect(testEnvironment.OUTBOX_POLL_INTERVAL_MS).toBe(500);
+    });
+
     it('THEN no web root is set, because Vite serves the client in development', () => {
       expect(testEnvironment.WEB_ROOT).toBeUndefined();
     });
