@@ -69,7 +69,12 @@ export async function planWebhookDeliveries(
     return 0;
   }
 
-  const rules = await readRules(database, { projectId, accountId: event.accountId, webhookEvent });
+  const rules = await readRules(database, {
+    projectId,
+    accountId: event.accountId,
+    webhookEvent,
+    occurredAt: event.occurredAt,
+  });
 
   if (rules.length === 0) {
     return 0;
@@ -104,9 +109,19 @@ export async function planWebhookDeliveries(
   return planned;
 }
 
+/**
+ * The rules switched on for this kind of event that were there when it happened.
+ *
+ * A rule hears what happens after it is made and nothing from before. The
+ * worker reads events in the order they happened, whenever it gets to them, and
+ * the rules it finds are today's. A worker that was not running for six weeks
+ * comes back to six weeks of events, and without this a rule made this morning
+ * would tell a channel about every card made or finished in all that time, as
+ * if it were news. Both times are the database's own clock, so they compare.
+ */
 async function readRules(
   database: Database,
-  request: { projectId: string; accountId: string; webhookEvent: WebhookEvent },
+  request: { projectId: string; accountId: string; webhookEvent: WebhookEvent; occurredAt: Date },
 ): Promise<RuleRow[]> {
   const rows = await database
     .selectFrom('webhookRule')
@@ -127,6 +142,7 @@ async function readRules(
     .where('webhook.enabled', '=', true)
     .where('webhookRule.enabled', '=', true)
     .where('webhookRule.event', '=', request.webhookEvent)
+    .where('webhookRule.createdAt', '<=', request.occurredAt)
     .orderBy('webhook.createdAt')
     .orderBy('webhookRule.position')
     .execute();
