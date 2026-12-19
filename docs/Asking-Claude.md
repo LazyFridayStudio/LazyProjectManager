@@ -297,6 +297,29 @@ agent starts holding neither: a 403 naming one of them means the agent's
 permission group needs it allowed, which is a person's decision in Permissions,
 not something to work around.
 
+## Finding a card by what it says
+
+`board.view` and `board.taskList` take `search`, the same box the Tasks screen
+has. It matches a card whose title or description contains the text, ignoring
+case, or whose key is the text or ends with it after a dash — so `31` finds
+`DRCH-ART-31` and not `ART-131` or `ART-310`. A legend stays when a card under it
+matches. Up to 100 characters.
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/board.view?slug=saltmarsh&search=31" | jq '.data.lists[].cards[].cardKey'
+```
+
+A searched board still gives each list's `count` as every open card on it,
+because that is what the work-in-progress limit counts; only `cards` narrows.
+`board.taskList` adds `total`, every card on the board, beside the rows that
+matched. It also combines with `boardId`.
+
+A card synced with a GitHub issue carries it in `board.cardDetail` as
+`externalIssue` (`ref`, the issue number, and `url`). It is `null` for a card
+that was never synced, and for every card once the project is no longer
+connected to GitHub.
+
 ## Working an asset in tabs
 
 An asset is in one of three phases — `pre_dev`, `dev`, `production` — and its
@@ -334,6 +357,25 @@ tells somebody on the project, and `#[KEY](card:<id>)` or `#[KEY](asset:<id>)`
 names a card or another asset. It needs its own permission, `asset.comment`,
 which every group that allows commenting on a card was given when it arrived.
 An archived project takes no comments.
+
+## Whether a milestone is on pace
+
+`projects.burndown` is the dashboard's burndown as numbers: the points left at
+the end of every day of the running milestone, from its first day to today,
+each beside `idealPoints` — where an even pace from the first day's total down
+to nothing on the ship date would have it. More left than the pace is behind.
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/projects.burndown?slug=saltmarsh" | jq '.data.milestone, .data.days[-1]'
+```
+
+`milestone` says which one it is. When none is running it is null, and the days
+are the whole project's last thirty with `idealPoints` null, because there is no
+date to keep pace with. It is null as well for an agent allowed the dashboard
+(`dashboard.view`) and not the release plan (`milestone.view`), so check it
+before reading the line as a milestone's. Only cards with points count: a card
+nobody has sized is left out rather than read as nothing.
 
 ## Finding anything else
 

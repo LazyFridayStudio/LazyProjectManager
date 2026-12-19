@@ -135,6 +135,22 @@ export const cardWorkflowListSchema = z.object({
   color: z.string(),
 });
 
+/**
+ * The GitHub issue a card is kept in step with.
+ *
+ * The one the card is synced with, which is not the same as anything in
+ * `scmActivity`: those are commits and pull requests that mention the card, and
+ * this is the issue that is the card on the other side.
+ */
+export const externalIssueSchema = z.object({
+  /** `41`, as the issue is spoken about. Drawn as `#41`. */
+  ref: z.string(),
+  /** The issue on GitHub, to open in a new tab. */
+  url: z.string(),
+});
+
+export type ExternalIssue = z.infer<typeof externalIssueSchema>;
+
 export const cardDetailViewSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
@@ -187,6 +203,14 @@ export const cardDetailViewSchema = z.object({
   links: z.array(cardLinkSchema),
   /** What the repository has said about it, newest first. */
   scmActivity: z.array(cardScmActivitySchema),
+  /**
+   * The GitHub issue this card is synced with, or null.
+   *
+   * Null for a card that has never been an issue, and for every card once the
+   * project has no GitHub connection: a link left over from a repository
+   * somebody disconnected points at work this board no longer follows.
+   */
+  externalIssue: externalIssueSchema.nullable(),
   /** The assets this card is about. */
   assetLinks: z.array(cardAssetLinkSchema),
   /** Every list on the card's own board, in order, so it can be moved along it. */

@@ -50,6 +50,7 @@ import { useDeleteCategory } from '../../logic/assets/use-delete-category.js';
 import { NewAssetCategoryDialog } from './NewAssetCategoryDialog.js';
 import { NewAssetDialog } from './NewAssetDialog.js';
 import { AssetTemplatesDialog } from './AssetTemplatesDialog.js';
+import { ProgressGauge } from '../charts/ProgressGauge.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import {
@@ -765,22 +766,27 @@ function Spend({
   const overBudget = category.estimatedMinor > category.budgetMinor;
 
   return (
-    <span className={styles.spend}>
+    <div className={styles.spend}>
       <span>
         {formatMoney(category.estimatedMinor, currency)} /{' '}
         {formatMoney(category.budgetMinor, currency)}
       </span>
-      <span className={styles.bar}>
-        <span
-          className={styles.barFill}
-          style={{ width: `${String(share)}%` }}
-          data-over={overBudget}
+      <div className={styles.bar}>
+        {/* The library's own over-budget colour, the warning amber, rather than
+            the gauge's red: here it sits on every category heading, and a red
+            on each of them would read as eight things broken. */}
+        <ProgressGauge
+          share={share / 100}
+          tone={overBudget ? 'var(--color-warn)' : 'var(--category-color)'}
+          label={`${category.name}: ${formatMoney(category.estimatedMinor, currency)} of ${formatMoney(category.budgetMinor, currency)}`}
+          thickness={8}
+          notches={20}
         />
-      </span>
+      </div>
       <span className={styles.share} data-over={overBudget}>
         {String(share)}%
       </span>
-    </span>
+    </div>
   );
 }
 

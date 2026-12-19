@@ -217,7 +217,7 @@ describe('GIVEN the migration set', () => {
         '0064-the-overview-is-built-from-blocks',
         '0065-one-block-of-each-kind',
         '0066-a-project-has-many-boards',
-        '0068-an-asset-can-be-commented-on',
+        '0067-an-asset-can-be-commented-on',
       ]);
       expect(provided).toEqual(names);
     });
@@ -295,7 +295,7 @@ describe('GIVEN the migration set', () => {
         '0064-the-overview-is-built-from-blocks',
         '0065-one-block-of-each-kind',
         '0066-a-project-has-many-boards',
-        '0068-an-asset-can-be-commented-on',
+        '0067-an-asset-can-be-commented-on',
       ]);
     });
   });

@@ -1,0 +1,92 @@
+/*
+ * bklit's colour names, said in this app's tokens.
+ *
+ * bklit paints through shadcn's custom properties — `--chart-1`, `--foreground`,
+ * `--border` — and this app has none of them. Declaring them here rather than
+ * on `:root` keeps them out of everything that is not a chart: a `--border` on
+ * the whole page is a name some later stylesheet would pick up by accident.
+ *
+ * Every one is a token, so a chart follows the theme the way the rest of the
+ * screen does and nothing in here has to know which theme it is in.
+ */
+.root {
+  --chart-1: var(--color-accent);
+  --chart-2: var(--color-secondary);
+  --chart-3: var(--color-ok);
+  --chart-4: var(--color-warn);
+  --chart-5: var(--color-tertiary);
+  --chart-background: var(--color-neutral-200);
+  --chart-foreground: var(--color-text);
+  --chart-foreground-muted: var(--color-text-muted);
+  --chart-label: var(--color-text-faint);
+  --chart-grid: var(--color-hairline);
+  --chart-crosshair: var(--color-text-dim);
+  --chart-line-primary: var(--color-accent);
+  --chart-line-secondary: var(--color-text-dim);
+  --chart-indicator-color: var(--color-accent);
+  --chart-indicator-secondary-color: var(--color-text-dim);
+  --chart-tooltip-background: var(--color-surface);
+  --chart-tooltip-foreground: var(--color-text);
+  --chart-tooltip-muted: var(--color-text-muted);
+  --chart-pill-background: var(--color-text);
+  --chart-pill-foreground: var(--color-bg);
+  --chart-muted: var(--color-hairline);
+  --chart-marker-background: var(--color-surface);
+  --chart-marker-border: var(--color-divider);
+  --chart-marker-foreground: var(--color-text);
+  --chart-marker-badge-background: var(--color-accent);
+  --chart-marker-badge-foreground: var(--color-text-on-accent);
+  --chart-segment-background: var(--color-hairline);
+  --chart-segment-line: var(--color-text-dim);
+  --chart-brush-border: var(--color-divider);
+  --foreground: var(--color-text);
+  --muted-foreground: var(--color-text-muted);
+  --border: var(--color-divider);
+
+  display: block;
+  min-width: 0;
+}
+
+/* A bar in a row of text: as wide as the row gives it, and no wider. */
+.gauge {
+  flex: 1;
+}
+
+/*
+ * The burndown's plot.
+ *
+ * A height of its own rather than an aspect ratio: the block beside it is as
+ * tall as its rows, and a chart that grew with the column's width would push
+ * the rows under it off the bottom of a wide screen.
+ */
+.burndown {
+  height: 180px;
+}
+
+/* The key to the two lines, in the micro labels the blocks' rows already use. */
+.legend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-muted);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendSwatch {
+  width: 12px;
+  height: 2px;
+  flex: none;
+  background: var(--legend-color);
+}
+
+.legendSwatch[data-dashed='true'] {
+  background: repeating-linear-gradient(to right, var(--legend-color) 0 4px, transparent 4px 7px);
+}

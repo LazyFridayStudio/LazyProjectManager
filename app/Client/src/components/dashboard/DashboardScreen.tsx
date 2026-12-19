@@ -5,17 +5,21 @@ import {
   CARD_TYPES,
   type MilestonePlanView,
   type Milestone,
+  type ProjectBurndownView,
   type ProjectDashboardView,
   type ProjectSection,
 } from '@lpm/shared';
 
 import { describeFailure, isNotPermitted } from '../../api/failure-messages.js';
+import { BurndownChart } from '../charts/BurndownChart.js';
+import { ProgressGauge } from '../charts/ProgressGauge.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { ReleasePlan } from '../milestones/ReleasePlan.js';
 import { useMilestonePlan } from '../../logic/milestones/use-milestones.js';
 import { formatMoney } from '../../logic/projects/format-project-values.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
+import { useBurndown } from '../../logic/dashboard/use-burndown.js';
 import { useDashboard } from '../../logic/dashboard/use-dashboard.js';
 import { useWorkspace } from '../../logic/shell/use-workspace.js';
 import styles from './DashboardScreen.module.css';
@@ -33,8 +37,12 @@ export function DashboardScreen({ slug }: { slug: string }): React.JSX.Element {
   // thing with its own screen, and a milestone rollup written twice is two
   // rollups that disagree.
   const plan = useMilestonePlan(slug);
+  // Asked beside the other two rather than once the burndown block is drawn,
+  // so the line arrives with the screen instead of pushing it down a moment
+  // later. Failing it loses the line and nothing else.
+  const burndown = useBurndown(slug);
 
-  if (dashboard.isPending || plan.isPending) {
+  if (dashboard.isPending || plan.isPending || burndown.isPending) {
     return <LoadingProject slug={slug} active="dashboard" />;
   }
 
@@ -66,6 +74,7 @@ export function DashboardScreen({ slug }: { slug: string }): React.JSX.Element {
       view={dashboard.data}
       plan={plan.data ?? null}
       refusal={refused ? describeFailure(plan.error) : null}
+      burndown={burndown.data}
       slug={slug}
     />
   );
@@ -75,12 +84,15 @@ function Dashboard({
   view,
   plan,
   refusal,
+  burndown,
   slug,
 }: {
   view: ProjectDashboardView;
   /** Null when this person may not see it, which is what `refusal` says. */
   plan: MilestonePlanView | null;
   refusal: string | null;
+  /** Undefined when it could not be read, which draws the burndown without its line. */
+  burndown: ProjectBurndownView | undefined;
   slug: string;
 }): React.JSX.Element {
   const { work, pipeline, budget, project } = view;
@@ -175,7 +187,7 @@ function Dashboard({
                 title="Milestone burndown"
                 meta={active === null ? undefined : describeDaysLeft(active)}
               >
-                <Burndown work={work} active={active} slug={slug} />
+                <Burndown work={work} active={active} burndown={burndown} slug={slug} />
               </Block>
             )}
           </div>
@@ -210,7 +222,12 @@ function Pipeline({ pipeline }: { pipeline: ProjectDashboardView['pipeline'] }):
         {ASSET_PHASES.map((phase) => (
           <div key={phase} className={styles.stage}>
             <span className={styles.stageName}>{describeAssetPhase(phase)}</span>
-            <Bar share={pipeline.byPhase[phase] / pipeline.total} phase={phase} />
+            <ProgressGauge
+              share={pipeline.byPhase[phase] / pipeline.total}
+              tone={`var(--color-phase-${phase})`}
+              label={`${describeAssetPhase(phase)}: ${String(pipeline.byPhase[phase])} of ${String(pipeline.total)} assets`}
+              thickness={10}
+            />
             <span className={styles.stageCount}>{String(pipeline.byPhase[phase])}</span>
           </div>
         ))}
@@ -271,7 +288,11 @@ function Spend({
         value={formatMoney(budget.estimatedMinor, currency)}
         note={`of ${formatMoney(budget.budgetMinor, currency)}`}
       />
-      <Bar share={share} over={share > 1} />
+      <ProgressGauge
+        share={share}
+        over={share > 1}
+        label={`${formatMoney(budget.estimatedMinor, currency)} estimated of ${formatMoney(budget.budgetMinor, currency)}`}
+      />
       <ul className={styles.rows}>
         <Row label="Committed" value={formatMoney(budget.committedMinor, currency)} tint="firm" />
         <Row label="Open commitments" value={formatMoney(open, currency)} tint="soft" />
@@ -290,11 +311,13 @@ function Spend({
 function Burndown({
   work,
   active,
+  burndown,
   slug,
 }: {
   work: ProjectDashboardView['work'];
   /** The running milestone, when there is one. Its points are the ones that matter. */
   active: Milestone | null;
+  burndown: ProjectBurndownView | undefined;
   slug: string;
 }): React.JSX.Element {
   // A burndown of the whole project is a number that only ever goes up as the
@@ -323,7 +346,11 @@ function Burndown({
             value={`${String(Math.round((closed / total) * 100))}%`}
             note={`of ${String(total)} points closed${active === null ? '' : ` on ${active.name}`}`}
           />
-          <Bar share={closed / total} />
+          <ProgressGauge
+            share={closed / total}
+            label={`${String(closed)} of ${String(total)} points closed`}
+          />
+          <BurndownLine burndown={burndown} />
         </>
       )}
 
@@ -348,6 +375,23 @@ function Burndown({
       )}
     </>
   );
+}
+
+/**
+ * The points left, as a line over the days, under the gauge saying where they
+ * stand today.
+ *
+ * Only once there are two days to draw it across: on a milestone's first there
+ * is one point, and the gauge already says where that leaves it.
+ */
+function BurndownLine({
+  burndown,
+}: {
+  burndown: ProjectBurndownView | undefined;
+}): React.JSX.Element | null {
+  if (burndown === undefined || burndown.days.length < 2) return null;
+
+  return <BurndownChart burndown={burndown} />;
 }
 
 function Headline({
@@ -438,27 +482,6 @@ function Block({
       </div>
       {children}
     </section>
-  );
-}
-
-function Bar({
-  share,
-  over = false,
-  phase,
-}: {
-  share: number;
-  over?: boolean;
-  phase?: string;
-}): React.JSX.Element {
-  return (
-    <span className={styles.bar}>
-      <span
-        className={styles.barFill}
-        style={{ width: `${String(Math.min(100, Math.round(share * 100)))}%` }}
-        data-over={over}
-        data-phase={phase}
-      />
-    </span>
   );
 }
 

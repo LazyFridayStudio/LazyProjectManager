@@ -18,6 +18,7 @@ import { LauncherScreen } from './components/projects/LauncherScreen.js';
 import { ProjectSettingsScreen } from './components/projects/ProjectSettingsScreen.js';
 import { TimelineScreen } from './components/timeline/TimelineScreen.js';
 import { useBoardToOpen } from './logic/board/use-board-choice.js';
+import { readTaskSearch, type TasksAddressSearch } from './logic/board/task-search.js';
 
 /**
  * The signed-in app's routes.
@@ -118,21 +119,28 @@ const boardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$slug/tasks',
   component: BoardRoute,
-  validateSearch: (search: Record<string, unknown>): { card?: string; board?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { card?: string } & TasksAddressSearch => ({
     ...(typeof search.card === 'string' ? { card: search.card } : {}),
-    ...chosenBoardIn(search),
+    ...tasksAddressIn(search),
   }),
 });
 
 /**
- * `?board=`: which of the project's boards to show.
+ * `?board=`: which of the project's boards to show, and `?search=`: what it is
+ * searched for.
  *
- * Unlike `?card=` it stays in the address, because it is what is on the screen:
- * a link to the QOL sprint opens the QOL sprint. Without one, the board this
- * person last looked at in the project opens, and failing that the main board.
+ * Unlike `?card=` both stay in the address, because both are what is on the
+ * screen: a link to the QOL sprint opens the QOL sprint, and a link to it
+ * searched for `crane` opens it searched. Without a board, the one this person
+ * last looked at in the project opens, and failing that the main board.
  */
-function chosenBoardIn(search: Record<string, unknown>): { board?: string } {
-  return typeof search.board === 'string' ? { board: search.board } : {};
+function tasksAddressIn(search: Record<string, unknown>): TasksAddressSearch {
+  const searched = readTaskSearch(search.search);
+
+  return {
+    ...(typeof search.board === 'string' ? { board: search.board } : {}),
+    ...(searched === '' ? {} : { search: searched }),
+  };
 }
 
 /*
@@ -146,7 +154,7 @@ const taskListRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$slug/tasks/all',
   component: TaskListRoute,
-  validateSearch: chosenBoardIn,
+  validateSearch: tasksAddressIn,
 });
 
 /*
@@ -200,8 +208,7 @@ function DashboardRoute(): React.JSX.Element {
 
 function BoardRoute(): React.JSX.Element {
   const { slug } = boardRoute.useParams();
-  const { board } = boardRoute.useSearch();
-  const address = useBoardToOpen(slug, board);
+  const address = useBoardToOpen(slug, boardRoute.useSearch());
   const isOff = useSectionIsOff(slug, 'board');
 
   if (isOff) {
@@ -213,8 +220,7 @@ function BoardRoute(): React.JSX.Element {
 
 function TaskListRoute(): React.JSX.Element {
   const { slug } = taskListRoute.useParams();
-  const { board } = taskListRoute.useSearch();
-  const address = useBoardToOpen(slug, board);
+  const address = useBoardToOpen(slug, taskListRoute.useSearch());
   const isOff = useSectionIsOff(slug, 'board');
 
   if (isOff) {

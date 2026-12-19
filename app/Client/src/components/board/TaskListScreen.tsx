@@ -11,13 +11,15 @@ import {
   NO_FILTERS,
   type TaskFilters,
 } from '../../logic/board/task-filters.js';
+import { isNarrowed } from '../../logic/board/task-search.js';
 import { peopleOnTheList, someRowIsUnassigned } from '../../logic/board/board-people.js';
 import type { BoardAddress } from '../../logic/board/board-address.js';
 import { FiltersButton } from './FiltersButton.js';
 import { BoardAndView } from './BoardPicker.js';
 import { HeaderRule } from './BoardScreen.js';
-import { useRemembersBoard } from '../../logic/board/use-board-choice.js';
+import { useRemembersBoard, useShowsSearch } from '../../logic/board/use-board-choice.js';
 import { TaskFilterPanel } from './TaskFilterPanel.js';
+import { TaskSearchBox } from './TaskSearchBox.js';
 import {
   nextSort,
   sortTasks,
@@ -65,10 +67,10 @@ export function TaskListScreen({ address }: { address: BoardAddress }): React.JS
     );
   }
 
-  return <TaskList view={tasks.data} />;
+  return <TaskList view={tasks.data} search={address.search} />;
 }
 
-function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
+function TaskList({ view, search }: { view: TaskListView; search: string }): React.JSX.Element {
   /** The milestone the list is narrowed to, or every one of them. */
   const [milestoneId, setMilestoneId] = useState<string | null>(null);
   /** What the list is narrowed to, and whether the panel is open. */
@@ -88,6 +90,8 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
     view.lists.map((list) => list.name),
   );
   const finished = view.rows.filter((row) => row.closed).length;
+  const narrowed = isNarrowed(filters, search);
+  const showSearch = useShowsSearch(view.project.slug, 'list', view.boardId);
 
   useRemembersBoard(view.project.slug, view.boardId);
 
@@ -98,13 +102,13 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
           title="Tasks"
           facts={
             <>
-              {/* The count follows the filter, and says so: a number over a
-                  narrowed list that counted everything would be answering a
-                  question nobody asked. */}
+              {/* The count follows the filter and the search, and says so: a
+                  number over a narrowed list that counted everything would be
+                  answering a question nobody asked. Out of every card on the
+                  board, which the rows cannot say once a search has left some
+                  of them out. */}
               <span>
-                {isFiltering(filters)
-                  ? `${String(shown.length)} of ${String(view.rows.length)}`
-                  : view.rows.length}{' '}
+                {narrowed ? `${String(shown.length)} of ${String(view.total)}` : view.rows.length}{' '}
                 cards
               </span>
               <span>{finished} finished</span>
@@ -113,8 +117,9 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
           }
           actions={
             <>
-              <BoardAndView view={view} active="list" />
+              <BoardAndView view={view} active="list" search={search} />
               <HeaderRule />
+              <TaskSearchBox asked={search} onSettle={showSearch} />
               <FiltersButton
                 isOpen={isFilterShown}
                 chosen={countFilters(filters)}
@@ -163,7 +168,7 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
               here yet." under a narrowed list is a lie about the project. */}
           {shown.length === 0 && (
             <p className={styles.message}>
-              {isFiltering(filters) ? 'Nothing here matches.' : 'Nothing here yet.'}
+              {narrowed ? 'Nothing here matches.' : 'Nothing here yet.'}
             </p>
           )}
         </div>

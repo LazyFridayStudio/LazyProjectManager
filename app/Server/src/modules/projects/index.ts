@@ -17,6 +17,7 @@ export { projectPeopleHandler } from './queries/project-people.js';
 export { projectWorkspaceHandler } from './queries/project-workspace.js';
 
 export { projectDashboardHandler } from './queries/project-dashboard.js';
+export { projectBurndownHandler } from './queries/project-burndown.js';
 
 export { projectTimelineHandler } from './queries/project-timeline.js';
 

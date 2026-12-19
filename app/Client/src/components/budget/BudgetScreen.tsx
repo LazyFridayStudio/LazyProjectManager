@@ -3,6 +3,7 @@ import { ScreenHeader } from '../shell/ScreenHeader.js';
 import type { BudgetCategory, ProjectBudgetView } from '@lpm/shared';
 
 import { describeFailure } from '../../api/failure-messages.js';
+import { ProgressGauge } from '../charts/ProgressGauge.js';
 import { formatMoney } from '../../logic/projects/format-project-values.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
@@ -191,17 +192,20 @@ function Row({
         {category.budgetMinor === null ? '—' : formatMoney(category.budgetMinor, currency)}
       </span>
 
-      <span className={styles.burn} role="cell">
-        <span className={styles.track}>
-          <span
-            className={styles.fill}
-            style={{
-              width: `${String(shareOf(category))}%`,
-              background: over ? 'var(--color-danger)' : category.color,
-            }}
-          />
-        </span>
-      </span>
+      <div className={styles.burn} role="cell">
+        <ProgressGauge
+          share={shareOf(category) / 100}
+          over={over}
+          tone={category.color}
+          label={
+            category.budgetMinor === null
+              ? `${category.name}: no budget set`
+              : `${category.name}: ${formatMoney(category.estimatedMinor, currency)} of ${formatMoney(category.budgetMinor, currency)}`
+          }
+          thickness={10}
+          notches={30}
+        />
+      </div>
 
       <span className={styles.share} role="cell" data-over={over}>
         {category.budgetMinor === null
