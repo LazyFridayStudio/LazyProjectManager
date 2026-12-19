@@ -119,7 +119,12 @@ const layerImportBoundaries = [
   {
     // The one file the animation library is imported into, so everything that
     // moves takes its timing and its reduced-motion check from the same place.
-    files: ['app/Client/src/components/ui/motion.ts'],
+    // `ChartRoot` is the other: it puts the same reduced-motion check around
+    // the vendored charts, which do their own tweening (see below).
+    files: [
+      'app/Client/src/components/ui/motion.ts',
+      'app/Client/src/components/charts/ChartRoot.tsx',
+    ],
     rules: {
       'no-restricted-imports': ['error', { patterns: [clientTalksThroughTheContract] }],
     },
@@ -270,6 +275,46 @@ export default defineConfig(
     rules: {
       'max-lines-per-function': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+
+  {
+    /*
+     * bklit's chart source, vendored rather than written here.
+     *
+     * It is held to the rules that catch a bug — the unsafe-* family, floating
+     * promises, `any`, the layer boundary — and not to this repository's naming
+     * and style, because rewriting someone else's twelve thousand lines into
+     * our idiom would cost the one thing vendoring buys: being able to diff it
+     * against the next release.
+     *
+     * It is also the one place outside `components/ui/motion.ts` that imports
+     * the animation library. bklit animates through it throughout, asks
+     * `useReducedMotion` itself, and `components/charts/ChartRoot.tsx` puts a
+     * `MotionConfig` around every chart so nothing in here can tween for
+     * somebody who asked it not to.
+     */
+    files: ['app/Client/src/components/charts/bklit/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [clientTalksThroughTheContract] }],
+      'id-length': 'off',
+      'max-lines-per-function': 'off',
+      'max-params': 'off',
+      'max-depth': 'off',
+      complexity: 'off',
+      '@typescript-eslint/naming-convention': 'off',
+      '@typescript-eslint/restrict-template-expressions': 'off',
+      '@typescript-eslint/restrict-plus-operands': 'off',
+      '@typescript-eslint/no-unnecessary-condition': 'off',
+      '@typescript-eslint/prefer-nullish-coalescing': 'off',
+      '@typescript-eslint/prefer-optional-chain': 'off',
+      '@typescript-eslint/non-nullable-type-assertion-style': 'off',
+      '@typescript-eslint/no-confusing-void-expression': 'off',
+      '@typescript-eslint/no-unnecessary-type-arguments': 'off',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
+      '@typescript-eslint/no-unnecessary-type-parameters': 'off',
+      '@typescript-eslint/no-redundant-type-constituents': 'off',
+      '@typescript-eslint/no-deprecated': 'off',
     },
   },
 

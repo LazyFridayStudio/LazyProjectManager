@@ -10,12 +10,15 @@ import {
 } from '@lpm/shared';
 
 import { describeFailure, isNotPermitted } from '../../api/failure-messages.js';
+import { BurndownChart } from '../charts/BurndownChart.js';
+import { ProgressGauge } from '../charts/ProgressGauge.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { ReleasePlan } from '../milestones/ReleasePlan.js';
 import { useMilestonePlan } from '../../logic/milestones/use-milestones.js';
 import { formatMoney } from '../../logic/projects/format-project-values.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
+import { useBurndown } from '../../logic/dashboard/use-burndown.js';
 import { useDashboard } from '../../logic/dashboard/use-dashboard.js';
 import { useWorkspace } from '../../logic/shell/use-workspace.js';
 import styles from './DashboardScreen.module.css';
@@ -210,7 +213,12 @@ function Pipeline({ pipeline }: { pipeline: ProjectDashboardView['pipeline'] }):
         {ASSET_PHASES.map((phase) => (
           <div key={phase} className={styles.stage}>
             <span className={styles.stageName}>{describeAssetPhase(phase)}</span>
-            <Bar share={pipeline.byPhase[phase] / pipeline.total} phase={phase} />
+            <ProgressGauge
+              share={pipeline.byPhase[phase] / pipeline.total}
+              tone={`var(--color-phase-${phase})`}
+              label={`${describeAssetPhase(phase)}: ${String(pipeline.byPhase[phase])} of ${String(pipeline.total)} assets`}
+              thickness={10}
+            />
             <span className={styles.stageCount}>{String(pipeline.byPhase[phase])}</span>
           </div>
         ))}
@@ -271,7 +279,11 @@ function Spend({
         value={formatMoney(budget.estimatedMinor, currency)}
         note={`of ${formatMoney(budget.budgetMinor, currency)}`}
       />
-      <Bar share={share} over={share > 1} />
+      <ProgressGauge
+        share={share}
+        over={share > 1}
+        label={`${formatMoney(budget.estimatedMinor, currency)} estimated of ${formatMoney(budget.budgetMinor, currency)}`}
+      />
       <ul className={styles.rows}>
         <Row label="Committed" value={formatMoney(budget.committedMinor, currency)} tint="firm" />
         <Row label="Open commitments" value={formatMoney(open, currency)} tint="soft" />
@@ -323,7 +335,7 @@ function Burndown({
             value={`${String(Math.round((closed / total) * 100))}%`}
             note={`of ${String(total)} points closed${active === null ? '' : ` on ${active.name}`}`}
           />
-          <Bar share={closed / total} />
+          <BurndownLine slug={slug} closed={closed} total={total} />
         </>
       )}
 
@@ -348,6 +360,38 @@ function Burndown({
       )}
     </>
   );
+}
+
+/**
+ * The points left, as a line over the days so far.
+ *
+ * The share closed until there is a line to draw: on a milestone's first day
+ * there is one point, and before the days have arrived there are none. The
+ * same gauge, rather than a gap, so the block does not change shape when the
+ * second day comes.
+ */
+function BurndownLine({
+  slug,
+  closed,
+  total,
+}: {
+  slug: string;
+  closed: number;
+  total: number;
+}): React.JSX.Element {
+  const burndown = useBurndown(slug);
+  const days = burndown.data?.days ?? [];
+
+  if (days.length < 2) {
+    return (
+      <ProgressGauge
+        share={closed / total}
+        label={`${String(closed)} of ${String(total)} points closed`}
+      />
+    );
+  }
+
+  return <BurndownChart days={days} />;
 }
 
 function Headline({
@@ -438,27 +482,6 @@ function Block({
       </div>
       {children}
     </section>
-  );
-}
-
-function Bar({
-  share,
-  over = false,
-  phase,
-}: {
-  share: number;
-  over?: boolean;
-  phase?: string;
-}): React.JSX.Element {
-  return (
-    <span className={styles.bar}>
-      <span
-        className={styles.barFill}
-        style={{ width: `${String(Math.min(100, Math.round(share * 100)))}%` }}
-        data-over={over}
-        data-phase={phase}
-      />
-    </span>
   );
 }
 

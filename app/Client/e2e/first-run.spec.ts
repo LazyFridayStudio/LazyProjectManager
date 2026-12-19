@@ -3716,6 +3716,14 @@ test.describe.serial('a studio setting up for the first time', () => {
     await expect(page.getByRole('region', { name: 'Budget burn' })).toBeVisible();
     await expect(page.getByText('Not permitted to milestone.view.')).toBeVisible();
 
+    // Each phase is a gauge, and a gauge is drawn for the eye: what it counts is
+    // said in words, or a screen reader hears three unlabelled pictures.
+    await expect(
+      page
+        .getByRole('region', { name: 'Asset pipeline' })
+        .getByRole('meter', { name: /^Pre-dev: \d+ of \d+ assets$/ }),
+    ).toBeVisible();
+
     // And the same door, in the second place it was drawn: the burndown block
     // linked to a board she cannot open.
     await expect(page.getByRole('link', { name: /Open task board/ })).toHaveCount(0);
