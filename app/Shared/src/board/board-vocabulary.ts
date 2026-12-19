@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { CardSequencePrefix } from '../projects/project-vocabulary.js';
 import { SCM_PROVIDERS } from '../scm/scm-vocabulary.js';
 
 /**
@@ -28,39 +27,6 @@ export const CARD_SOURCES = ['hand', ...SCM_PROVIDERS] as const;
 export type CardSource = (typeof CARD_SOURCES)[number];
 
 export const cardSourceSchema = z.enum(CARD_SOURCES);
-
-/**
- * The four kinds of card. They match the ticket prefixes `card_sequence` issues,
- * so a key says what it is: `EXMP-ART-208` is art.
- */
-export const CARD_TYPES = ['art', 'task', 'bug', 'build'] as const;
-
-export type CardType = (typeof CARD_TYPES)[number];
-
-export const cardTypeSchema = z.enum(CARD_TYPES);
-
-const CARD_TYPE_LABELS: Readonly<Record<CardType, string>> = {
-  art: 'Art',
-  task: 'Task',
-  bug: 'Bug',
-  build: 'Build',
-};
-
-export function describeCardType(cardType: CardType): string {
-  return CARD_TYPE_LABELS[cardType];
-}
-
-/** The prefix a card of this type takes in its key, and its counter row. */
-const CARD_TYPE_PREFIXES: Readonly<Record<CardType, CardSequencePrefix>> = {
-  art: 'ART',
-  task: 'TASK',
-  bug: 'BUG',
-  build: 'BUILD',
-};
-
-export function getPrefixForCardType(cardType: CardType): CardSequencePrefix {
-  return CARD_TYPE_PREFIXES[cardType];
-}
 
 /** Ordered most to least urgent, which is the order a filter offers them in. */
 export const CARD_PRIORITIES = ['highest', 'high', 'medium', 'low'] as const;

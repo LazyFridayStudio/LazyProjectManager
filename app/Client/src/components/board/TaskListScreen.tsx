@@ -1,4 +1,4 @@
-import { describeCardType, type TaskListView, type TaskRow } from '@lpm/shared';
+import type { TaskListView, TaskRow } from '@lpm/shared';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { useState } from 'react';
 
@@ -145,6 +145,7 @@ function TaskList({ view }: { view: TaskListView }): React.JSX.Element {
             filters={filters}
             people={peopleOnTheList(view)}
             hasUnassigned={someRowIsUnassigned(view)}
+            projectSlug={view.project.slug}
             onChange={setFilters}
           />
         )}
@@ -362,7 +363,7 @@ function TaskRowCells({ row, onOpen }: { row: TaskRow; onOpen: () => void }): Re
           {row.cardKey}
         </button>
       </td>
-      <td className={styles.type}>{describeCardType(row.type)}</td>
+      <td className={styles.type}>{row.type.name}</td>
       <td className={styles.summaryCell}>{row.title}</td>
       <td>
         <span

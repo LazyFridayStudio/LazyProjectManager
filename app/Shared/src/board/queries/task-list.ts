@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { defineQuery } from '../../envelope/query-definition.js';
 import { projectSlugSchema } from '../../projects/project-vocabulary.js';
-import { cardPrioritySchema, cardTypeSchema } from '../board-vocabulary.js';
+import { cardPrioritySchema } from '../board-vocabulary.js';
+import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
 import {
   boardChoiceSchema,
   boardSummarySchema,
@@ -31,7 +32,7 @@ export const MAXIMUM_TASKS_LISTED = 500;
 export const taskRowSchema = z.object({
   id: z.string().uuid(),
   cardKey: z.string(),
-  type: cardTypeSchema,
+  type: cardTypeSummarySchema,
   title: z.string(),
   /** The list it sits on, which is what its status is. */
   listName: z.string(),

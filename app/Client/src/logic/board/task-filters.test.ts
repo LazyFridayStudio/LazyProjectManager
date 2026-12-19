@@ -17,6 +17,10 @@ import {
 const MY_ID = '00000000-0000-4000-8000-000000000001';
 const THEIR_ID = '00000000-0000-4000-8000-000000000002';
 
+const TASK = { id: '00000000-0000-4000-8000-0000000000c1', name: 'Task', color: '#63aeeb' };
+const BUG = { id: '00000000-0000-4000-8000-0000000000c2', name: 'Bug', color: '#eb7d73' };
+const ART = { id: '00000000-0000-4000-8000-0000000000c3', name: 'Art', color: '#eda363' };
+
 function filters(over: Partial<TaskFilters> = {}): TaskFilters {
   return { ...NO_FILTERS, ...over };
 }
@@ -25,7 +29,7 @@ function chip(over: Partial<CardChip> = {}): CardChip {
   return {
     id: '00000000-0000-4000-8000-00000000000a',
     cardKey: 'BLOK-TASK-1',
-    type: 'task',
+    type: TASK,
     title: 'Chunk streaming',
     priority: null,
     points: null,
@@ -45,7 +49,7 @@ function gathered(over: Partial<CardChip['gathers'][number]> = {}): CardChip['ga
   return {
     id: '00000000-0000-4000-8000-00000000000b',
     cardKey: 'BLOK-TASK-2',
-    type: 'task',
+    type: TASK,
     title: 'Greedy meshing',
     closed: false,
     assigneeId: null,
@@ -138,7 +142,7 @@ describe('GIVEN a board being narrowed', () => {
 
   describe('WHEN a row of the task list is judged', () => {
     const row = {
-      type: 'bug',
+      type: BUG,
       priority: 'high',
       blocked: true,
       closed: false,
@@ -148,29 +152,35 @@ describe('GIVEN a board being narrowed', () => {
     } as TaskRow;
 
     it('THEN it follows the same rules the board does', () => {
-      expect(taskRowMatches(row, filters({ types: ['bug'] }))).toBe(true);
-      expect(taskRowMatches(row, filters({ types: ['art'] }))).toBe(false);
+      expect(taskRowMatches(row, filters({ types: [BUG.id] }))).toBe(true);
+      expect(taskRowMatches(row, filters({ types: [ART.id] }))).toBe(false);
       expect(taskRowMatches(row, filters({ priorities: ['high'] }))).toBe(true);
       expect(taskRowMatches(row, filters({ blocked: true }))).toBe(true);
       expect(taskRowMatches(row, filters({ overBudget: true }))).toBe(true);
       expect(taskRowMatches(row, filters({ assignees: [THEIR_ID] }))).toBe(false);
     });
 
+    it('THEN a type is matched by its id, so a renamed type stays chosen', () => {
+      const renamed = { ...row, type: { ...BUG, name: 'Defect' } };
+
+      expect(taskRowMatches(renamed, filters({ types: [BUG.id] }))).toBe(true);
+    });
+
     it('THEN every chosen thing has to hold, not just one of them', () => {
-      expect(taskRowMatches(row, filters({ types: ['bug'], assignees: [THEIR_ID] }))).toBe(false);
+      expect(taskRowMatches(row, filters({ types: [BUG.id], assignees: [THEIR_ID] }))).toBe(false);
     });
   });
 
   describe('WHEN chips are pressed', () => {
     it('THEN pressing one that is on takes it off', () => {
-      expect(toggle(['art'], 'art')).toEqual([]);
-      expect(toggle([], 'art')).toEqual(['art']);
+      expect(toggle([ART.id], ART.id)).toEqual([]);
+      expect(toggle([], ART.id)).toEqual([ART.id]);
     });
 
     it('THEN the summary counts every separate thing asked for', () => {
-      expect(countFilters(filters({ assignees: [MY_ID], types: ['bug'], completed: 'hide' }))).toBe(
-        3,
-      );
+      expect(
+        countFilters(filters({ assignees: [MY_ID], types: [BUG.id], completed: 'hide' })),
+      ).toBe(3);
     });
   });
 });

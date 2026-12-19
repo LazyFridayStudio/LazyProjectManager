@@ -1,8 +1,10 @@
 import type { Database } from '@lpm/database';
-import type { CardType, ScmProvider } from '@lpm/shared';
+import type { ScmProvider } from '@lpm/shared';
 
 import { executeCommand, type CommandTransaction } from '../../../cqrs/execute-command.js';
 import {
+  cardTypeForIssue,
+  CardTypeNotFoundError,
   closingStampFor,
   isDomainError,
   ProjectArchivedError,
@@ -23,6 +25,10 @@ import {
   type BoardList,
   type ProjectBoard,
 } from '../cards/board-ends.js';
+import {
+  readCardTypesForIssues,
+  type CardTypeForIssueRow,
+} from '../card-types/card-type-access.js';
 import { allocateCardKey } from '../cards/card-keys.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
 import { claimTheSync, releaseTheSync, releaseTheSyncAsFailed } from './claim-the-sync.js';
@@ -408,6 +414,7 @@ interface LinkedCard {
 
 async function reconcile({ transaction, project, provider, found }: Reconcile): Promise<PushPlan> {
   const ends = await readBoardEnds(transaction, project.id);
+  const types = await readCardTypesForIssues(transaction.database, project.id);
   const linked = await readLinkedCards(transaction, project.id);
   const dismissed = await readDismissedIssues(transaction, project.id);
   const labelled: LabelledIssue[] = [];
@@ -450,7 +457,7 @@ async function reconcile({ transaction, project, provider, found }: Reconcile): 
         continue;
       }
 
-      listId = await addCard({ transaction, project, provider, issue, ends });
+      listId = await addCard({ transaction, project, provider, issue, ends, types });
       added += 1;
     } else {
       const outcome = await settle({ transaction, issue, card, ends });
@@ -575,6 +582,8 @@ interface CardWrite {
   readonly provider: ScmProvider;
   readonly issue: ForgeIssue;
   readonly ends: BoardEnds;
+  /** The project's card types in its order, read once for the whole sync. */
+  readonly types: readonly CardTypeForIssueRow[];
 }
 
 /**
@@ -595,9 +604,10 @@ async function addCard({
   provider,
   issue,
   ends,
+  types,
 }: CardWrite): Promise<string> {
   const listId = issue.isClosed ? ends.finished : ends.arriving;
-  const type = readCardType(issue.labels);
+  const type = readCardType(issue.labels, types);
 
   const card = await transaction.database
     .insertInto('card')
@@ -609,11 +619,11 @@ async function addCard({
         database: transaction.database,
         projectId: project.id,
         projectCode: project.code,
-        cardType: type,
+        prefix: type.prefix,
       }),
       title: issue.title,
       description: issue.body,
-      type,
+      cardTypeId: type.id,
       // Nobody here reported it. Naming whoever pressed the button would put
       // their face on a hundred cards they have never read.
       reporterId: null,
@@ -647,7 +657,7 @@ async function addCard({
     aggregateType: 'card',
     aggregateId: card.id,
     name: 'board.cardCreated',
-    payload: { projectId: project.id, listId, type, source: provider },
+    payload: { projectId: project.id, listId, cardTypeId: type.id, source: provider },
   });
 
   return listId;
@@ -800,10 +810,22 @@ async function pushBack({
 /**
  * What kind of card an issue becomes.
  *
- * A label saying bug is the one signal a forge gives that maps onto anything
- * here, and studios do use it. Everything else is a task, which is what a card
- * with no other information is.
+ * The type whose label it carries, which out of the box is Bug for `bug`, the
+ * one signal studios actually use. Anything else is the project's default type,
+ * which is what a card with no other information is. `cardTypeForIssue` is the
+ * rule; this only hands back the row it chose.
  */
-function readCardType(labels: readonly string[]): CardType {
-  return labels.some((label) => label.toLowerCase() === 'bug') ? 'bug' : 'task';
+function readCardType(
+  labels: readonly string[],
+  types: readonly CardTypeForIssueRow[],
+): CardTypeForIssueRow {
+  const chosen = cardTypeForIssue(labels, types);
+  const type = types.find((each) => each.id === chosen);
+
+  if (type === undefined) {
+    // Every project has a default, so this is a project nothing can be made in.
+    throw new CardTypeNotFoundError();
+  }
+
+  return type;
 }

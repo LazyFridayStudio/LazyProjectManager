@@ -1,9 +1,8 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { describeCardType, type CardChip, type GatheredCard } from '@lpm/shared';
+import type { CardChip, GatheredCard } from '@lpm/shared';
 import { useState } from 'react';
 
-import { getColorForCardType } from '../../tokens/card-type-colors.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import { ChevronIcon, usePresence } from '../ui/index.js';
 import styles from './LegendChipTile.module.css';
@@ -136,12 +135,12 @@ function Gathered({
       <button
         type="button"
         className={styles.gathered}
-        style={{ '--type-color': getColorForCardType(card.type) } as React.CSSProperties}
+        style={{ '--type-color': card.type.color } as React.CSSProperties}
         onClick={() => {
           onOpen(card.id);
         }}
       >
-        <span className={styles.typeDot} aria-hidden title={describeCardType(card.type)} />
+        <span className={styles.typeDot} aria-hidden title={card.type.name} />
         <span className={styles.gatheredKey}>{card.cardKey}</span>
         <span className={joinClassNames(styles.gatheredTitle, card.closed && styles.gatheredDone)}>
           {card.title}

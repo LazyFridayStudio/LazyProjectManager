@@ -120,7 +120,6 @@ describe('GIVEN a project whose work lands in a repository', () => {
         projectId,
         listId: list.id,
         title: 'Harbour crane retopo',
-        type: 'art',
       })
     ).json<{ id: string }>().id;
   });

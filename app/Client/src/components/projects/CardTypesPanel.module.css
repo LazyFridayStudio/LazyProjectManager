@@ -1,0 +1,26 @@
+/* The same mark a chip on the board carries, so a type reads the same here. */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--type-color, var(--color-text-faint));
+}
+
+.name {
+  font-weight: 600;
+}
+
+/* Still listed, because a card is still one; quieter, because nothing new is. */
+.retiredName {
+  font-weight: 600;
+  color: var(--color-text-faint);
+  text-decoration: line-through;
+}
+
+.facts {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}

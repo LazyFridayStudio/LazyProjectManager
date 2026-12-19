@@ -429,7 +429,6 @@ describe('GIVEN an install with a team and a project', () => {
         projectId,
         listId,
         title: 'Crane retopo',
-        type: 'task',
       });
       const cardId = card.json<{ id: string }>().id;
 
@@ -522,7 +521,7 @@ describe('GIVEN an install with a team and a project', () => {
 
       const card = await command(
         'board.createCard',
-        { projectId, listId, title: 'Crane retopo', type: 'task' },
+        { projectId, listId, title: 'Crane retopo' },
         miraCookie,
       );
 

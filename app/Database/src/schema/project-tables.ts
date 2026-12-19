@@ -1,4 +1,4 @@
-import type { CardSequencePrefix, ProjectPhase } from '@lpm/shared';
+import type { ProjectPhase } from '@lpm/shared';
 import type { ColumnType, Generated } from 'kysely';
 
 /**
@@ -124,7 +124,7 @@ export interface ProjectTeamTable {
  */
 export interface CardSequenceTable {
   projectId: string;
-  prefix: CardSequencePrefix;
+  prefix: string;
   lastValue: Generated<number>;
 }
 

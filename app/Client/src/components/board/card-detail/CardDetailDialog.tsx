@@ -1,14 +1,7 @@
-import {
-  CARD_PRIORITIES,
-  CARD_TYPES,
-  describeCardPriority,
-  describeCardType,
-  type CardDetailView,
-} from '@lpm/shared';
+import { CARD_PRIORITIES, describeCardPriority, type CardDetailView } from '@lpm/shared';
 
 import { describeFailure, readFieldProblems } from '../../../api/failure-messages.js';
 import { joinClassNames } from '../../../lib/join-class-names.js';
-import { getColorForCardType } from '../../../tokens/card-type-colors.js';
 import {
   Button,
   ButtonIcon,
@@ -21,6 +14,8 @@ import {
   useModalDialog,
 } from '../../ui/index.js';
 import { useMilestonePlan } from '../../../logic/milestones/use-milestones.js';
+import { cardTypeOptions } from '../../../logic/board/card-type-options.js';
+import { useCardTypes } from '../../../logic/board/use-card-types.js';
 import { PersonPicker } from '../../projects/index.js';
 import { formatTimeAgo } from '../../../logic/projects/format-project-values.js';
 import { useRef, useState } from 'react';
@@ -37,11 +32,6 @@ import {
   type CardForm,
   type FieldEvent,
 } from '../../../logic/board/card-detail/use-card-form.js';
-
-const TYPE_OPTIONS = CARD_TYPES.map((cardType) => ({
-  value: cardType,
-  label: describeCardType(cardType),
-}));
 
 const PRIORITY_OPTIONS = [
   { value: '', label: '— none' },
@@ -157,7 +147,7 @@ function CardForm({
     >
       <div
         className={styles.head}
-        style={{ '--type-color': getColorForCardType(card.type) } as React.CSSProperties}
+        style={{ '--type-color': card.type.color } as React.CSSProperties}
       >
         <span className={styles.typeDot} aria-hidden />
         <span className={styles.key}>{card.cardKey}</span>
@@ -261,12 +251,13 @@ function CardFieldRail({
       <h3 className={styles.sectionHeading}>Fields</h3>
 
       <div className={styles.pair}>
-        <Select
-          label="Type"
-          options={TYPE_OPTIONS}
-          value={form.type}
+        <CardTypePicker
+          projectSlug={card.projectSlug}
+          current={card.type}
+          value={form.cardTypeId}
           disabled={disabled}
-          onChange={update('type')}
+          onChange={update('cardTypeId')}
+          problem={problems.cardTypeId}
         />
         <Select
           label="Priority"
@@ -494,6 +485,47 @@ function CardProse({
         onOpenAsset={onOpenAsset}
       />
     </div>
+  );
+}
+
+/**
+ * What kind of card this is, out of the ones its project has.
+ *
+ * Its own component because it needs the project's types, as the milestone
+ * picker needs the plan. Until they arrive it offers only the type the card
+ * already is, so the field is never empty and saving never changes it by
+ * accident.
+ */
+function CardTypePicker({
+  projectSlug,
+  current,
+  value,
+  disabled,
+  onChange,
+  problem,
+}: {
+  projectSlug: string;
+  current: CardDetailView['type'];
+  value: string;
+  disabled: boolean;
+  onChange: (event: FieldEvent) => void;
+  problem?: string | undefined;
+}): React.JSX.Element {
+  const types = useCardTypes(projectSlug).data?.cardTypes;
+  const options =
+    types === undefined
+      ? [{ value: current.id, label: current.name }]
+      : cardTypeOptions(types, current.id);
+
+  return (
+    <Select
+      label="Type"
+      options={options}
+      value={value}
+      disabled={disabled}
+      onChange={onChange}
+      problem={problem}
+    />
   );
 }
 

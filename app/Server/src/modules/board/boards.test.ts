@@ -163,7 +163,6 @@ describe('GIVEN a project that starts with one board', () => {
       projectId,
       listId: listOn(await readBoard(boardId), list),
       title,
-      type: 'task',
     });
 
     return response.json<{ id: string }>().id;

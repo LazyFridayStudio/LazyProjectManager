@@ -1,10 +1,4 @@
-import {
-  formatDuration,
-  parseDuration,
-  type CardDetailView,
-  type CardPriority,
-  type CardType,
-} from '@lpm/shared';
+import { formatDuration, parseDuration, type CardDetailView, type CardPriority } from '@lpm/shared';
 import { useEffect, useState, type ChangeEvent } from 'react';
 
 import { useDisplay } from '../../../components/ui/index.js';
@@ -15,7 +9,8 @@ export interface CardForm {
   title: string;
   description: string;
   acceptanceCriteria: string;
-  type: CardType;
+  /** One of the project's own types, by id. */
+  cardTypeId: string;
   /** Empty string is "no priority", which a select cannot express as null. */
   priority: string;
   points: string;
@@ -140,7 +135,7 @@ class EstimateError extends Error {
 function toForm(card: CardDetailView): CardForm {
   return {
     ...toTextForm(card),
-    type: card.type,
+    cardTypeId: card.type.id,
     priority: card.priority ?? '',
     points: card.points === null ? '' : String(card.points),
     estimate: card.estimateMinutes === null ? '' : formatDuration(card.estimateMinutes),
@@ -180,7 +175,7 @@ function toEdit(cardId: string, form: CardForm, estimateMinutes: number | null) 
     title: form.title,
     description: blankToNull(form.description),
     acceptanceCriteria: blankToNull(form.acceptanceCriteria),
-    type: form.type,
+    cardTypeId: form.cardTypeId,
     priority: form.priority === '' ? null : (form.priority as CardPriority),
     points: form.points === '' ? null : Number(form.points),
     estimateMinutes,

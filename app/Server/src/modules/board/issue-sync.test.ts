@@ -410,6 +410,56 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
     });
   });
 
+  describe('WHEN the project names its own types and the labels they answer to', () => {
+    /** The id of one of this project's types, found by its name. */
+    async function typeNamed(name: string): Promise<string> {
+      const type = await testDatabase.database
+        .selectFrom('cardType')
+        .select('id')
+        .where('projectId', '=', projectId)
+        .where('name', '=', name)
+        .executeTakeFirstOrThrow();
+
+      return type.id;
+    }
+
+    it('THEN an issue with the label a made type answers to is that type', async () => {
+      await command('board.createCardType', {
+        projectId,
+        name: 'Story',
+        prefix: 'STORY',
+        color: '#adadad',
+        githubLabel: 'user story',
+      });
+      await connectRepository();
+      forge = forgeHolding([forgeIssue({ labels: [{ name: 'User Story' }] })]);
+
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.key).toBe('SLTM-STORY-1');
+    });
+
+    it('THEN an issue no type has a label for is the default, whichever that now is', async () => {
+      await command('board.makeCardTypeDefault', { cardTypeId: await typeNamed('Art') });
+      await connectRepository();
+      forge = forgeHolding([forgeIssue({ labels: [{ name: 'needs art' }] })]);
+
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.key).toBe('SLTM-ART-1');
+    });
+
+    it('THEN an issue whose label belongs to a retired type is the default instead', async () => {
+      await command('board.retireCardType', { cardTypeId: await typeNamed('Bug'), retired: true });
+      await connectRepository();
+      forge = forgeHolding([forgeIssue({ labels: [{ name: 'Bug' }] })]);
+
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.key).toBe('SLTM-TASK-1');
+    });
+  });
+
   describe('WHEN the same issues are read a second time', () => {
     it('THEN nothing doubles', async () => {
       await connectRepository();
@@ -532,7 +582,6 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
         projectId,
         listId: review?.id,
         title: 'Light the harbour at dusk',
-        type: 'art',
       });
 
       forge = forgeHolding([forgeIssue({ state: 'closed' })]);
@@ -665,7 +714,6 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
         projectId,
         listId: list?.id,
         title,
-        type: 'task',
       });
 
       return response.json<{ id: string }>().id;

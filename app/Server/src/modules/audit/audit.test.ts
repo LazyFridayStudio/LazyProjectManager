@@ -163,13 +163,12 @@ describe('GIVEN an install that has been used', () => {
         projectId,
         listId: list.id,
         title: 'Harbour crane retopo',
-        type: 'art',
       });
 
       const [newest] = (await trail()).entries;
 
       expect(newest?.name).toBe('board.cardCreated');
-      expect(newest?.subject).toMatchObject({ kind: 'card', label: 'SLTM-ART-1' });
+      expect(newest?.subject).toMatchObject({ kind: 'card', label: 'SLTM-TASK-1' });
     });
 
     it('THEN what the server did to itself has no actor, which is not nobody', async () => {
@@ -213,7 +212,6 @@ describe('GIVEN an install that has been used', () => {
           projectId,
           listId: list.id,
           title: `Card ${String(card)}`,
-          type: 'task',
         });
       }
 
@@ -256,7 +254,6 @@ describe('GIVEN an install that has been used', () => {
           projectId,
           listId: list.id,
           title: 'Typed by mistake',
-          type: 'task',
         })
       ).json<{ id: string }>().id;
 

@@ -118,28 +118,12 @@
 }
 
 /* The same mark the chip on the board carries, so a type reads the same in
-   both places. */
+   both places. The colour is the project's own, set on the dot. */
 .typeDot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--type-color, var(--color-text-faint));
-}
-
-.typeDot[data-type='art'] {
-  background: var(--color-card-art);
-}
-
-.typeDot[data-type='task'] {
-  background: var(--color-card-task);
-}
-
-.typeDot[data-type='bug'] {
-  background: var(--color-card-bug);
-}
-
-.typeDot[data-type='build'] {
-  background: var(--color-card-build);
 }
 
 .none {

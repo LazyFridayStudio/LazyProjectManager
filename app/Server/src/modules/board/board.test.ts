@@ -150,7 +150,8 @@ describe('GIVEN a project with a board', () => {
   interface CardToSeed {
     readonly cardKey: string;
     readonly title?: string;
-    readonly type?: 'art' | 'task' | 'bug' | 'build';
+    /** One of the four the project starts with, by name. */
+    readonly type?: 'Art' | 'Task' | 'Bug' | 'Build';
     readonly position: number;
     readonly listId?: string;
     readonly assigneeId?: string;
@@ -177,6 +178,18 @@ describe('GIVEN a project with a board', () => {
     }
 
     const fallbackListId = await firstListId();
+    const types = await testDatabase.database
+      .selectFrom('cardType')
+      .select(['id', 'name'])
+      .where('projectId', '=', projectId)
+      .execute();
+    const typeId = (name: string): string => {
+      const found = types.find((type) => type.name === name);
+
+      if (found === undefined) throw new Error(`The project has no ${name} type.`);
+
+      return found.id;
+    };
 
     await testDatabase.database
       .insertInto('card')
@@ -187,7 +200,7 @@ describe('GIVEN a project with a board', () => {
           listId: card.listId ?? fallbackListId,
           cardKey: card.cardKey,
           title: card.title ?? card.cardKey,
-          type: card.type ?? 'task',
+          cardTypeId: typeId(card.type ?? 'Task'),
           position: card.position,
           assigneeId: card.assigneeId ?? null,
           dueOn: card.dueOn ?? null,
@@ -417,7 +430,7 @@ describe('GIVEN a project with a board', () => {
       await seedCard({
         cardKey: 'DRCH-BUG-1',
         title: 'Watchtower LOD1 pops at 30m',
-        type: 'bug',
+        type: 'Bug',
         position: 1000,
         assigneeId,
         dueOn: '2026-09-04',
@@ -432,7 +445,9 @@ describe('GIVEN a project with a board', () => {
 
       expect(card).toMatchObject({
         cardKey: 'DRCH-BUG-1',
-        type: 'bug',
+        // The type as the project names and colours it, so a board draws the
+        // project's own words rather than a list it was born with.
+        type: { name: 'Bug', color: '#eb7d73' },
         title: 'Watchtower LOD1 pops at 30m',
         points: 2,
         dueOn: '2026-09-04',
@@ -451,7 +466,7 @@ describe('GIVEN a project with a board', () => {
     });
 
     it('THEN an unassigned card says so rather than inventing a person', async () => {
-      await seedCard({ cardKey: 'DRCH-BUILD-1', type: 'build', position: 2000 });
+      await seedCard({ cardKey: 'DRCH-BUILD-1', type: 'Build', position: 2000 });
 
       const board = await readBoard();
 

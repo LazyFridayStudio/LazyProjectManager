@@ -13,3 +13,14 @@ export {
 } from './board-errors.js';
 
 export { landingListFor, type CardChangingBoard, type ListOnABoard } from './landing-list.js';
+
+export {
+  CardTypeInUseError,
+  CardTypeNotFoundError,
+  CardTypeTakenError,
+  DefaultCardTypeError,
+  RetiredCardTypeError,
+  type CardTypeIdentity,
+} from './card-type-errors.js';
+
+export { cardTypeForIssue, type CardTypeForLabels } from './card-type-for-issue.js';

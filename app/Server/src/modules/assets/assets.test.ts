@@ -866,7 +866,6 @@ describe('GIVEN a project with things to make', () => {
       projectId,
       listId: list.id,
       title,
-      type: 'art',
     });
 
     return response.json<{ id: string }>().id;

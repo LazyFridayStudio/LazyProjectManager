@@ -1,10 +1,5 @@
 import { sql, type Database } from '@lpm/database';
-import {
-  projectDashboardQuery,
-  ASSET_PHASES,
-  CARD_TYPES,
-  type ProjectDashboardView,
-} from '@lpm/shared';
+import { projectDashboardQuery, ASSET_PHASES, type ProjectDashboardView } from '@lpm/shared';
 
 import { defineQueryHandler } from '../../../cqrs/query-registry.js';
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
@@ -68,7 +63,7 @@ export const projectDashboardHandler = defineQueryHandler({
         dueSoonCount: row.dueSoonCount,
         pointsClosed: row.pointsClosed,
         pointsTotal: row.pointsTotal,
-        openByType: countBy(CARD_TYPES, row.openByType),
+        openByType: row.openByType,
       },
       pipeline: {
         total: row.assetCount,
@@ -128,7 +123,7 @@ interface DashboardRow {
   dueSoonCount: number;
   pointsClosed: number;
   pointsTotal: number;
-  openByType: Record<string, number>;
+  openByType: ProjectDashboardView['work']['openByType'];
   assetCount: number;
   assetsByPhase: Record<string, number>;
   assetsOverdue: number;
@@ -177,7 +172,7 @@ async function selectDashboard(query: DashboardQuery): Promise<DashboardRow | un
       work.due_soon_count                       as due_soon_count,
       work.points_closed                        as points_closed,
       work.points_total                         as points_total,
-      coalesce(work.open_by_type, '{}'::json)   as open_by_type,
+      coalesce(work.open_by_type, '[]'::json)   as open_by_type,
       pipeline.asset_count                      as asset_count,
       coalesce(pipeline.by_phase, '{}'::json)   as assets_by_phase,
       pipeline.overdue                          as assets_overdue,
@@ -204,15 +199,25 @@ async function selectDashboard(query: DashboardQuery): Promise<DashboardRow | un
           )::int                                                           as due_soon_count,
           coalesce(sum(card.points) filter (where card.closed_at is not null), 0)::int as points_closed,
           coalesce(sum(card.points), 0)::int                               as points_total,
+          -- Every type in the project's order, the empty ones too, as the
+          -- pipeline has every phase. A retired type is left out once nothing
+          -- open is one: it is no longer part of the shape of the work.
           (
-            select json_object_agg(counted.type, counted.total)
-            from (
-              select open_card.type as type, count(*)::int as total
-              from card as open_card
-              where open_card.project_id = project.id
-                and open_card.closed_at is null
-              group by open_card.type
-            ) counted
+            select json_agg(json_build_object(
+              'id',    each_type.id,
+              'name',  each_type.name,
+              'color', each_type.color,
+              'open',  counted.total
+            ) order by each_type.position, each_type.created_at)
+            from card_type as each_type
+              cross join lateral (
+                select count(*)::int as total
+                from card as open_card
+                where open_card.card_type_id = each_type.id
+                  and open_card.closed_at is null
+              ) counted
+            where each_type.project_id = project.id
+              and (each_type.retired_at is null or counted.total > 0)
           )                                                                as open_by_type
         from card
         where card.project_id = project.id

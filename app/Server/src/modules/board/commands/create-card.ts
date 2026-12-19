@@ -2,7 +2,6 @@ import {
   createCardCommand,
   createCommandSuccess,
   type CardPriority,
-  type CardType,
   type CommandSuccess,
 } from '@lpm/shared';
 
@@ -11,8 +10,9 @@ import { executeCommand, type CommandTransaction } from '../../../cqrs/execute-c
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
 import { assertListHasRoom } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
-import { allocateCardKey } from '../cards/card-keys.js';
 import { assertPeopleAreOnTheProject } from '../../projects/project-people.js';
+import { loadUsableCardType } from '../card-types/card-type-access.js';
+import { allocateCardKey } from '../cards/card-keys.js';
 import { countOpenCards, loadListInProject, loadWritableProject } from '../cards/card-access.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
 
@@ -21,7 +21,8 @@ interface CreateCardInput {
   projectId: string;
   listId: string;
   title: string;
-  type: CardType;
+  /** Absent for the project's default type. */
+  cardTypeId?: string | null;
   priority?: CardPriority | null;
   points?: number | null;
   estimateMinutes?: number | null;
@@ -39,7 +40,7 @@ interface CreateCardInput {
  *
  * The key is issued inside the same transaction as the row it belongs to, so a
  * create that rolls back gives its number back rather than leaving a gap in the
- * project's sequence.
+ * project's sequence. Its middle is the prefix the card's type has today.
  */
 export const createCardHandler = defineCommandHandler({
   definition: createCardCommand,
@@ -89,12 +90,7 @@ async function createCard(request: CreateCardRequest): Promise<{ cardId: string 
     isAdvisory: project.wipIsAdvisory,
   });
 
-  const cardKey = await allocateCardKey({
-    database: transaction.database,
-    projectId: project.projectId,
-    projectCode: project.projectCode,
-    cardType: input.type,
-  });
+  const { cardType, cardKey } = await keyCardAs(transaction, project, input.cardTypeId);
 
   // The same rule an edit is held to: a card is never created already given to
   // somebody who could not open it.
@@ -112,7 +108,7 @@ async function createCard(request: CreateCardRequest): Promise<{ cardId: string 
       listId: list.id,
       cardKey,
       title: input.title,
-      type: input.type,
+      cardTypeId: cardType.id,
       priority: input.priority ?? null,
       points: input.points ?? null,
       estimateMinutes: input.estimateMinutes ?? null,
@@ -135,8 +131,38 @@ async function createCard(request: CreateCardRequest): Promise<{ cardId: string 
     aggregateType: 'card',
     aggregateId: card.id,
     name: 'board.cardCreated',
-    payload: { cardKey, projectId: project.projectId, listId: list.id, type: input.type },
+    payload: {
+      cardKey,
+      projectId: project.projectId,
+      listId: list.id,
+      cardTypeId: cardType.id,
+    },
   });
 
   return { cardId: card.id };
+}
+
+/**
+ * The type a new card is, and the key it is given under that type's prefix.
+ *
+ * No type named means the project's default; a retired one is refused, since
+ * retiring a type is what stops new cards being made as it.
+ */
+async function keyCardAs(
+  transaction: CommandTransaction,
+  project: { readonly projectId: string; readonly projectCode: string },
+  cardTypeId: string | null | undefined,
+): Promise<{ cardType: { id: string }; cardKey: string }> {
+  const cardType = await loadUsableCardType(transaction.database, {
+    projectId: project.projectId,
+    cardTypeId,
+  });
+  const cardKey = await allocateCardKey({
+    database: transaction.database,
+    projectId: project.projectId,
+    projectCode: project.projectCode,
+    prefix: cardType.prefix,
+  });
+
+  return { cardType, cardKey };
 }

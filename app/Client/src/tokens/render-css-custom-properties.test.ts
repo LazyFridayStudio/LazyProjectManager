@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { accentRamp, darkThemeColors, lightThemeColors, paperThemeColors } from './color-tokens.js';
 import { colorByAssetPhase } from './asset-phase-colors.js';
-import { colorByCardType } from './card-type-colors.js';
 import { renderCssCustomProperties } from './render-css-custom-properties.js';
 import { motionDurationMs } from './motion-tokens.js';
 import { fontSizesPx, headingFontWeight, titleFontWeight } from './typography-tokens.js';
@@ -37,14 +36,6 @@ describe('GIVEN the design tokens rendered to a stylesheet', () => {
     it('THEN every phase has one colour, so the tile and the dashboard agree', () => {
       for (const [phase, color] of Object.entries(colorByAssetPhase)) {
         expect(stylesheet).toContain(`--color-phase-${phase}: ${color};`);
-      }
-    });
-  });
-
-  describe('WHEN a card is drawn on the board', () => {
-    it('THEN every card type has a chip colour', () => {
-      for (const [cardType, color] of Object.entries(colorByCardType)) {
-        expect(stylesheet).toContain(`--color-card-${cardType}: ${color};`);
       }
     });
   });

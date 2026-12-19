@@ -19,6 +19,7 @@ import {
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
+import { CardTypesPanel } from './CardTypesPanel.js';
 import { OpenIssuesOnly } from './OpenIssuesOnly.js';
 import { ProjectSectionsPanel } from './ProjectSectionsPanel.js';
 import { ProjectTeamPanel } from './ProjectTeamPanel.js';
@@ -308,6 +309,11 @@ function ProjectAside({ detail }: { detail: ProjectDetailView }): React.JSX.Elem
 
         <ProjectSectionsPanel detail={detail} />
       </section>
+
+      {/* With the other facts about how the project works: a type is what a
+          card can be, and the repository label each answers to is the other
+          half of the Repository panel above. */}
+      <CardTypesPanel project={project} />
     </div>
   );
 }

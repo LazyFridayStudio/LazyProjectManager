@@ -86,7 +86,9 @@ interface TaskRowRecord {
   listId: string | null;
   cardId: string | null;
   cardKey: string | null;
-  cardType: string | null;
+  cardTypeId: string | null;
+  cardTypeName: string | null;
+  cardTypeColor: string | null;
   title: string | null;
   listName: string | null;
   listColor: string | null;
@@ -113,7 +115,9 @@ interface TaskRowRecord {
 type WithCard = TaskRowRecord & {
   cardId: string;
   cardKey: string;
-  cardType: string;
+  cardTypeId: string;
+  cardTypeName: string;
+  cardTypeColor: string;
   title: string;
   listName: string;
   listColor: string;
@@ -127,7 +131,7 @@ function toRow(row: WithCard): TaskRow {
   return {
     id: row.cardId,
     cardKey: row.cardKey,
-    type: row.cardType as TaskRow['type'],
+    type: { id: row.cardTypeId, name: row.cardTypeName, color: row.cardTypeColor },
     title: row.title,
     listName: row.listName,
     listColor: row.listColor,
@@ -273,6 +277,13 @@ const WHAT_IT_HAS_TAKEN = sql`
   ), 0)                     as logged_minutes
 `;
 
+/** The project's own type the card is, read through `card_type`. */
+const WHAT_KIND_IT_IS = sql`
+  card_type.id              as card_type_id,
+  card_type.name            as card_type_name,
+  card_type.color           as card_type_color
+`;
+
 async function selectTasks(query: TaskListQuery): Promise<TaskRowRecord[]> {
   const { database, actor, slug } = query;
   const reachesTheProject = canReachProject(query);
@@ -288,7 +299,7 @@ async function selectTasks(query: TaskListQuery): Promise<TaskRowRecord[]> {
       project.archived_at       as project_archived_at,
       card.id                   as card_id,
       card.card_key             as card_key,
-      card.type                 as card_type,
+      ${WHAT_KIND_IT_IS},
       card.title                as title,
       list.id                   as list_id,
       list.name                 as list_name,
@@ -312,6 +323,7 @@ async function selectTasks(query: TaskListQuery): Promise<TaskRowRecord[]> {
         on list.board_id = board.id
        and list.archived_at is null
       left join card on card.list_id = list.id
+      left join card_type on card_type.id = card.card_type_id
       left join milestone on milestone.id = card.milestone_id
       left join app_user as assignee on assignee.id = card.assignee_id
       left join file as assignee_avatar on assignee_avatar.id = assignee.avatar_file_id

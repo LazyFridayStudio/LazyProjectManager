@@ -2,6 +2,7 @@ import type { Database, DatabaseTransaction } from '@lpm/database';
 import { countWords } from '@lpm/shared';
 
 import { ConflictError, DEFAULT_LISTS, deriveProjectSlug, POSITION_STEP } from '../domain/index.js';
+import { giveProjectItsCardTypes } from '../modules/board/card-types/seed-card-types.js';
 import { allocateCardKey } from '../modules/board/cards/card-keys.js';
 import {
   DEMO_LEGENDS,
@@ -422,6 +423,7 @@ async function createCards(
   // Everything with a date on it belongs to whichever milestone is running, so
   // the burndown and the by-milestone timeline have something to count.
   const running = milestones.get('Vertical slice') ?? null;
+  const types = await readTypesByName(request, projectId);
 
   let cardCount = 0;
 
@@ -438,11 +440,17 @@ async function createCards(
     for (const [cardIndex, card] of demoList.cards.entries()) {
       if (existing.has(card.title)) continue;
 
+      const cardType = types.get(card.type);
+
+      // A demo project somebody has reshaped since: its card is left out rather
+      // than given a type it was never meant to be.
+      if (cardType === undefined) continue;
+
       const cardKey = await allocateCardKey({
         database: request.transaction,
         projectId,
         projectCode: DEMO_PROJECT.code,
-        cardType: card.type,
+        prefix: cardType.prefix,
       });
 
       await request.transaction
@@ -454,6 +462,7 @@ async function createCards(
           cardKey,
           reporterId: request.ownerId,
           milestoneId: card.dueInDays === null ? null : running,
+          cardTypeId: cardType.id,
           position: (cardIndex + 1) * POSITION_STEP,
           ...cardValues({ card, index: cardIndex, isDone, people, today: request.today }),
         })
@@ -464,6 +473,20 @@ async function createCards(
   }
 
   return cardCount;
+}
+
+/** The project's card types, by the name the fixture calls them. */
+async function readTypesByName(
+  request: SeedRequest,
+  projectId: string,
+): Promise<Map<string, { readonly id: string; readonly prefix: string }>> {
+  const types = await request.transaction
+    .selectFrom('cardType')
+    .select(['id', 'name', 'prefix'])
+    .where('projectId', '=', projectId)
+    .execute();
+
+  return new Map(types.map((type) => [type.name, { id: type.id, prefix: type.prefix }]));
 }
 
 /** The dates the project is held to, by name. */
@@ -821,15 +844,10 @@ async function findOrCreateProject(request: SeedRequest): Promise<{ id: string; 
     .returning(['id', 'slug'])
     .executeTakeFirstOrThrow();
 
-  await request.transaction
-    .insertInto('cardSequence')
-    .values(
-      (['ART', 'TASK', 'BUG', 'BUILD'] as const).map((prefix) => ({
-        projectId: project.id,
-        prefix,
-      })),
-    )
-    .execute();
+  await giveProjectItsCardTypes(request.transaction, {
+    accountId: request.accountId,
+    projectId: project.id,
+  });
 
   await request.transaction
     .insertInto('projectMember')
@@ -894,7 +912,6 @@ interface CardValues {
 function cardValues({ card, index, isDone, people, today }: CardValues) {
   return {
     title: card.title,
-    type: card.type,
     priority: card.priority,
     points: card.points,
     // Four hours a point, the same rate the timeline reads points at, so the

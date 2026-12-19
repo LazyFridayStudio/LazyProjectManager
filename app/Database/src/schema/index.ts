@@ -23,7 +23,7 @@ export type {
   CardAssetLinkTable,
 } from './asset-tables.js';
 
-export type { BoardTable, CardTable, ListTable } from './board-tables.js';
+export type { BoardTable, CardTable, CardTypeTable, ListTable } from './board-tables.js';
 
 export type { CardAttachmentTable, FileTable } from './file-tables.js';
 

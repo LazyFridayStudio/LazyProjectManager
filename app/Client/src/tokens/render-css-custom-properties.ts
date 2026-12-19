@@ -15,7 +15,6 @@ import {
   type TonalRamp,
 } from './color-tokens.js';
 import { colorByAssetPhase, assetPhases } from './asset-phase-colors.js';
-import { colorByCardType, cardTypes } from './card-type-colors.js';
 import {
   baseLineHeight,
   fontFamilies,
@@ -57,7 +56,6 @@ export function renderCssCustomProperties(): string {
       ...renderRampDeclarations('neutral', neutralRamp),
       ...darkThemeDeclarations(),
       ...textToneDeclarations(),
-      ...cardTypeDeclarations(),
       ...assetPhaseDeclarations(),
       ...typographyDeclarations(),
       ...shapeDeclarations(),
@@ -267,10 +265,6 @@ function paperThemeDeclarations(): readonly CustomPropertyDeclaration[] {
     ['--color-accent', paperThemeColors.accent],
     ['--color-accent-700', paperThemeColors.accentStrong],
   ];
-}
-
-function cardTypeDeclarations(): readonly CustomPropertyDeclaration[] {
-  return cardTypes.map((cardType) => [`--color-card-${cardType}`, colorByCardType[cardType]]);
 }
 
 function assetPhaseDeclarations(): readonly CustomPropertyDeclaration[] {

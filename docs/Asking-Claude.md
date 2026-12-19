@@ -126,7 +126,7 @@ Each list holds `cards`, and each card carries what you need to decide:
 | `id`       | What commands take                                                        |
 | `cardKey`  | `SLTM-TASK-12`. What `putUnderLegend` takes, and what people say out loud |
 | `title`    | What the work is                                                          |
-| `type`     | `art`, `task`, `bug`, `build`                                             |
+| `type`     | `{ id, name, color }`, one of the project's own types                     |
 | `isLegend` | Whether it is already a container                                         |
 | `gathers`  | What is already under it, empty for anything that is not a legend         |
 
@@ -155,8 +155,8 @@ Either promote a card that is already the obvious umbrella:
 Or make a new card and promote it:
 
 ```bash
--d '{"commandId":"<uuid>","projectId":"<id>","listId":"<id>","title":"Harbour set","type":"task"}'
-  → /api/c/board.createCard        # answers { ok, id }
+-d '{"commandId":"<uuid>","projectId":"<id>","listId":"<id>","title":"Harbour set"}'
+  → /api/c/board.createCard        # answers { ok, id }; the project's default type
 
 -d '{"commandId":"<uuid>","cardId":"<the id it answered>","isLegend":true}'
   → /api/c/board.setLegend
@@ -296,6 +296,36 @@ list (`board.manageList`), and moving a card to another board is `card.move`. An
 agent starts holding neither: a 403 naming one of them means the agent's
 permission group needs it allowed, which is a person's decision in Permissions,
 not something to work around.
+
+## A card's type
+
+Each project keeps its own card types. A new project starts with Art, Task, Bug
+and Build, with Task as the default, and the people running it can add, rename
+and retire them. A type is named **by id**, never by its name, because a rename
+must not change which type a card is:
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/board.cardTypes?slug=saltmarsh" | jq '.data.cardTypes'
+# [{ id, name, color, prefix, githubLabel, isDefault, retired, cardCount }, ...]
+
+-d '{"commandId":"<uuid>","projectId":"<id>","listId":"<id>","title":"Gulls","cardTypeId":"<a type id>"}'
+  → /api/c/board.createCard        # leave cardTypeId out for the default
+-d '{"commandId":"<uuid>","cardId":"<id>","cardTypeId":"<a type id>"}'
+  → /api/c/board.updateCard
+```
+
+A **retired** type is still listed and its cards keep it, but no card can be
+made as it or changed to it. That refusal is a 422 on `cardTypeId`, so pick a
+type with `"retired": false`. The prefix only names keys still to be made:
+changing a card's type, or a type's prefix, never changes a key already given.
+
+Shaping the types is `board.createCardType`, `board.updateCardType`,
+`board.moveCardType`, `board.retireCardType` (`retired: true` or `false`),
+`board.makeCardTypeDefault` and `board.deleteCardType`. A type that still has
+cards needs `moveCardsToCardTypeId` before it can be deleted. These need
+`project.manageCardTypes`, a lead's permission. An agent does not start with
+it.
 
 ## Working an asset in tabs
 

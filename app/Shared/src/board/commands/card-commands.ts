@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineCommand } from '../../envelope/command-definition.js';
 import { calendarDateSchema } from '../../projects/project-vocabulary.js';
-import { cardPrioritySchema, cardTitleSchema, cardTypeSchema } from '../board-vocabulary.js';
+import { cardPrioritySchema, cardTitleSchema } from '../board-vocabulary.js';
 
 const cardIdSchema = z.string().uuid();
 
@@ -34,7 +34,11 @@ export const createCardCommand = defineCommand(
     projectId: z.string().uuid(),
     listId: z.string().uuid(),
     title: cardTitleSchema,
-    type: cardTypeSchema,
+    /**
+     * One of the project's types in use, by id. Left out, the card is the
+     * project's default type. `board.cardTypes` lists them.
+     */
+    cardTypeId: z.string().uuid().nullish(),
     priority: cardPrioritySchema.nullish(),
     points: pointsSchema.nullish(),
     estimateMinutes: estimateMinutesSchema.nullish(),
@@ -71,7 +75,11 @@ export const updateCardCommand = defineCommand(
   z.object({
     cardId: cardIdSchema,
     title: cardTitleSchema.optional(),
-    type: cardTypeSchema.optional(),
+    /**
+     * Another of the project's types, by id. Its key stays as it was: a card
+     * that turns out to be a bug keeps the key somebody already wrote down.
+     */
+    cardTypeId: z.string().uuid().optional(),
     priority: cardPrioritySchema.nullable().optional(),
     points: pointsSchema.nullable().optional(),
     estimateMinutes: estimateMinutesSchema.nullable().optional(),

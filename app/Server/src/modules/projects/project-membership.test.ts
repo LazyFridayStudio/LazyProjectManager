@@ -181,7 +181,7 @@ describe('GIVEN a project, some people and a team', () => {
   async function writeACard(cookie: string): Promise<Awaited<ReturnType<typeof server.inject>>> {
     return command(
       'board.createCard',
-      { projectId, listId: await firstListOf(), title: 'A card', type: 'task' },
+      { projectId, listId: await firstListOf(), title: 'A card' },
       cookie,
     );
   }

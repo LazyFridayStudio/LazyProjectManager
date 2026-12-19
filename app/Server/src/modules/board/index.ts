@@ -26,6 +26,15 @@ export {
 export { moveCardToBoardHandler } from './commands/move-card-to-board.js';
 
 export {
+  createCardTypeHandler,
+  makeCardTypeDefaultHandler,
+  moveCardTypeHandler,
+  retireCardTypeHandler,
+  updateCardTypeHandler,
+} from './commands/card-type-commands.js';
+export { deleteCardTypeHandler } from './commands/delete-card-type.js';
+
+export {
   addSubtaskHandler,
   commentHandler,
   linkCardHandler,
@@ -40,3 +49,4 @@ export { boardViewHandler } from './queries/board-view.js';
 export { taskListHandler } from './queries/task-list.js';
 export { cardDetailHandler } from './queries/card-detail.js';
 export { searchCardsHandler } from './queries/search-cards.js';
+export { cardTypesHandler } from './queries/card-types.js';

@@ -16,13 +16,6 @@ export {
 } from './asset-phase-colors.js';
 
 export {
-  cardTypes,
-  colorByCardType,
-  getColorForCardType,
-  type CardType,
-} from './card-type-colors.js';
-
-export {
   DEFAULT_PICKABLE_COLOR,
   PICKABLE_COLORS,
   isAPickableColor,

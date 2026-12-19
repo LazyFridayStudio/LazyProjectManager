@@ -2,7 +2,6 @@ import {
   createCommandSuccess,
   updateCardCommand,
   type CardPriority,
-  type CardType,
   type CommandSuccess,
 } from '@lpm/shared';
 
@@ -11,14 +10,15 @@ import { executeCommand, type CommandTransaction } from '../../../cqrs/execute-c
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
 import type { MembershipRole } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
-import { loadWritableCard } from '../cards/card-access.js';
 import { assertPeopleAreOnTheProject } from '../../projects/project-people.js';
+import { loadUsableCardType } from '../card-types/card-type-access.js';
+import { loadWritableCard, type WritableCard } from '../cards/card-access.js';
 
 interface UpdateCardInput {
   commandId: string;
   cardId: string;
   title?: string;
-  type?: CardType;
+  cardTypeId?: string;
   priority?: CardPriority | null;
   points?: number | null;
   estimateMinutes?: number | null;
@@ -37,7 +37,7 @@ interface UpdateCardInput {
 /** Only the fields that were sent are written. Everything else keeps its value. */
 interface CardPatch {
   title?: string;
-  type?: CardType;
+  cardTypeId?: string;
   priority?: CardPriority | null;
   points?: number | null;
   estimateMinutes?: number | null;
@@ -60,6 +60,10 @@ interface CardPatch {
  * that key even if it turns out to be a bug: the key is what somebody put in a
  * commit message, and a key that moved would break that link to make a prefix
  * tidy.
+ *
+ * The type is one of the project's, by id, and one still in use — unless it is
+ * the one the card already is, so a form saved with a retired type still on it
+ * is not refused for something nobody changed.
  */
 export const updateCardHandler = defineCommandHandler({
   definition: updateCardCommand,
@@ -114,6 +118,8 @@ async function applyUpdate(request: UpdateCardRequest): Promise<void> {
     reporterId: input.reporterId,
   });
 
+  await assertCardCanBecome(transaction, card, input.cardTypeId);
+
   await transaction.database
     .updateTable('card')
     .set({ ...patch, updatedAt: new Date() })
@@ -141,7 +147,7 @@ async function applyUpdate(request: UpdateCardRequest): Promise<void> {
  */
 const COPIED_FIELDS = [
   'title',
-  'type',
+  'cardTypeId',
   'priority',
   'points',
   'estimateMinutes',
@@ -170,4 +176,25 @@ function buildPatch(input: UpdateCardInput): CardPatch {
 
   // Safe because `COPIED_FIELDS` is checked against both shapes above.
   return patch;
+}
+
+/** Refuses a type that is not the project's, or one retired that the card is not already. */
+async function assertCardCanBecome(
+  transaction: CommandTransaction,
+  card: WritableCard,
+  cardTypeId: string | undefined,
+): Promise<void> {
+  if (cardTypeId === undefined) {
+    return;
+  }
+
+  const current = await transaction.database
+    .selectFrom('card')
+    .select('cardTypeId')
+    .where('id', '=', card.id)
+    .executeTakeFirstOrThrow();
+
+  if (current.cardTypeId !== cardTypeId) {
+    await loadUsableCardType(transaction.database, { projectId: card.projectId, cardTypeId });
+  }
 }
