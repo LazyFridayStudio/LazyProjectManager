@@ -8,6 +8,7 @@ import { hash, verify, type Options } from '@node-rs/argon2';
  * it explicitly rather than relying on the library default keeps a future major
  * version from silently changing which algorithm guards these passwords.
  */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- the enum cannot be imported; see above
 const ARGON2ID: Options['algorithm'] = 2;
 
 /**

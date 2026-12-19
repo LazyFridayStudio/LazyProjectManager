@@ -114,5 +114,11 @@ export function getScopesForEvent(eventName: string): readonly InvalidationScope
     return ['board'];
   }
 
+  if (eventName.startsWith('board.board')) {
+    // The picker is on the board, and an open card's panel names every board it
+    // could be sent to; a rename or a removal is wrong in both until refetched.
+    return ['board', 'card'];
+  }
+
   return ['board'];
 }

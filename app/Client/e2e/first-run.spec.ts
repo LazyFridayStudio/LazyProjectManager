@@ -2710,6 +2710,80 @@ test.describe.serial('a studio setting up for the first time', () => {
       .click();
   });
 
+  test('keeps a sprint on a board of its own, and gives its cards back when it is done', async () => {
+    /*
+     * A project's work split across boards: a sprint made beside the main one,
+     * a card sent to it from its panel, and the sprint removed again with its
+     * cards handed back. Removed at the end so every later step finds the main
+     * board where it left it — the board somebody last looked at is the one a
+     * project opens on.
+     *
+     * Straight to the address rather than through the launcher and the
+     * dashboard, as the column-width step does: the journey runs close to what
+     * the server lets one address read in a minute, and those two screens are a
+     * dozen queries this step has no use for.
+     */
+    await page.goto('/p/saltmarsh/tasks');
+
+    const picker = page.getByRole('button', { name: /^Board: / });
+
+    await expect(picker).toContainText('Board');
+
+    // A sprint, with the lists of the board it was made from.
+    await picker.click();
+    await page
+      .getByRole('menu', { name: 'Boards' })
+      .getByRole('menuitem', { name: /New board/ })
+      .click();
+
+    const made = page.getByRole('dialog', { name: 'New board' });
+
+    await made.getByLabel('Name').fill('QOL sprint');
+    await made.getByRole('button', { name: 'Make board' }).click();
+
+    await expect(picker).toContainText('QOL sprint');
+    await expect(page).toHaveURL(/board=/);
+    await expect(page.getByRole('region', { name: 'Backlog' })).toContainText('Nothing here yet.');
+
+    // Back to the main board, and the card sent to the sprint from its panel.
+    await picker.click();
+    await page.getByRole('menuitemradio', { name: /^Board/ }).click();
+    await expect(picker).toContainText('Board');
+    await page.getByRole('button', { name: new RegExp(CARD.title) }).click();
+
+    const card = page.getByRole('dialog', { name: 'Card' });
+
+    await card.getByLabel('Board').selectOption({ label: 'QOL sprint' });
+    await expect(card.getByLabel('Board').locator('option:checked')).toHaveText('QOL sprint');
+    await card.getByRole('button', { name: 'Close' }).click();
+
+    await expect(page.getByRole('button', { name: new RegExp(CARD.title) })).toHaveCount(0);
+
+    // It is on the sprint now.
+    await picker.click();
+    await page.getByRole('menuitemradio', { name: /QOL sprint/ }).click();
+    await expect(page.getByRole('button', { name: new RegExp(CARD.title) })).toBeVisible();
+
+    // Removed, and its card lands back on the main board.
+    await picker.click();
+    await page
+      .getByRole('menu', { name: 'Boards' })
+      .getByRole('menuitem', { name: 'Board settings' })
+      .click();
+
+    const settings = page.getByRole('dialog', { name: 'Board settings' });
+
+    await expect(settings.getByLabel('Move the cards to')).toContainText('Board');
+    await settings.getByRole('button', { name: 'Remove board' }).click();
+
+    await expect(picker).toContainText('Board');
+    await expect(page.getByRole('button', { name: new RegExp(CARD.title) })).toBeVisible();
+
+    await picker.click();
+    await expect(page.getByRole('menuitemradio')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+  });
+
   test('adds somebody to the install, and takes their access away again', async () => {
     /*
      * There is no invitation email on a self-hosted box, so this is the whole

@@ -24,10 +24,24 @@ type CalendarDate = string;
  */
 type Position = ColumnType<string, number | string, number | string>;
 
+/**
+ * One of a project's boards.
+ *
+ * A card's board is never stored on the card: it is the board its list is on,
+ * so moving a card between boards is moving it to a list and nothing else can
+ * fall out of step.
+ */
 export interface BoardTable {
   id: Generated<string>;
   projectId: string;
+  /** Unique among the project's boards still in use, ignoring case. */
   name: Generated<string>;
+  /**
+   * Where it sits in the picker. The first is the main board, which is where a
+   * repository's new issues arrive.
+   */
+  position: Position;
+  archivedAt: Date | null;
   createdAt: CreatedAt;
 }
 

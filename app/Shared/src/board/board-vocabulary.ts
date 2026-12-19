@@ -127,6 +127,9 @@ export const listColorSchema = z
 
 export const listNameSchema = z.string().trim().min(1, 'Name the list.').max(60);
 
+/** `QOL sprint`, `Main Bar`. What the picker lists, so as short as a list's. */
+export const boardNameSchema = z.string().trim().min(1, 'Name the board.').max(60);
+
 /**
  * A work-in-progress limit. Null is no limit; zero would mean the list may never
  * hold anything, which is a list nobody can use.

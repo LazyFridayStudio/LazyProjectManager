@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 
 import { useApiClient } from '../../components/ApiClientProvider.js';
+import { boardViewKey, type BoardAddress } from './board-address.js';
 
 export type CreateListInput = z.input<typeof createListCommand.inputSchema>;
 export type UpdateListInput = z.input<typeof updateListCommand.inputSchema>;
@@ -73,11 +74,11 @@ export interface CommittedListMove {
  * board spring back and jump forward again.
  */
 export function useMoveList(
-  projectSlug: string,
+  address: BoardAddress,
 ): ReturnType<typeof useMutation<unknown, Error, CommittedListMove>> {
   const { client, baseUrl } = useApiClient();
   const queryClient = useQueryClient();
-  const key = ['board', baseUrl, projectSlug];
+  const key = boardViewKey(baseUrl, address);
 
   return useMutation({
     mutationFn: (move: CommittedListMove) =>

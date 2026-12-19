@@ -1,6 +1,7 @@
 import { sql, type Database } from '@lpm/database';
 import { MAXIMUM_TASKS_LISTED, taskListQuery, type TaskListView, type TaskRow } from '@lpm/shared';
 
+import { BOARDS_IN_USE, chosenBoard, type BoardsInUse } from './board-choice.js';
 import { defineQueryHandler } from '../../../cqrs/query-registry.js';
 import { pictureUrl } from '../../files/index.js';
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
@@ -12,7 +13,7 @@ import {
 } from '../../projects/project-access.js';
 
 /**
- * Every card in the project, as a list.
+ * Every card on one board, as a list.
  *
  * The board is the answer to what is happening; this is the answer to what is
  * there. It is a different question, so it is a different query rather than the
@@ -25,7 +26,7 @@ import {
 export const taskListHandler = defineQueryHandler({
   definition: taskListQuery,
 
-  async execute(params: { slug: string }, context): Promise<TaskListView> {
+  async execute(params: { slug: string; boardId?: string }, context): Promise<TaskListView> {
     const actor = requireActor(context, taskListQuery.name);
     const role = await loadMembershipRole(context.database, actor);
 
@@ -36,6 +37,7 @@ export const taskListHandler = defineQueryHandler({
       actor,
       role,
       slug: params.slug,
+      boardId: params.boardId,
     });
     const first = rows[0];
 
@@ -55,6 +57,8 @@ export const taskListHandler = defineQueryHandler({
         slug: first.projectSlug,
         archived: first.projectArchivedAt !== null,
       },
+      boardId: first.boardId,
+      boards: first.boards,
       milestones: readMilestones(rows),
       lists: readLists(rows),
       issues: toIssueSync(first),
@@ -72,6 +76,8 @@ export const taskListHandler = defineQueryHandler({
  * more than the bytes.
  */
 interface TaskRowRecord {
+  boardId: string;
+  boards: BoardsInUse;
   projectId: string;
   projectName: string;
   projectCode: string;
@@ -210,6 +216,8 @@ interface TaskListQuery {
   readonly actor: RequestActor;
   readonly role: MembershipRole;
   readonly slug: string;
+  /** The board asked for, or nothing for the main one. */
+  readonly boardId: string | undefined;
 }
 
 /**
@@ -271,6 +279,8 @@ async function selectTasks(query: TaskListQuery): Promise<TaskRowRecord[]> {
 
   const result = await sql<TaskRowRecord>`
     select
+      board.id                  as board_id,
+      picker.boards             as boards,
       project.id                as project_id,
       project.name              as project_name,
       project.code              as project_code,
@@ -294,7 +304,8 @@ async function selectTasks(query: TaskListQuery): Promise<TaskRowRecord[]> {
       card.closed_at            as closed_at,
       ${WHAT_THE_REPOSITORY_IS}
     from project
-      join board on board.project_id = project.id
+      ${chosenBoard(query.boardId)}
+      ${BOARDS_IN_USE}
       -- One row per project at most, so this cannot multiply the rows.
       left join scm_connection on scm_connection.project_id = project.id
       left join list

@@ -325,8 +325,8 @@ sequenceDiagram
         W->>G: raise an issue for each card<br/>written since connecting
         rect rgb(120, 120, 120)
             note over W,DB: One command, one transaction
-            W->>DB: a card for each new issue
-            W->>DB: closed → last list<br/>reopened → back out
+            W->>DB: a card for each new issue,<br/>on the main board
+            W->>DB: closed → its own board's last list<br/>reopened → back out
             W->>DB: append events
         end
         W->>G: labels, title, body, open or closed —<br/>whichever side changed last
@@ -351,6 +351,12 @@ message can carry a connection string.
 
 **Due is a `where` clause.** It is asked on every pass, and nearly every pass it
 selects nothing. No job is queued anywhere.
+
+**A project's boards share one repository.** A new issue arrives on the main
+board, the first one. A linked card can be on any board, and settles against
+that board's own ends: closing its issue moves it to that board's last list, and
+reopening it to that board's first. A board's list names are labels like any
+other; two boards with a list of the same name wear the same label.
 
 > `modules/board/sync/sync-due-projects.ts`,
 > `modules/board/sync/claim-the-sync.ts`,

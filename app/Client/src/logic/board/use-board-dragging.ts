@@ -14,6 +14,7 @@ import type { BoardList, BoardView, CardChip } from '@lpm/shared';
 import { useState, type ComponentProps } from 'react';
 
 import { useDisplay } from '../../components/ui/index.js';
+import type { BoardAddress } from './board-address.js';
 import { applyCardMove, describePlacement, resolveDrop, type CardMove } from './card-drag.js';
 import { collisionsOnBoard, isList, resolveListDrop } from './list-drag.js';
 import { useBoardPreview, useMoveCard, type BoardPreview } from './use-cards.js';
@@ -81,9 +82,9 @@ interface Dropped {
  * server says no — and a component holding those is a component that has
  * stopped being about what is drawn.
  */
-export function useBoardDragging(view: BoardView): BoardDragging {
+export function useBoardDragging(view: BoardView, address: BoardAddress): BoardDragging {
   const [carried, setCarried] = useState<Carried>(NOTHING_CARRIED);
-  const tools = useDragTools(view.project.slug);
+  const tools = useDragTools(address);
 
   const sensors = useSensors(
     // A few pixels of travel before a drag starts, so a click still opens a card.
@@ -125,11 +126,17 @@ export function useBoardDragging(view: BoardView): BoardDragging {
   };
 }
 
-function useDragTools(projectSlug: string): DragTools {
+/**
+ * What a drag reads and writes, all on the board on screen.
+ *
+ * Its address rather than the board the server answered with: the cache is kept
+ * under what was asked for, and the drag has to rewrite that same entry.
+ */
+function useDragTools(address: BoardAddress): DragTools {
   return {
-    preview: useBoardPreview(projectSlug),
-    moveCard: useMoveCard(projectSlug),
-    moveList: useMoveList(projectSlug),
+    preview: useBoardPreview(address),
+    moveCard: useMoveCard(address),
+    moveList: useMoveList(address),
     showWarning: useDisplay().showWarning,
   };
 }
