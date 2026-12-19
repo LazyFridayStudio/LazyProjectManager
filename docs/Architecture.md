@@ -201,6 +201,11 @@ posts and Slack threads it answers (`card_post`), and a rule can reply there.
   pass. `Flows.md` has the journey.
 - Managing them is `webhook.manage`, a lead's permission: a webhook speaks for
   the project somewhere outside it, and its address is a credential.
+- A Discord webhook can also be given a bot, so a rule can close a forum post
+  once everything in it is done: a webhook can post in a post but not close it.
+  The bot's token is kept as the address is, checked with Discord when it is
+  saved, and never returned; closing is a step after the message, never a
+  reason to send it again.
 - Read-only towards the platforms in every other sense: nothing is read back
   from a post, and nothing a post says changes a card.
 

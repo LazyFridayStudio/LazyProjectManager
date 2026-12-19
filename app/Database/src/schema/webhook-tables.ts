@@ -42,6 +42,12 @@ export interface WebhookTable {
   urlEnc: string;
   /** A JSON webhook's signing secret, encrypted the same way. */
   signingSecretEnc: string | null;
+  /**
+   * A Discord webhook's bot, which closes forum posts: its token, encrypted the
+   * same way and never read back out to a screen, and the name Discord gave it.
+   */
+  botTokenEnc: string | null;
+  botName: string | null;
   /** Where it sends, which is all the settings say about its address. */
   host: string;
   /** What Discord calls it. */
@@ -81,13 +87,20 @@ export interface WebhookRuleTable {
   /** Null for the event's default words. */
   template: string | null;
   enabled: Generated<boolean>;
+  /** Whether a post is closed once everything in it is done. Only a finished card's posts. */
+  closePost: Generated<boolean>;
   createdAt: CreatedAt;
   updatedAt: UpdatedAt;
 }
 
 export type WebhookDeliveryState = 'pending' | 'sent' | 'failed';
 
-/** One message to one place, waiting, sent, or given up on. */
+/**
+ * One message to one place, waiting, sent, or given up on.
+ *
+ * One that also closes its post stays `pending` after its message goes
+ * (`sentAt`) until the post is closed (`closedAt`) or closing is given up on.
+ */
 export interface WebhookDeliveryTable {
   id: Generated<string>;
   accountId: string;
@@ -109,5 +122,8 @@ export interface WebhookDeliveryTable {
   nextAttemptAt: ColumnType<Date, Date | undefined, Date>;
   sentAt: Date | null;
   failure: string | null;
+  /** Whether the post is closed after the message: everything in it was done when it was written. */
+  closePost: Generated<boolean>;
+  closedAt: Date | null;
   createdAt: CreatedAt;
 }

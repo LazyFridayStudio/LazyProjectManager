@@ -383,8 +383,10 @@ curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: applicatio
 ```
 
 Every rule field but `event` may be left out: `filters` defaults to none,
-`target` to `channel`, `template` to the event's own words and `enabled` to
-`true`. A fuller rule:
+`target` to `channel`, `template` to the event's own words, `enabled` to `true`
+and `closePost` to `false` (see
+[Closing the post](#closing-the-post-once-everything-in-it-is-done)). A fuller
+rule:
 
 ```json
 {
@@ -405,7 +407,7 @@ on one is a 422.
 The rest:
 
 ```bash
--d '{"commandId":"<uuid>","webhookId":"<id>","name":"…","url":"…","channelId":"…","enabled":false}'
+-d '{"commandId":"<uuid>","webhookId":"<id>","name":"…","url":"…","channelId":"…","botToken":"…","enabled":false}'
   → /api/c/webhooks.update        # only what is sent changes; switching off drops what is waiting
 -d '{"commandId":"<uuid>","webhookId":"<id>"}'  → /api/c/webhooks.test          # to the channel, now
 -d '{"commandId":"<uuid>","webhookId":"<id>"}'  → /api/c/webhooks.rotateSecret  # json only; new `secret`
@@ -416,15 +418,16 @@ The rest:
 
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/webhooks.list?projectId=<id>" | jq '.data.webhooks'
-# [{ id, name, kind, enabled, host, remoteName, channelId, signed, createdAt,
+# [{ id, name, kind, enabled, host, remoteName, channelId, signed, botName, createdAt,
 #    lastSentAt, waiting, lastFailure: { at, reason, target } | null,
-#    rules: [{ id, event, filters, target, template, enabled }] }]
+#    rules: [{ id, event, filters, target, template, enabled, closePost }] }]
 ```
 
 An address is kept encrypted and **nothing ever returns it** — not
-`webhooks.list`, not the audit log — and neither is a JSON webhook's secret, so
-keep your own copy. Listing is `project.view`. `lastFailure` is the last message
-the platform would not take, and where it was going, until one goes through.
+`webhooks.list`, not the audit log — and neither is a JSON webhook's secret or a
+Discord webhook's bot token, so keep your own copy. Listing is `project.view`.
+`lastFailure` is the last message the platform would not take, or the last post
+that could not be closed, and where it was, until something goes through.
 `webhooks.test` answers once the platform has, and a refusal is a 422 in the
 platform's own words.
 
@@ -477,6 +480,60 @@ message:
 
 and, when the last part is finished, that all of them are. Do not post in the
 thread yourself to say a card is done: finishing the card is what says it.
+
+Give the webhook a bot and tick closing on that rule (below), and the post is
+closed straight after the message that says all of it is done.
+
+### Closing the post once everything in it is done
+
+A rule can close the Discord forum post it tells, once every card linked to that
+post is finished: `"closePost": true`. A webhook can post in a forum post but
+cannot close one, so this needs a **bot**, whose token the webhook is given as
+`botToken`. Only a Discord webhook takes one, and only a `card.finished` rule
+whose `target` is `posts` or `postsElseChannel` can close; anything else is a
+422 on `closePost` that says why.
+
+The bot, once, in the [Discord Developer Portal](https://discord.com/developers/applications):
+
+1. **New Application**, then **Bot**, then **Reset Token**, and copy the token.
+2. Invite the bot to the server: **OAuth2**, **URL Generator**, scope `bot`, with
+   the permissions **View Channel** and **Manage Threads**, and open the URL.
+3. On the forum channel, make sure the bot (or its role) has **View Channel** and
+   **Manage Threads**. Without Manage Threads it can see posts but not close
+   them.
+
+Then give the webhook the token, and the rule its wish:
+
+```bash
+-d '{"commandId":"<uuid>","webhookId":"<id>","botToken":"<the bot token>"}'   → /api/c/webhooks.update
+-d '{"commandId":"<uuid>","ruleId":"<id>","rule":{"event":"card.finished","target":"posts","closePost":true}}'
+  → /api/c/webhooks.updateRule
+```
+
+or both at once when the webhook is made: `"botToken"` beside `"url"`, and
+`"closePost": true` on the rule.
+
+The token is checked as it is saved: Discord is asked who the bot is
+(`GET /users/@me`) and whether it can see the webhook's channel
+(`GET /channels/<id>`). A token Discord does not know, or a bot that cannot see
+the forum, is a 422 on `botToken`, and nothing is kept. The token is encrypted
+with `APP_SECRET`, like the webhook's address, and nothing returns it:
+`webhooks.list` shows the bot's name as `botName`. `"botToken": null` takes it
+away, which is refused while a rule still closes posts with it.
+
+What closing does:
+
+- The post closes after Discord has taken the message saying everything in it is
+  done, judged from the same count the message used. A post with a card still to
+  do stays open, and closes with its last one.
+- It is **archived, not locked**, so a player who replies opens it again, as
+  Discord always does. Discord's audit log names LazyProjectManager as the
+  reason.
+- Closing is a step of its own: whatever happens to it, the message is never
+  sent twice. Discord asking for a moment (429) or having a bad one (5xx) is
+  tried again later. A 403 (the bot lacks View Channel or Manage Threads) or a
+  404 (the post was deleted) is not: it shows as the webhook's `lastFailure`,
+  saying what to fix. A post somebody already closed counts as closed.
 
 ## Finding a card by what it says
 

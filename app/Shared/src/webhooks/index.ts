@@ -17,6 +17,7 @@ export {
   describeWebhookEvent,
   describeWebhookKind,
   describeWebhookTarget,
+  discordBotTokenSchema,
   readWebhookAddress,
   slackChannelIdSchema,
   webhookEventSchema,
@@ -35,6 +36,7 @@ export {
   PLACEHOLDERS,
   defaultTemplate,
   findUnknownPlaceholders,
+  isEveryPartDone,
   renderMessage,
   type MessageFacts,
   type MessageRequest,
@@ -43,6 +45,7 @@ export {
 } from './webhook-message.js';
 
 export {
+  canClosePosts,
   webhookRuleFiltersSchema,
   webhookRuleInputSchema,
   webhookTemplateSchema,
@@ -52,6 +55,7 @@ export {
 } from './webhook-rules.js';
 
 export {
+  ONLY_DISCORD_HAS_A_BOT,
   addWebhookRuleCommand,
   createWebhookCommand,
   removeWebhookCommand,

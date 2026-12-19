@@ -17,7 +17,7 @@ import type { FetchLike } from '../scm/forge/github-app.js';
  */
 
 /** Long enough for a slow platform, short enough that a hung one does not hold the worker. */
-const TIMEOUT_MS = 10_000;
+export const TIMEOUT_MS = 10_000;
 
 /** The most of an answer's text kept as its reason. */
 const LONGEST_ANSWER = 200;
@@ -202,7 +202,8 @@ const discordErrorSchema = z.object({
   retry_after: z.number().optional(),
 });
 
-async function readDiscordAnswer(response: Response): Promise<WebhookAnswer> {
+/** Discord's answer: its status, and its own code, words and wait from the body. */
+export async function readDiscordAnswer(response: Response): Promise<WebhookAnswer> {
   const parsed = discordErrorSchema.safeParse(await readJson(response));
   const body = parsed.success ? parsed.data : {};
 
@@ -227,7 +228,7 @@ async function readTextAnswer(response: Response): Promise<WebhookAnswer> {
 }
 
 /** A body that is not JSON is no body, rather than a reason to throw. */
-async function readJson(response: Response): Promise<unknown> {
+export async function readJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch {

@@ -56,6 +56,10 @@ export const webhookTemplateSchema = z
  * An event, which of the project's cards it is about, where the message goes,
  * and what it says. A template left out is the event's default, so a rule can
  * be one line: `{ "event": "card.finished", "target": "posts" }`.
+ *
+ * `closePost` closes a Discord forum post once everything in it is done, after
+ * the message saying so. Only a rule that tells a finished card's posts can,
+ * and only on a Discord webhook with a bot, which the server checks.
  */
 export const webhookRuleInputSchema = z
   .object({
@@ -64,6 +68,7 @@ export const webhookRuleInputSchema = z
     target: webhookTargetSchema.default('channel'),
     template: webhookTemplateSchema.nullable().default(null),
     enabled: z.boolean().default(true),
+    closePost: z.boolean().default(false),
   })
   .superRefine((rule, context) => {
     for (const problem of filtersThatDoNotApply(rule.event, rule.filters)) {
@@ -73,7 +78,27 @@ export const webhookRuleInputSchema = z
         message: problem.message,
       });
     }
+
+    if (rule.closePost && !canClosePosts(rule)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['closePost'],
+        message:
+          "Only a rule that tells a finished card's linked posts can close them: when a card is finished, to its linked posts.",
+      });
+    }
   });
+
+/**
+ * Whether a rule is one that could close the posts it tells: about a finished
+ * card, and sent to its posts rather than only a channel.
+ */
+export function canClosePosts(rule: {
+  readonly event: WebhookEvent;
+  readonly target: string;
+}): boolean {
+  return rule.event === 'card.finished' && rule.target !== 'channel';
+}
 
 export type WebhookRuleInput = z.input<typeof webhookRuleInputSchema>;
 

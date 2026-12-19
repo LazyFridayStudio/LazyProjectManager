@@ -263,6 +263,7 @@ describe('GIVEN a rule', () => {
       target: 'posts',
       template: null,
       enabled: true,
+      closePost: false,
     });
   });
 

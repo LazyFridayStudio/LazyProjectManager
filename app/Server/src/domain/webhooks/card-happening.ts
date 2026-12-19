@@ -1,4 +1,5 @@
 import {
+  isEveryPartDone,
   webhookReachesPlatform,
   type MessageFacts,
   type PostPart,
@@ -154,6 +155,33 @@ function canReply(sender: Sender, post: LinkedPost): boolean {
   }
 
   return true;
+}
+
+/**
+ * Whether a message also closes the post it goes to.
+ *
+ * Only a Discord forum post, only for a rule that asks, and only when
+ * everything the post asked for is done — judged from the same parts the
+ * message counts, so the post closes exactly when its message says it is all
+ * done, and a card finished a moment later is still to do in this one.
+ */
+export function closesThePost(request: {
+  readonly kind: WebhookKind;
+  readonly closePost: boolean;
+  readonly target: DeliveryTarget;
+  readonly parts: readonly PostPart[] | null;
+}): boolean {
+  const { kind, closePost, target, parts } = request;
+
+  return (
+    closePost &&
+    kind === 'discord' &&
+    target.kind === 'post' &&
+    target.post.platform === 'discord' &&
+    parts !== null &&
+    parts.length > 0 &&
+    isEveryPartDone(parts)
+  );
 }
 
 /** What a message can say, from the happening and, for a post, how its cards stand. */

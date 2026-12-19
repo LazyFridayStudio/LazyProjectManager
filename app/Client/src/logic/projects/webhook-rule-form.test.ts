@@ -32,7 +32,27 @@ describe('GIVEN a webhook rule being written in its editor', () => {
         },
         template: null,
         enabled: true,
+        closePost: false,
       });
+    });
+
+    it("THEN closing posts goes only on a rule that tells a finished card's posts", () => {
+      const closing: RuleForm = { ...emptyRuleForm(), closePost: true };
+
+      expect(toRuleInput(closing).closePost).toBe(true);
+      expect(toRuleInput({ ...closing, target: 'postsElseChannel' }).closePost).toBe(true);
+
+      // Left over from before the event or target changed, and dropped rather
+      // than refused by the server.
+      for (const leftOver of [
+        { ...closing, target: 'channel' as const },
+        { ...closing, event: 'card.moved' as const },
+      ]) {
+        const rule = toRuleInput(leftOver);
+
+        expect(rule.closePost).toBe(false);
+        expect(webhookRuleInputSchema.safeParse(rule).success).toBe(true);
+      }
     });
 
     it('THEN only the filters its event has go, so a leftover is not refused by the server', () => {
@@ -75,6 +95,7 @@ describe('GIVEN a webhook rule being written in its editor', () => {
         target: 'channel',
         template: '{{card.key}} moved',
         enabled: false,
+        closePost: false,
       });
 
       expect(form).toMatchObject({

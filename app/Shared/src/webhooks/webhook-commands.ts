@@ -4,6 +4,7 @@ import { defineCommand } from '../envelope/command-definition.js';
 import { webhookRuleInputSchema } from './webhook-rules.js';
 import {
   describeWebhookAddress,
+  discordBotTokenSchema,
   readWebhookAddress,
   slackChannelIdSchema,
   webhookKindSchema,
@@ -17,6 +18,10 @@ export const webhookNameSchema = z.string().trim().min(1, 'Name the webhook.').m
 /** A webhook's address as pasted. Which kinds it is one of is checked against the kind. */
 const webhookUrlSchema = z.string().trim().min(1, "Paste the webhook's URL.").max(2_000);
 
+/** Why a webhook other than Discord's is refused a bot token. */
+export const ONLY_DISCORD_HAS_A_BOT =
+  'Only a Discord webhook takes a bot token: it is what closes Discord forum posts.';
+
 /**
  * Gives a project a webhook: somewhere it tells about its cards.
  *
@@ -27,6 +32,10 @@ const webhookUrlSchema = z.string().trim().min(1, "Paste the webhook's URL.").ma
  *
  * `rules` may be given here as well, so a webhook and what it is told can be
  * made in one call.
+ *
+ * `botToken` is for a Discord webhook that is to close posts: a webhook can
+ * post in a forum post but not close it. It is checked with Discord, kept
+ * encrypted as the URL is, and never returned; the bot's name is shown instead.
  */
 export const createWebhookCommand = defineCommand(
   'webhooks.create',
@@ -42,6 +51,8 @@ export const createWebhookCommand = defineCommand(
        * which threads it can reply in.
        */
       channelId: slackChannelIdSchema.nullable().default(null),
+      /** Discord only: a bot with Manage Threads on the forum, to close posts with. */
+      botToken: discordBotTokenSchema.nullable().default(null),
       enabled: z.boolean().default(true),
       rules: z.array(webhookRuleInputSchema).max(20).default([]),
     })
@@ -61,6 +72,14 @@ export const createWebhookCommand = defineCommand(
           message: 'Only a Slack webhook is told its channel.',
         });
       }
+
+      if (input.botToken !== null && input.kind !== 'discord') {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['botToken'],
+          message: ONLY_DISCORD_HAS_A_BOT,
+        });
+      }
     }),
 );
 
@@ -69,6 +88,8 @@ export const createWebhookCommand = defineCommand(
  *
  * A new URL is checked as one of the webhook's own kind; a kind cannot be
  * changed, since every rule's template is written in that kind's markup.
+ * `botToken` gives a Discord webhook a bot, or a new one, checked with Discord
+ * as it is saved; null takes it away.
  */
 export const updateWebhookCommand = defineCommand(
   'webhooks.update',
@@ -77,6 +98,7 @@ export const updateWebhookCommand = defineCommand(
     name: webhookNameSchema.optional(),
     url: webhookUrlSchema.optional(),
     channelId: slackChannelIdSchema.nullable().optional(),
+    botToken: discordBotTokenSchema.nullable().optional(),
     enabled: z.boolean().optional(),
   }),
 );

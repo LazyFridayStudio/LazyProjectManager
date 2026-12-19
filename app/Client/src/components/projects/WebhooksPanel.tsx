@@ -8,7 +8,7 @@ import {
 } from '@lpm/shared';
 import { useState } from 'react';
 
-import { describeFailure } from '../../api/failure-messages.js';
+import { describeFailure, readFieldProblems } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import { formatTimeAgo } from '../../logic/projects/format-project-values.js';
 import {
@@ -22,7 +22,7 @@ import {
   useWebhooks,
 } from '../../logic/projects/use-webhooks.js';
 import { emptyRuleForm, ruleFormFrom } from '../../logic/projects/webhook-rule-form.js';
-import { Button, Loading } from '../ui/index.js';
+import { Button, Field, Loading } from '../ui/index.js';
 import { NewWebhookForm, OnceSecret } from './NewWebhookForm.js';
 import { WebhookRuleEditor } from './WebhookRuleEditor.js';
 import settings from './ProjectSettingsScreen.module.css';
@@ -100,6 +100,7 @@ function WebhookItem({
       <WebhookFacts webhook={webhook} />
       <WhyAMessageDidNotGo failure={webhook.lastFailure} />
       <WebhookActions projectId={project.id} webhook={webhook} />
+      {webhook.kind === 'discord' && <WebhookBot projectId={project.id} webhook={webhook} />}
 
       <ul className={styles.rules} aria-label={`Rules for ${webhook.name}`}>
         {webhook.rules.map((rule) => (
@@ -115,6 +116,7 @@ function WebhookItem({
         <WebhookRuleEditor
           project={project}
           kind={webhook.kind}
+          hasBot={webhook.botName !== null}
           start={emptyRuleForm()}
           saving={addRule.isPending}
           failure={addRule.error}
@@ -154,6 +156,7 @@ function WebhookFacts({ webhook }: { readonly webhook: WebhookView }): React.JSX
     webhook.host,
     webhook.remoteName === null ? null : `as ${webhook.remoteName}`,
     webhook.channelId === null ? null : `channel ${webhook.channelId}`,
+    webhook.botName === null ? null : `closes posts as ${webhook.botName}`,
   ].filter((part) => part !== null);
 
   return (
@@ -250,7 +253,93 @@ function WebhookActions({
 }
 
 /**
- * The last message a platform would not take, and where it was going.
+ * A Discord webhook's bot, which closes forum posts: a webhook can post in one
+ * but has no permissions of its own to close it.
+ *
+ * The token is typed once, checked with Discord as it is saved, and never shown
+ * again; the bot's name is what is shown for it.
+ */
+function WebhookBot({
+  projectId,
+  webhook,
+}: {
+  readonly projectId: string;
+  readonly webhook: WebhookView;
+}): React.JSX.Element {
+  const update = useUpdateWebhook(projectId);
+  const [token, setToken] = useState('');
+  const problems = readFieldProblems(update.error);
+  const otherProblem =
+    update.error !== null && problems.botToken === undefined ? describeFailure(update.error) : null;
+
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        update.mutate(
+          { webhookId: webhook.id, botToken: token.trim() },
+          {
+            onSuccess: () => {
+              setToken('');
+            },
+          },
+        );
+      }}
+    >
+      <Field
+        label="Bot token (to close posts)"
+        type="password"
+        autoComplete="off"
+        placeholder={webhook.botName === null ? 'None, so posts are left open' : 'Saved'}
+        hint={
+          webhook.botName === null
+            ? 'From a Discord bot with View Channel and Manage Threads on the forum channel. Kept encrypted, and never shown again.'
+            : `Saved: posts are closed as ${webhook.botName}. A new token replaces it.`
+        }
+        value={token}
+        onChange={(event) => {
+          setToken(event.target.value);
+        }}
+        problem={problems.botToken}
+      />
+
+      {otherProblem !== null && (
+        <p className={styles.problem} role="alert">
+          {otherProblem}
+        </p>
+      )}
+
+      <div className={styles.actions}>
+        <Button
+          tone="go"
+          type="submit"
+          busy={update.isPending}
+          busyLabel="Checking…"
+          disabled={token.trim() === ''}
+        >
+          Save bot token
+        </Button>
+        {webhook.botName !== null && (
+          <Button
+            tone="stop"
+            type="button"
+            disabled={update.isPending}
+            onClick={() => {
+              update.mutate({ webhookId: webhook.id, botToken: null });
+            }}
+          >
+            Remove bot token
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/**
+ * The last message a platform would not take, or the last post that could not
+ * be closed, and where it was.
  *
  * Nothing at all when messages are going, which is the ordinary case: the next
  * one that does go clears this.
@@ -266,7 +355,8 @@ function WhyAMessageDidNotGo({
 
   return (
     <p className={styles.problem} role="alert">
-      {`A message did not go ${formatTimeAgo(failure.at)}: ${failure.reason}`}
+      {/* A message that did not go, or a post that could not be closed: the reason says which. */}
+      {`Something went wrong ${formatTimeAgo(failure.at)}: ${failure.reason}`}
       {failure.target !== null && failure.target.startsWith('https://') && (
         <>
           {' '}
@@ -299,6 +389,7 @@ function RuleRow({
           <WebhookRuleEditor
             project={project}
             kind={webhook.kind}
+            hasBot={webhook.botName !== null}
             start={ruleFormFrom(rule)}
             saving={update.isPending}
             failure={update.error}
@@ -367,6 +458,7 @@ function describeFilters(rule: WebhookRuleView): string {
       ? null
       : `when the ${filters.fields.map(describeCardField).join(' or ')} changes`,
     rule.template === null ? 'in the usual words' : 'in its own words',
+    rule.closePost ? 'closes the post when it is all done' : null,
   ];
 
   return said.filter((part) => part !== null).join(' · ');
