@@ -74,12 +74,32 @@ export function NotificationMark({ opens }: NotificationMarkProps): React.JSX.El
 }
 
 /**
+ * Opens what a mention was said on: the card on its board, or the asset in its
+ * library. Both are told by the address, which survives the screen loading.
+ */
+function goTo(navigate: ReturnType<typeof useNavigate>, mention: WaitingMention): Promise<void> {
+  if (mention.on.kind === 'asset') {
+    return navigate({
+      to: '/p/$slug/assets',
+      params: { slug: mention.projectSlug },
+      search: { asset: mention.on.id },
+    });
+  }
+
+  return navigate({
+    to: '/p/$slug/tasks',
+    params: { slug: mention.projectSlug },
+    search: { card: mention.on.id },
+  });
+}
+
+/**
  * The list under the circle.
  *
  * Each row is who said it, where, and enough of the sentence to know whether it
- * needs you now. Pressing one opens that card and takes it off the mark — the
- * two together, so the count goes down as the thing you were told about comes
- * into view.
+ * needs you now. Pressing one opens that card or asset and takes it off the
+ * mark — the two together, so the count goes down as the thing you were told
+ * about comes into view.
  */
 function Waiting({
   ref,
@@ -112,11 +132,7 @@ function Waiting({
           onClick={() => {
             see.mutate(mention.id);
             onDone();
-            void navigate({
-              to: '/p/$slug/tasks',
-              params: { slug: mention.projectSlug },
-              search: { card: mention.cardId },
-            });
+            void goTo(navigate, mention);
           }}
         >
           <Avatar
@@ -127,7 +143,7 @@ function Waiting({
 
           <span className={styles.said}>
             <span className={styles.who}>
-              {mention.said?.displayName ?? 'Somebody who has left'} · {mention.cardKey} ·{' '}
+              {mention.said?.displayName ?? 'Somebody who has left'} · {mention.on.key} ·{' '}
               {formatTimeAgo(mention.createdAt)}
             </span>
             <span className={styles.excerpt}>{mention.excerpt}</span>

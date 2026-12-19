@@ -76,6 +76,12 @@ export function getScopesForEvent(eventName: string): readonly InvalidationScope
     return ['projects'];
   }
 
+  if (eventName === 'assets.commented') {
+    // A comment shows in the asset's panel and nowhere else; no tile and no
+    // count in the sidebar carries one.
+    return ['asset'];
+  }
+
   if (ASSET_WORK_EVENTS.some((prefix) => eventName.startsWith(prefix))) {
     // The work inside an asset: its tabs, their blocks, a checklist's lines, a
     // template applied. The tile counts the tabs and the panel draws them; the

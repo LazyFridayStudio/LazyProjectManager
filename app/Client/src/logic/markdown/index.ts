@@ -1,4 +1,18 @@
 export { appendBlock } from './insert-into-field.js';
+export {
+  reconcileDraft,
+  startDraft,
+  takeBackOvertaken,
+  toSavedDescription,
+  writeDraft,
+  type DescriptionDraft,
+  type DescriptionSaver,
+} from './description-draft.js';
+export {
+  readDescriptionPress,
+  type DescriptionPress,
+  type PressOnDescription,
+} from './description-press.js';
 export { listImages, setImagePlacement, type MarkdownImage } from './image-placement.js';
 export {
   activeMarkdownCommands,

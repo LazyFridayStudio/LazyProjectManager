@@ -627,6 +627,36 @@ describe('GIVEN an install with a team and a project', () => {
       expect(unlinked.statusCode).toBe(403);
     });
 
+    it('THEN somebody may comment on a card and be kept quiet on an asset', async () => {
+      await ruleForMira('asset.comment', 'deny');
+
+      const categoryId = (
+        await command('assets.createCategory', { projectId, name: 'Props', color: '#adadad' })
+      ).json<{ id: string }>().id;
+      const assetId = (
+        await command('assets.createAsset', { projectId, categoryId, name: 'Capstan' })
+      ).json<{ id: string }>().id;
+      const cardId = (
+        await command('board.createCard', { projectId, listId, title: 'Rig it', type: 'task' })
+      ).json<{ id: string }>().id;
+
+      const panel = await server.inject({
+        method: 'GET',
+        url: `/api/q/assets.detail?assetId=${assetId}`,
+        cookies: { lpm_session: miraCookie },
+      });
+
+      // No box for her to write in and be refused by.
+      expect(panel.json<{ data: { canComment: boolean } }>().data.canComment).toBe(false);
+
+      const onAsset = await command('assets.comment', { assetId, body: 'Too shiny.' }, miraCookie);
+      const onCard = await command('board.comment', { cardId, body: 'Too shiny.' }, miraCookie);
+
+      expect(onAsset.statusCode).toBe(403);
+      expect(onAsset.json<{ message: string }>().message).toContain('asset.comment');
+      expect(onCard.statusCode).toBe(200);
+    });
+
     it('THEN denying each action under a heading refuses each of them', async () => {
       // What pressing Deny on a catalogue writes: one rule per action. The
       // heading itself is never stored, so this is the whole of its meaning.

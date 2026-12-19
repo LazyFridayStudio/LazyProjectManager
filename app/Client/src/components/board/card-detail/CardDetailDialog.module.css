@@ -282,17 +282,3 @@
   margin-top: 6px;
   border: 1px solid var(--color-accent);
 }
-
-/*
- * Where the writing would be, when nobody has written it.
- *
- * Said in words rather than left blank: an empty space under a heading reads as
- * the panel still loading, and a card whose description is missing is a card
- * somebody still has to finish.
- */
-.missing {
-  margin: 0;
-  font-size: var(--font-size-base);
-  font-style: italic;
-  color: var(--color-text-faint);
-}

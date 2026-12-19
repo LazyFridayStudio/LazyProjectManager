@@ -11,7 +11,8 @@ import type { Dispatch, SetStateAction } from 'react';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import { appendBlock } from '../../logic/markdown/index.js';
 import { formatMoney } from '../../logic/projects/format-project-values.js';
-import { MarkdownField, MarkdownText } from '../markdown/index.js';
+import { useAssetDescription } from '../../logic/assets/use-asset-description.js';
+import { EditableDescription, MarkdownField } from '../markdown/index.js';
 import { PersonPicker } from '../projects/index.js';
 import { Field, Select } from '../ui/index.js';
 import { WorkLog } from '../work/index.js';
@@ -93,7 +94,11 @@ export function AssetOverview({
 
   return (
     <>
-      {editing === null ? <Core asset={asset} /> : <CoreFields asset={asset} editing={editing} />}
+      {editing === null ? (
+        <Core asset={asset} projectSlug={projectSlug} />
+      ) : (
+        <CoreFields asset={asset} editing={editing} />
+      )}
 
       <AssetBlockList
         place={place}
@@ -126,17 +131,32 @@ export function AssetOverview({
   );
 }
 
-/** What every asset says, as it reads: what it is, who is making it, who asked. */
-function Core({ asset }: { readonly asset: AssetDetailView }): React.JSX.Element {
+/**
+ * What every asset says, as it reads: what it is, who is making it, who asked.
+ *
+ * The description opens where it is when clicked, for somebody who may change
+ * the asset: the one field that does not wait for Edit.
+ */
+function Core({
+  asset,
+  projectSlug,
+}: {
+  readonly asset: AssetDetailView;
+  readonly projectSlug: string;
+}): React.JSX.Element {
+  const description = useAssetDescription(projectSlug, asset.id);
+
   return (
     <>
       <AssetCard label="Description">
         <h3 className={tabStyles.blockHeading}>Description</h3>
-        {asset.description === null ? (
-          <p className={styles.missing}>No description provided.</p>
-        ) : (
-          <MarkdownText source={asset.description} />
-        )}
+        <EditableDescription
+          source={asset.description}
+          canChange={asset.canUpdate && !asset.project.archived}
+          uploadTo={{ kind: 'assetFile', assetId: asset.id }}
+          saver={description}
+          boxClassName={styles.dialogTextArea}
+        />
       </AssetCard>
 
       <AssetCard label="People">

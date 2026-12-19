@@ -4,10 +4,13 @@ import styles from './CardActivity.module.css';
 
 export interface CommentBodyProps {
   readonly body: string;
-  /** Opens a card named in the remark, in the panel that is already open. */
-  readonly onOpenCard: (cardId: string) => void;
-  /** Opens an asset named in it, over whatever screen this is on. */
-  readonly onOpenAsset: (assetId: string) => void;
+  /**
+   * Opens a card named in the remark, in the panel that is already open.
+   * Absent where there is nowhere to open one, and the mark is then words.
+   */
+  readonly onOpenCard?: ((cardId: string) => void) | undefined;
+  /** Opens an asset named in it, over whatever screen this is on. Absent likewise. */
+  readonly onOpenAsset?: ((assetId: string) => void) | undefined;
 }
 
 /**
@@ -47,18 +50,26 @@ export function CommentBody({
           );
         }
 
+        const open = piece.markKind === 'card' ? onOpenCard : onOpenAsset;
+
+        // Nowhere to go from this screen — an asset's panel over the board has
+        // no card panel of its own — so the mark is drawn as what it says,
+        // rather than as a link that does nothing when pressed.
+        if (open === undefined) {
+          return (
+            <span key={key} className={styles.mention}>
+              #{piece.label}
+            </span>
+          );
+        }
+
         return (
           <button
             key={key}
             type="button"
             className={styles.reference}
             onClick={() => {
-              if (piece.markKind === 'card') {
-                onOpenCard(piece.id);
-                return;
-              }
-
-              onOpenAsset(piece.id);
+              open(piece.id);
             }}
           >
             #{piece.label}

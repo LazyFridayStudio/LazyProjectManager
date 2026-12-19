@@ -27,7 +27,7 @@ import { useRef, useState } from 'react';
 
 import { useCardDetail } from '../../../logic/board/use-cards.js';
 import { useAskToDeleteCard } from '../../../logic/board/use-delete-card.js';
-import { MarkdownField, MarkdownText } from '../../markdown/index.js';
+import { EditableDescription, MarkdownField, MarkdownText } from '../../markdown/index.js';
 import { CardActivity } from './CardActivity.js';
 import { WorkLog } from '../../work/index.js';
 import { CardIssueLink } from './CardIssueLink.js';
@@ -38,6 +38,7 @@ import {
   type CardForm,
   type FieldEvent,
 } from '../../../logic/board/card-detail/use-card-form.js';
+import { useCardDescription } from '../../../logic/board/card-detail/use-card-description.js';
 
 const TYPE_OPTIONS = CARD_TYPES.map((cardType) => ({
   value: cardType,
@@ -361,15 +362,6 @@ function CardFieldRail({
   );
 }
 
-/** What somebody wrote, or a note saying that nobody has. */
-function WrittenDescription({ source }: { source: string }): React.JSX.Element {
-  if (source.trim() === '') {
-    return <p className={styles.missing}>No description provided.</p>;
-  }
-
-  return <MarkdownText source={source} />;
-}
-
 interface CardProseProps {
   readonly card: CardDetailView;
   readonly projectSlug: string;
@@ -397,6 +389,8 @@ function CardProse({
   onOpenCard,
   onOpenAsset,
 }: CardProseProps): React.JSX.Element {
+  const description = useCardDescription(card.id, projectSlug);
+
   return (
     <div className={styles.main}>
       {/* Where the card is on the board, and the way to move it. */}
@@ -420,7 +414,16 @@ function CardProse({
       <div className={styles.labelled}>
         <h3 className={styles.sectionHeading}>Description</h3>
         {disabled ? (
-          <WrittenDescription source={form.description} />
+          /* The one field that opens where it is, without Edit: see
+             `EditableDescription`. Read from the card rather than the form, so
+             an Edit cancelled half-way does not leave its draft on show. */
+          <EditableDescription
+            source={card.description}
+            canChange={canWrite && card.canUpdate}
+            uploadTo={{ kind: 'cardAttachment', cardId: card.id }}
+            saver={description}
+            boxClassName={joinClassNames(styles.textArea, styles.descriptionArea)}
+          />
         ) : (
           <MarkdownField
             label="Description"

@@ -22,6 +22,9 @@ export const cardCommentSchema = z.object({
   editedAt: z.string().nullable(),
 });
 
+/** One remark, on a card or on an asset. */
+export type CardComment = z.infer<typeof cardCommentSchema>;
+
 /** Enough of the card on the other end to draw a chip and open it. */
 export const cardLinkSchema = z.object({
   id: z.string().uuid(),
@@ -228,6 +231,14 @@ export const cardDetailViewSchema = z.object({
    * lets this person unmake work.
    */
   canDelete: z.boolean(),
+  /**
+   * Whether the person reading this may change what the card says.
+   *
+   * Asked for the same reason as `canDelete`: pressing the description opens
+   * it for editing, and somebody the command would refuse should find it the
+   * plain text it always was rather than an editor that cannot save.
+   */
+  canUpdate: z.boolean(),
 });
 
 export type CardDetailView = z.infer<typeof cardDetailViewSchema>;

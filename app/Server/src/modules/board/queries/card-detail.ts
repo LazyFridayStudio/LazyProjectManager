@@ -14,6 +14,7 @@ import {
   mayDo,
 } from '../../projects/project-access.js';
 import { readWorkDone } from '../../work/read-work-done.js';
+import { readComments } from './read-comments.js';
 
 /**
  * One card, in full, for the detail panel.
@@ -177,7 +178,7 @@ async function loadActivity(
 > {
   const [subtasks, comments, links, attachments, scmActivity, assetLinks] = await Promise.all([
     loadSubtasks(context, cardId),
-    loadComments(context, cardId),
+    readComments({ database: context.database, about: { cardId } }),
     loadLinks(context, cardId),
     loadAttachments(context, cardId),
     loadScmActivity(context, cardId),
@@ -321,45 +322,6 @@ async function loadSubtasks(
     .where('cardId', '=', cardId)
     .orderBy('position')
     .execute();
-}
-
-async function loadComments(
-  context: RequestContext,
-  cardId: string,
-): Promise<CardDetailView['comments']> {
-  const rows = await context.database
-    .selectFrom('comment')
-    .leftJoin('appUser as author', 'author.id', 'comment.authorId')
-    .leftJoin('file as authorAvatar', 'authorAvatar.id', 'author.avatarFileId')
-    .select([
-      'comment.id as id',
-      'comment.body as body',
-      'comment.createdAt as createdAt',
-      'comment.editedAt as editedAt',
-      'author.id as authorId',
-      'author.displayName as authorName',
-      'author.initials as authorInitials',
-      'author.avatarFileId as authorAvatarFileId',
-      'authorAvatar.state as authorAvatarState',
-    ])
-    .where('comment.cardId', '=', cardId)
-    .where('comment.deletedAt', 'is', null)
-    .orderBy('comment.createdAt')
-    .execute();
-
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    author: toPerson({
-      userId: row.authorId,
-      displayName: row.authorName,
-      initials: row.authorInitials,
-      avatarFileId: row.authorAvatarFileId,
-      avatarState: row.authorAvatarState,
-    }),
-    createdAt: row.createdAt.toISOString(),
-    editedAt: row.editedAt?.toISOString() ?? null,
-  }));
 }
 
 async function loadLinks(
@@ -520,6 +482,20 @@ async function toDetail(request: DetailRequest): Promise<CardDetailView> {
       what: { cardId: card.id },
       readerId: actor.userId,
     }),
+    ...whatTheyMayDo(actor, role),
+  };
+}
+
+/**
+ * What the person reading may do to the card itself, asked once here so the
+ * button on the panel and the command behind it cannot disagree about who may.
+ */
+function whatTheyMayDo(
+  actor: RequestActor,
+  role: MembershipRole,
+): Pick<CardDetailView, 'canDelete' | 'canUpdate'> {
+  return {
     canDelete: mayDo({ actor, role, action: 'card.delete' }),
+    canUpdate: mayDo({ actor, role, action: 'card.update' }),
   };
 }

@@ -7,7 +7,7 @@ import {
   type AssetLibraryView,
   type AssetTile,
 } from '@lpm/shared';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -109,6 +109,8 @@ function Library({ view, slug, filters, onFilter }: LibraryProps): React.JSX.Ele
   const [opened, setOpened] = useState<string | null>(null);
   const [openedCard, setOpenedCard] = useState<string | null>(null);
   const [isFilterShown, setIsFilterShown] = useState(false);
+
+  useArrivingAsset(slug, setOpened);
   const [isKeepingTemplates, setIsKeepingTemplates] = useState(false);
   const canWrite = !view.project.archived;
 
@@ -786,6 +788,29 @@ function Spend({
       </span>
     </div>
   );
+}
+
+/**
+ * Opens the asset the address names, once, and then forgets it.
+ *
+ * What a mention on an asset leads to, from whichever screen it was pressed
+ * on. The address is an instruction rather than a mirror of what is open, as
+ * the board's `?card=` is, so it is cleared as soon as it is obeyed: an asset
+ * closed by hand should not leave a stale link behind in the bar, and the same
+ * mention pressed again then reads as a second press.
+ */
+function useArrivingAsset(slug: string, open: (assetId: string) => void): void {
+  const { asset } = useSearch({ from: '/p/$slug/assets' });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (asset === undefined) {
+      return;
+    }
+
+    open(asset);
+    void navigate({ to: '/p/$slug/assets', params: { slug }, search: {}, replace: true });
+  }, [asset, navigate, open, slug]);
 }
 
 interface OpenedProps {

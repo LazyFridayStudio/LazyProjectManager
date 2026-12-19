@@ -157,10 +157,17 @@ const taskListRoute = createRoute({
   validateSearch: tasksAddressIn,
 });
 
+/*
+ * `?asset=` says "open this one on arrival", as `?card=` does for the board:
+ * a mention on an asset leads here from wherever the reader was, and the
+ * library clears it once it has been obeyed.
+ */
 const assetLibraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$slug/assets',
   component: AssetLibraryRoute,
+  validateSearch: (search: Record<string, unknown>): { asset?: string } =>
+    typeof search.asset === 'string' ? { asset: search.asset } : {},
 });
 
 const timelineRoute = createRoute({

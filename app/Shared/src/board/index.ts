@@ -107,6 +107,7 @@ export {
   subtaskSchema,
   type CardAssetLink,
   type CardAttachment,
+  type CardComment,
   type CardDetailView,
   type CardLink,
   type CardScmActivity,
