@@ -365,9 +365,11 @@ other; two boards with a list of the same name wear the same label.
 
 ---
 
-## A finished card tells its Discord posts
+## A card change tells the project's webhooks
 
-What says "this is done" in the forum post that asked for it.
+What says "this is done" in the Discord post or Slack thread that asked for it,
+and "a new card", "moved to In progress" or "the priority changed" anywhere else
+a project's webhooks point.
 
 ```mermaid
 sequenceDiagram
@@ -376,80 +378,89 @@ sequenceDiagram
     participant A as API
     participant DB as Postgres
     participant W as Worker
-    participant D as Discord
+    participant P as Discord / Slack / JSON
 
-    B->>A: board.moveCard onto the last list<br/>(or moveCardToBoard, a list removed, an issue closed)
+    B->>A: board.moveCard onto the last list<br/>(or createCard, updateCard, moveCardToBoard, an issue synced)
     rect rgb(120, 120, 120)
         note over A,DB: The command's one transaction
-        A->>DB: stamp closed_at
-        A->>DB: append board.cardFinished<br/>— only if it was open before
+        A->>DB: the change itself
+        A->>DB: append board.cardMoved / cardCreated / cardUpdated,<br/>and board.cardFinished — only if it was open before
     end
 
     note over W: On the worker's pass
-    W->>DB: drain: board.cardFinished
-    W->>DB: is it still finished at that moment?<br/>a webhook? any linked posts?
-    W->>DB: one discord_delivery per post,<br/>unique on (event, post)
+    W->>DB: drain: the card event
+    W->>DB: any webhook switched on with a rule for this event?<br/>(nearly always no, and nothing more is read)
+    W->>DB: read the happening once; match each rule's filters
+    W->>DB: one webhook_delivery per rule and place,<br/>unique on (event, webhook, rule, place), words decided now
 
     W->>DB: hold the next one due<br/>for update skip locked
-    W->>W: decrypt the webhook
-    W->>D: POST /webhooks/{id}/{token}?thread_id={post}<br/>allowed_mentions: none
+    W->>W: decrypt the address (and a JSON secret)
+    W->>P: POST — Discord ?thread_id={post}, Slack thread_ts in the body,<br/>JSON signed with X-LPM-Signature
     alt 2xx
         W->>DB: sent; the webhook's last failure cleared
     else 429
-        W->>DB: due again at retry_after,<br/>and so is the rest of the project
+        W->>DB: due again at retry_after,<br/>and so is everything else the webhook has waiting
     else 5xx or no answer
         W->>DB: due again after 30s, 60s, 120s… six tries
-    else 404, 401, 403, a locked post
-        W->>DB: failed for good, and why,<br/>shown on the project's Discord setting
+    else the webhook gone, or the post gone or locked
+        W->>DB: failed for good, and why,<br/>shown on the webhook in the project's settings
     end
 ```
 
-**Finishing is the event, not the move.** `board.cardFinished` is appended
-wherever a card's `closed_at` goes from empty to stamped, in the same transaction
-as the move — `board.moveCard`, `board.moveCardToBoard`, a list removed with its
-cards handed on, and an issue closed on GitHub. Moving a card that is already
-finished, along its last list or to another board, stamps nothing and says
-nothing. A card made straight onto the last list was never open, and says nothing
-either.
+**The board says what happened; the worker decides who hears.** A command only
+appends the event it always has — `board.cardCreated`, `board.cardMoved`,
+`board.cardChangedBoard`, `board.cardUpdated`, and `board.cardFinished` wherever
+a card's `closed_at` goes from empty to stamped. A repository sync appends the
+same when an issue moves or renames a card, marked with the forge as the one who
+did it. An edit names only the fields that really changed, so a saved form is
+not fourteen changes.
 
-**Nothing is posted inside a command.** A command's transaction is the board's;
-a webhook that is slow or down is not allowed to hold it or fail it. The command
-appends the event and is done.
+**Finishing is the event, not the move.** Moving a card that is already
+finished, along its last list or to another board, stamps nothing and says
+nothing. A card made straight onto the last list was never open, and an issue
+that arrives already closed is history rather than news.
+
+**Nothing is sent inside a command.** A command's transaction is the board's; a
+webhook that is slow or down is not allowed to hold it or fail it.
 
 **Planning and sending are two steps, because the outbox forgets.** The drain
-marks an event handled even when a consumer throws, so the consumer only writes
-`discord_delivery` rows and returns; the sending is the worker's next job on the
-same pass, and its retry time is a column. The rows are unique on (event, post),
-so a planner that runs twice plans once.
+marks an event handled even when a consumer throws, so the planner only writes
+`webhook_delivery` rows and returns; the sending is the worker's next job on the
+same pass, and its retry time is a column. The rows are unique on (event,
+webhook, rule, place), so a planner that runs twice plans once.
 
-**The message is about the moment it was finished.** The planner compares the
-event's `closedAt` with the card's: a card reopened before the worker got to it
-posts nothing, and a card finished, reopened and finished again posts twice — the
-second finish is a new event, and a second "done" is what happened. The parts it
-lists are every card in the project linked to that post, on any board, finished
-then or not; a card in the bin is not a part.
+**A rule is a filter and a place.** Boards and card types by id; for a move, the
+lists by name, ignoring case, so one rule covers every board whose lists are
+called the same. The place is the webhook's channel, the posts the card is
+linked to that this webhook can reply in, or those posts and else the channel. A
+Discord webhook replies in Discord posts on its own server, a Slack webhook in
+threads in the one channel it posts to, and a JSON webhook is sent every post.
 
-**What it says is one pure function,** `writeFinishedMessage`: the title, then
-either what is still to do or that the post is all done. A board's name only when
-the project uses more than one. At most ten titles still to do, then a count,
-and always under Discord's 2,000 characters. Markdown in a title is escaped and
-`allowed_mentions` is empty, so a card titled `@everyone` pings nobody.
+**The message is about the moment it happened.** The words are written when the
+delivery is planned, in the webhook's own markup — escaped, so a title cannot
+format or ping anything, and under each platform's limit. A finish is checked
+against the card's `closedAt`: a card reopened before the worker got to it says
+nothing, and a card finished, reopened and finished again says so twice. The
+parts a post counts are every card in the project linked to it, on any board,
+finished then or not; a card in the bin is not a part.
 
-**One post at a time, in order.** A delivery waits while an earlier one for the
-same post is still pending, so two cards finished together arrive in the order
-they were finished. Being sent holds a delivery for two minutes instead of a lock
-held across the request; a worker killed after Discord answered but before the
-answer was written sends that one again when the hold runs out.
+**One place at a time, in order.** A delivery waits while an earlier one from the
+same webhook to the same place is still pending. Being sent holds a delivery for
+two minutes instead of a lock held across the request; a worker killed after the
+platform answered but before the answer was written sends that one again when
+the hold runs out.
 
-**Failure is narrowed to whose it is.** A 404 or a locked post is that post's,
-and says which. A 401, a 403 or an unknown webhook is the webhook's, and asks for
-it to be connected again. A missing or wrong `APP_SECRET` leaves messages waiting
-rather than failing them, since setting the key is the fix. The last failure is
-on the project's Discord setting until a message goes through.
+**Failure is narrowed to whose it is.** A post gone or locked is that post's,
+and says which. A webhook gone or refused is the webhook's, and asks for a new
+address. A missing or wrong `APP_SECRET` leaves messages waiting rather than
+failing them, since setting the key is the fix. The last failure is on the
+webhook until a message goes through.
 
-> `modules/board/cards/card-finished.ts`, `outbox/tell-discord-posts.ts`,
-> `modules/discord/deliveries/plan-deliveries.ts`,
-> `modules/discord/deliveries/send-deliveries.ts`,
-> `modules/discord/deliveries/record-outcome.ts`,
-> `modules/discord/discord-client.ts`, `domain/discord/finished-message.ts`,
-> `domain/discord/discord-answer.ts`, `worker/run-outbox-loop.ts`
+> `modules/board/cards/card-finished.ts`, `outbox/tell-webhooks.ts`,
+> `modules/webhooks/deliveries/read-happening.ts`,
+> `modules/webhooks/deliveries/plan-deliveries.ts`,
+> `modules/webhooks/deliveries/send-deliveries.ts`,
+> `modules/webhooks/deliveries/record-outcome.ts`,
+> `modules/webhooks/webhook-client.ts`, `domain/webhooks/card-happening.ts`,
+> `domain/webhooks/webhook-answer.ts`, `@lpm/shared` `webhooks/webhook-message.ts`,
+> `worker/run-outbox-loop.ts`

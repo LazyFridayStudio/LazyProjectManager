@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineCommand } from '../../envelope/command-definition.js';
 import { cardLinkKindSchema } from '../board-vocabulary.js';
-import { discordPostUrlSchema } from '../../discord/discord-vocabulary.js';
+import { postUrlSchema } from '../../webhooks/post-links.js';
 
 const cardIdSchema = z.string().uuid();
 
@@ -77,26 +77,27 @@ export const unlinkCardCommand = defineCommand(
 );
 
 /**
- * Says a card answers a Discord post.
+ * Says a card answers a post: a Discord forum post or a Slack thread.
  *
  * By the post's link, because the link is what somebody has to hand: it is
- * what Discord copies. A link to one message in the post names the post. A post
- * already linked stays linked once, so sending this again changes nothing.
+ * what Discord and Slack copy. A link to one message in the post names the
+ * post. A post already linked stays linked once, so sending this again changes
+ * nothing.
  */
-export const linkDiscordPostCommand = defineCommand(
-  'board.linkDiscordPost',
-  z.object({ cardId: cardIdSchema, url: discordPostUrlSchema }),
+export const linkPostCommand = defineCommand(
+  'board.linkPost',
+  z.object({ cardId: cardIdSchema, url: postUrlSchema }),
 );
 
 /**
- * Says a card no longer answers a Discord post.
+ * Says a card no longer answers a post.
  *
  * By the link too, rather than by an id nobody could see, so an agent can undo
  * what it did with the same words it did it with.
  */
-export const unlinkDiscordPostCommand = defineCommand(
-  'board.unlinkDiscordPost',
-  z.object({ cardId: cardIdSchema, url: discordPostUrlSchema }),
+export const unlinkPostCommand = defineCommand(
+  'board.unlinkPost',
+  z.object({ cardId: cardIdSchema, url: postUrlSchema }),
 );
 
 /**

@@ -287,9 +287,9 @@ const RECIPES = {
         needs: [{ column: 'connection_id', table: 'scm_connection' }],
       },
       { table: 'card_asset_link', by: 'card_id', needs: [{ column: 'asset_id', table: 'asset' }] },
-      // The Discord posts it answers. A card put back is still part of what the
-      // post asked for, and the next card finished there counts it again.
-      { table: 'card_discord_post', by: 'card_id' },
+      // The posts it answers. A card put back is still part of what the post
+      // asked for, and the next card finished there counts it again.
+      { table: 'card_post', by: 'card_id' },
     ],
   },
   // Typed against the wire's own list rather than inferred from these keys,

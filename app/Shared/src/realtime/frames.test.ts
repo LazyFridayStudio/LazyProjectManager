@@ -63,13 +63,14 @@ describe('GIVEN an event that has just been recorded', () => {
     });
   });
 
-  describe('WHEN a Discord post is linked, or the webhook changes', () => {
+  describe('WHEN a post is linked, or a webhook changes', () => {
     it('THEN only the card goes stale, because no chip shows a post', () => {
       for (const name of [
-        'board.discordPostLinked',
-        'board.discordPostUnlinked',
-        'discord.connected',
-        'discord.disconnected',
+        'board.postLinked',
+        'board.postUnlinked',
+        'webhooks.created',
+        'webhooks.removed',
+        'webhooks.ruleAdded',
       ]) {
         expect([...getScopesForEvent(name)]).toEqual(['card']);
       }

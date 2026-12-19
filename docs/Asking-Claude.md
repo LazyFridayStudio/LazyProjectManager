@@ -332,55 +332,151 @@ cards needs `moveCardsToCardTypeId` before it can be deleted. These need
 `project.manageCardTypes`, a lead's permission. An agent does not start with
 it.
 
-## Telling a Discord post a card is done
+## Webhooks: telling Discord, Slack or anything else about cards
 
-A card can be linked to the Discord forum posts it answers. When the card is
-finished — it lands on its board's last list, by any route — each of those posts
-gets one message through the project's webhook, saying so and listing what else
-the post is still waiting on.
+A project can have any number of webhooks. Each is a **kind** — `discord`,
+`slack` or `json` — an address, and **rules**. A rule is one sentence: when
+this happens to a card (`event`), to these cards (`filters`), tell this place
+(`target`), in these words (`template`).
 
-Linking and unlinking take the post's address, as Discord's **Copy Link** gives
-it. A `ptb.` or `canary.` host, `discordapp.com` and a trailing message id are
-all accepted, and stored as `https://discord.com/channels/<server>/<post>`:
+| `event`         | When                                                                          |
+| --------------- | ----------------------------------------------------------------------------- |
+| `card.created`  | A card is made, by hand or by a repository sync (not one that arrives closed) |
+| `card.moved`    | A card moves to another list, on its board or onto another board              |
+| `card.finished` | A card lands on its board's last list, whatever that list is called           |
+| `card.updated`  | A card's fields are edited. Only fields that really changed count             |
+
+| `filters` (each `null` for any) | Means                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `boardIds`                      | Only cards on these boards                                                |
+| `cardTypeIds`                   | Only cards of these types                                                 |
+| `fromLists`, `toLists`          | `card.moved` only: list **names**, ignoring case, on any board            |
+| `fields`                        | `card.updated` only: `title`, `priority`, `assigneeId`, `dueOn` and so on |
+
+| `target`           | Goes to                                                                       |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `channel`          | The webhook's own channel (the default)                                       |
+| `posts`            | Each post the card is linked to that this webhook can reply in; none, nothing |
+| `postsElseChannel` | Those posts, or the channel when there are none                               |
+
+`template` is `null` for the event's own words, or text with placeholders:
+`{{card.key}}`, `{{card.title}}`, `{{card.type}}`, `{{card.priority}}`,
+`{{card.url}}`, `{{card.link}}` (the key as a link), `{{card.createdAt}}`,
+`{{card.reporter}}`, `{{board.name}}`, `{{board.tag}}` (the board in brackets,
+only when the project has more than one), `{{list.from}}`, `{{list.to}}`,
+`{{actor.name}}`, `{{project.name}}`, `{{changes}}`, and, in a post,
+`{{parts.summary}}`, `{{parts.left}}`, `{{parts.done}}` and `{{parts.total}}`
+(counted over every card linked to the same post). A placeholder that is not one
+is a 422. Each platform gets its own markup: Discord's markdown, Slack's mrkdwn,
+plain text for `json`. Titles are escaped, and nobody is ever pinged.
+
+Making one, with a rule, is **`webhook.manage`** — leads and owners. An agent
+does not start with it:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","name":"Studio Discord","kind":"discord",
+       "url":"https://discord.com/api/webhooks/<id>/<token>",
+       "rules":[{"event":"card.finished","target":"posts"}]}' \
+  "$LPM_URL/api/c/webhooks.create"
+# { ok, id }  — and, for a json webhook only, `secret`, shown this once
+```
+
+Every rule field but `event` may be left out: `filters` defaults to none,
+`target` to `channel`, `template` to the event's own words and `enabled` to
+`true`. A fuller rule:
+
+```json
+{
+  "event": "card.moved",
+  "filters": { "fromLists": ["Backlog"], "toLists": ["In progress"] },
+  "target": "postsElseChannel",
+  "template": "{{card.link}} is being worked on by {{actor.name}}"
+}
+```
+
+A Discord webhook is checked with Discord before it is kept: an address Discord
+does not know is a 422 on `url`, and nothing is stored. Slack and JSON webhooks
+cannot be checked that way; send them a test. A Slack webhook is told its
+channel as `channelId` (`C0123ABCD`, from any message's link there) — Slack will
+not say, and without it the webhook cannot reply in threads, so a `posts` rule
+on one is a 422.
+
+The rest:
+
+```bash
+-d '{"commandId":"<uuid>","webhookId":"<id>","name":"…","url":"…","channelId":"…","enabled":false}'
+  → /api/c/webhooks.update        # only what is sent changes; switching off drops what is waiting
+-d '{"commandId":"<uuid>","webhookId":"<id>"}'  → /api/c/webhooks.test          # to the channel, now
+-d '{"commandId":"<uuid>","webhookId":"<id>"}'  → /api/c/webhooks.rotateSecret  # json only; new `secret`
+-d '{"commandId":"<uuid>","webhookId":"<id>"}'  → /api/c/webhooks.remove
+-d '{"commandId":"<uuid>","webhookId":"<id>","rule":{…}}'  → /api/c/webhooks.addRule
+-d '{"commandId":"<uuid>","ruleId":"<id>","rule":{…}}'     → /api/c/webhooks.updateRule  # replaces it whole
+-d '{"commandId":"<uuid>","ruleId":"<id>"}'                → /api/c/webhooks.removeRule
+
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/webhooks.list?projectId=<id>" | jq '.data.webhooks'
+# [{ id, name, kind, enabled, host, remoteName, channelId, signed, createdAt,
+#    lastSentAt, waiting, lastFailure: { at, reason, target } | null,
+#    rules: [{ id, event, filters, target, template, enabled }] }]
+```
+
+An address is kept encrypted and **nothing ever returns it** — not
+`webhooks.list`, not the audit log — and neither is a JSON webhook's secret, so
+keep your own copy. Listing is `project.view`. `lastFailure` is the last message
+the platform would not take, and where it was going, until one goes through.
+`webhooks.test` answers once the platform has, and a refusal is a 422 in the
+platform's own words.
+
+A `json` webhook is sent the whole happening — `event`, `occurredAt`, `project`,
+`board`, `card`, `list`, `actor`, `changes`, `post`, `parts` — with the
+rendered `text` beside it. Each is signed: `X-LPM-Signature: sha256=<hex>` is an
+HMAC-SHA256, with the secret, of `X-LPM-Timestamp`, a dot and the body exactly
+as sent; `X-LPM-Event` and `X-LPM-Delivery` say what and which.
+
+### Linking a card to the post it answers
+
+A card can be linked to the Discord forum posts and Slack threads it answers.
+Linking takes the post's address, as **Copy Link** (Discord) or **Copy link**
+(Slack, on the thread's first message or any reply) gives it. A `ptb.` or
+`canary.` host, `discordapp.com` and a trailing message id are accepted for
+Discord; a reply's `thread_ts` names its thread for Slack. They are stored as
+`https://discord.com/channels/<server>/<post>` and
+`https://<workspace>.slack.com/archives/<channel>/p<ts>`:
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
   -d '{"commandId":"<a fresh uuid>","cardId":"<the card>","url":"https://discord.com/channels/<server id>/<post id>"}' \
-  "$LPM_URL/api/c/board.linkDiscordPost"
+  "$LPM_URL/api/c/board.linkPost"
 
--d '{"commandId":"<uuid>","cardId":"<the card>","url":"<the same address>"}'  → /api/c/board.unlinkDiscordPost
+-d '{"commandId":"<uuid>","cardId":"<the card>","url":"<the same address>"}'  → /api/c/board.unlinkPost
 ```
 
 Both are **`card.update`**, the permission for editing a card. Linking a post
 twice, or unlinking one that is not linked, succeeds and changes nothing. An
-address that is not a post is a 422 on `url`.
+address that is not a post is a 422 on `url`. `board.cardDetail` names them in
+`posts` (`url`, `platform`, `linkedAt`), and `hasWebhooks` says whether the
+project has a webhook switched on. Without one, links are kept and nothing is
+said.
 
-`board.cardDetail` names them in `discordPosts` (`url`, `guildId`, `threadId`,
-`linkedAt`), and `postsToDiscord` says whether the project has a webhook to post
-through. Without one, links are kept and nothing is posted.
+A Discord webhook replies in Discord posts on its own server; a Slack webhook in
+threads in its own channel; a JSON webhook is sent every post.
 
-The webhook is a project setting beside the repository, and the same permission,
-**`scm.connect`**:
+### The example: a finished card tells the Discord posts it answers
 
-```bash
--d '{"commandId":"<uuid>","projectId":"<id>","webhookUrl":"https://discord.com/api/webhooks/<id>/<token>"}'
-  → /api/c/discord.connect
--d '{"commandId":"<uuid>","projectId":"<id>"}'  → /api/c/discord.disconnect
+One Discord webhook on the forum channel, with one rule — `card.finished` to
+`posts`, in the usual words — is the whole of it. Made as above, then each card
+linked to the post it answers. When the card is finished each post gets one
+message:
 
-curl -s -H "Authorization: Bearer $LPM_KEY" \
-  "$LPM_URL/api/q/discord.connection?projectId=<id>" | jq '.data.connection'
-# { name, channelId, guildId, connectedAt, lastPostedAt, waiting, lastFailure }
+```
+✅ **Done:** Gulls steal the bread
+1 of 2 parts of this post is done. Still to do:
+• Bread respawns
 ```
 
-`discord.connect` asks Discord about the webhook before keeping it, so an
-address Discord does not know is a 422 on `webhookUrl` and nothing is stored.
-The address is kept encrypted and **nothing ever returns it** — not
-`discord.connection`, not the audit log — so keep your own copy if you need one.
-Reading the connection is `project.view`. `lastFailure` is the last message
-Discord would not take, with the post it was for, until one goes through.
-
-Do not post in the thread yourself to say a card is done: finishing the card is
-what says it.
+and, when the last part is finished, that all of them are. Do not post in the
+thread yourself to say a card is done: finishing the card is what says it.
 
 ## Finding a card by what it says
 

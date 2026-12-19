@@ -112,13 +112,19 @@ const PHRASE_BY_EVENT: Readonly<Record<string, string>> = {
   'scm.disconnected': 'Disconnected the repository',
   'scm.linked': 'Matched a commit to a card',
   'board.cardsSynced': "Read the repository's issues in",
-  // Recorded beside the move that did it, because finishing is the fact a
-  // Discord post is told about and a move is only sometimes a finish.
+  // Recorded beside the move that did it, because finishing is what a webhook
+  // can be told about on every board alike, and a move is only sometimes one.
   'board.cardFinished': 'Finished a card',
-  'board.discordPostLinked': 'Linked a card to a Discord post',
-  'board.discordPostUnlinked': 'Unlinked a card from a Discord post',
-  'discord.connected': 'Connected a Discord webhook',
-  'discord.disconnected': 'Disconnected the Discord webhook',
+  'board.postLinked': 'Linked a card to a post',
+  'board.postUnlinked': 'Unlinked a card from a post',
+  'webhooks.created': 'Added a webhook',
+  'webhooks.updated': 'Changed a webhook',
+  'webhooks.removed': 'Removed a webhook',
+  'webhooks.tested': 'Sent a test through a webhook',
+  'webhooks.secretRotated': "Changed a webhook's signing secret",
+  'webhooks.ruleAdded': 'Added a rule to a webhook',
+  'webhooks.ruleUpdated': "Changed a webhook's rule",
+  'webhooks.ruleRemoved': "Removed a webhook's rule",
   'recovery.restored': 'Put a deleted thing back',
   'recovery.purged': 'Threw a deleted thing away for good',
 };

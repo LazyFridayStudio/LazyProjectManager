@@ -461,7 +461,7 @@ async function reconcile({ transaction, project, provider, found }: Reconcile): 
       listId = await addCard({ transaction, project, provider, issue, ends, types });
       added += 1;
     } else {
-      const outcome = await settle({ transaction, project, issue, card, ends });
+      const outcome = await settle({ transaction, project, provider, issue, card, ends });
 
       listId = outcome.listId;
       moved += outcome.moved ? 1 : 0;
@@ -658,7 +658,15 @@ async function addCard({
     aggregateType: 'card',
     aggregateId: card.id,
     name: 'board.cardCreated',
-    payload: { projectId: project.id, listId, cardTypeId: type.id, source: provider },
+    // Whether it arrived finished, so a webhook told about new cards is not told
+    // about a year of closed history the day a repository is connected.
+    payload: {
+      projectId: project.id,
+      listId,
+      cardTypeId: type.id,
+      source: provider,
+      closed: issue.isClosed,
+    },
   });
 
   return listId;
@@ -680,12 +688,14 @@ interface Settlement {
 async function settle({
   transaction,
   project,
+  provider,
   issue,
   card,
   ends,
 }: {
   transaction: CommandTransaction;
   project: SyncedProject;
+  provider: string;
   issue: ForgeIssue;
   card: LinkedCard;
   ends: BoardEnds;
@@ -740,15 +750,64 @@ async function settle({
    */
   await transaction.database.updateTable('card').set(patch).where('id', '=', card.id).execute();
 
-  if (moves) {
+  tellWhatTheIssueChanged(transaction, {
+    project,
+    provider,
+    card,
+    move: moves ? { toListId: listId, closedAt, isClosed } : null,
+    pulled: Object.keys(pulled),
+  });
+
+  return { listId: moves ? listId : card.listId, moved: moves, change };
+}
+
+interface IssueChanges {
+  readonly project: SyncedProject;
+  readonly provider: string;
+  readonly card: LinkedCard;
+  readonly move: { toListId: string; closedAt: Date | null; isClosed: boolean } | null;
+  /** The fields the issue's words were pulled into. */
+  readonly pulled: readonly string[];
+}
+
+/**
+ * What the board is told about a card the issue changed: the move and the words
+ * a move or an edit by hand would have said, marked as the forge's, and that the
+ * card is finished when it is.
+ *
+ * Without these a card closed on the forge would reach the finished list without
+ * a webhook watching for moves hearing a thing.
+ */
+function tellWhatTheIssueChanged(transaction: CommandTransaction, changes: IssueChanges): void {
+  const { project, provider, card, move, pulled } = changes;
+  const event = { accountId: project.accountId, aggregateType: 'card', aggregateId: card.id };
+
+  if (move !== null) {
+    transaction.appendEvent({
+      ...event,
+      name: 'board.cardMoved',
+      payload: {
+        projectId: project.id,
+        fromListId: card.listId,
+        toListId: move.toListId,
+        closed: move.isClosed,
+        source: provider,
+      },
+    });
     recordWhenFinished(transaction, {
       card: { id: card.id, accountId: project.accountId, projectId: project.id },
       before: card.closedAt,
-      after: closedAt,
+      after: move.closedAt,
     });
   }
 
-  return { listId: moves ? listId : card.listId, moved: moves, change };
+  if (pulled.length > 0) {
+    transaction.appendEvent({
+      ...event,
+      name: 'board.cardUpdated',
+      payload: { projectId: project.id, changedFields: pulled, source: provider },
+    });
+  }
 }
 
 /**

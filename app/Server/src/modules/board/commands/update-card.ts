@@ -108,7 +108,7 @@ async function applyUpdate(request: UpdateCardRequest): Promise<void> {
       (await cardTypeIdAsked(transaction.database, card.projectId, request.input)) ?? undefined,
   };
 
-  const patch = buildPatch(input);
+  const patch = await keepWhatChanges(transaction, card.id, buildPatch(input));
   const changedFields = Object.keys(patch);
 
   if (changedFields.length === 0) {
@@ -183,6 +183,44 @@ function buildPatch(input: UpdateCardInput): CardPatch {
 
   // Safe because `COPIED_FIELDS` is checked against both shapes above.
   return patch;
+}
+
+/**
+ * The part of a patch that changes something.
+ *
+ * The card's panel saves every field whenever any of them changes, so without
+ * this an edit to a title would say the description, the assignee and twelve
+ * others had changed too. An edit that changes nothing writes nothing and says
+ * nothing: there is no event for a webhook rule watching for a new assignee to
+ * mistake for one.
+ */
+async function keepWhatChanges(
+  transaction: CommandTransaction,
+  cardId: string,
+  patch: CardPatch,
+): Promise<CardPatch> {
+  const fields = COPIED_FIELDS.filter((field) => field in patch);
+
+  if (fields.length === 0) {
+    return patch;
+  }
+
+  const current = await transaction.database
+    .selectFrom('card')
+    .select(fields)
+    .where('id', '=', cardId)
+    .executeTakeFirstOrThrow();
+  const changed: Record<string, unknown> = {};
+
+  for (const field of fields) {
+    // Every one of these reads back as a string, a number, a boolean or null,
+    // dates included, so the same value is the same by `===`.
+    if ((current as Record<string, unknown>)[field] !== patch[field]) {
+      changed[field] = patch[field];
+    }
+  }
+
+  return changed;
 }
 
 /** Refuses a type that is not the project's, or one retired that the card is not already. */

@@ -2,12 +2,12 @@ import {
   addSubtaskCommand,
   commentCommand,
   linkCardCommand,
-  linkDiscordPostCommand,
+  linkPostCommand,
   putUnderLegendCommand,
   removeSubtaskCommand,
   setLegendCommand,
   unlinkCardCommand,
-  unlinkDiscordPostCommand,
+  unlinkPostCommand,
   updateSubtaskCommand,
 } from '@lpm/shared';
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
@@ -39,8 +39,8 @@ export interface CardActivityActions {
     Error,
     z.input<typeof putUnderLegendCommand.inputSchema>
   >;
-  readonly linkDiscordPost: UseMutationResult<unknown, Error, { url: string }>;
-  readonly unlinkDiscordPost: UseMutationResult<unknown, Error, { url: string }>;
+  readonly linkPost: UseMutationResult<unknown, Error, { url: string }>;
+  readonly unlinkPost: UseMutationResult<unknown, Error, { url: string }>;
 }
 
 export function useCardActivity(cardId: string, projectSlug: string): CardActivityActions {
@@ -99,15 +99,13 @@ export function useCardActivity(cardId: string, projectSlug: string): CardActivi
       onSuccess: refresh,
     }),
 
-    linkDiscordPost: useMutation({
-      mutationFn: ({ url }: { url: string }) =>
-        client.command(linkDiscordPostCommand, { cardId, url }),
+    linkPost: useMutation({
+      mutationFn: ({ url }: { url: string }) => client.command(linkPostCommand, { cardId, url }),
       onSuccess: refresh,
     }),
 
-    unlinkDiscordPost: useMutation({
-      mutationFn: ({ url }: { url: string }) =>
-        client.command(unlinkDiscordPostCommand, { cardId, url }),
+    unlinkPost: useMutation({
+      mutationFn: ({ url }: { url: string }) => client.command(unlinkPostCommand, { cardId, url }),
       onSuccess: refresh,
     }),
   };

@@ -1,0 +1,259 @@
+/*
+ * The webhooks, one box each, with what each is told under it.
+ *
+ * Across the width like the team, because a rule is a sentence and its editor
+ * has a template and a preview side by side, and none of that fits a third of a
+ * screen.
+ */
+.webhooks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.webhook {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-bg);
+}
+
+/* A webhook switched off is still there, and looks like it is resting. */
+.resting {
+  opacity: 0.7;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.facts {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.tag {
+  padding: 2px 7px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-tag);
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-hairline);
+  font-size: var(--font-size-small);
+}
+
+.ruleWords {
+  flex: 1;
+  min-width: 0;
+}
+
+.ruleFilters {
+  display: block;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.rowAction {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rowAction:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.removeAction {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+  cursor: pointer;
+}
+
+.removeAction:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 700px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A choice of several, as boxes in rows that wrap. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choicesLabel {
+  padding: 0;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.choiceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.templateLabel {
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.template {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 84px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  line-height: 1.5;
+  color: var(--color-text);
+  resize: vertical;
+}
+
+.template:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* What the template says about a made-up card, as the platform will be sent it. */
+.preview {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px dashed var(--color-divider);
+  border-radius: var(--radius-panel);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+.placeholders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.placeholders code {
+  cursor: help;
+}
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-panel);
+  font-size: var(--font-size-small);
+}
+
+.secretValue {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.problem {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}

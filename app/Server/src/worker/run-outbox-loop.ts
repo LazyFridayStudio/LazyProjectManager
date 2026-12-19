@@ -4,9 +4,9 @@ import type { Database } from '@lpm/database';
 
 import { drainDomainEvents, type DomainEventConsumer } from '../outbox/index.js';
 import { createSyncAttempts, syncDueProjects, type SyncAttempts } from '../modules/board/index.js';
-import { sendDueDiscordPosts } from '../modules/discord/index.js';
 import { purgeExpired } from '../modules/recovery/index.js';
 import { ingestScmDeliveries } from '../modules/scm/index.js';
+import { sendDueWebhookDeliveries } from '../modules/webhooks/index.js';
 import type { FetchLike } from '../modules/scm/forge/github-app.js';
 
 /**
@@ -36,11 +36,11 @@ export interface OutboxLoop {
   readonly pollIntervalMs: number;
   readonly heartbeatFile: string;
   /**
-   * The key a repository's private key and a project's Discord webhook were
+   * The key a repository's private key and a project's webhooks were
    * encrypted with, if this install has one.
    */
   readonly appSecret: string | undefined;
-  /** How Discord is reached. The global `fetch` unless a test answers for it. */
+  /** How webhooks are reached. The global `fetch` unless a test answers for it. */
   readonly fetch?: FetchLike;
   /**
    * How the loop is asked to stop.
@@ -62,8 +62,8 @@ interface PassResult {
 
 /**
  * One time round: read what has arrived, sync the repositories that are due,
- * empty the bin when it is time, drain what is waiting, and send Discord the
- * messages that are due.
+ * empty the bin when it is time, drain what is waiting, and send the webhooks
+ * the messages that are due.
  */
 async function runOnePass(
   loop: OutboxLoop,
@@ -118,14 +118,14 @@ async function runOnePass(
   });
 
   /*
-   * After the drain, so a card finished a moment ago is told to its Discord
-   * posts in the same pass that planned the messages.
+   * After the drain, so a card changed a moment ago is told to the webhooks
+   * watching for it in the same pass that planned the messages.
    *
-   * What is due is a `where` clause, as the sync's is, and a message Discord
+   * What is due is a `where` clause, as the sync's is, and a message a platform
    * asked to wait holds its own next try in its row — so a worker restarted in
    * the middle of a backoff picks up where it was rather than starting over.
    */
-  const sentCount = await sendDueDiscordPosts({
+  const sentCount = await sendDueWebhookDeliveries({
     database,
     appSecret: loop.appSecret,
     fetch: loop.fetch ?? fetch,

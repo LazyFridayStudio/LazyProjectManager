@@ -20,13 +20,13 @@ import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { CardTypesPanel } from './CardTypesPanel.js';
-import { DiscordSection } from './DiscordSection.js';
 import { OpenIssuesOnly } from './OpenIssuesOnly.js';
 import { ProjectSectionsPanel } from './ProjectSectionsPanel.js';
 import { ProjectTeamPanel } from './ProjectTeamPanel.js';
 import { RepositorySection } from './RepositorySection.js';
 import { RepositorySetupHelp } from './RepositorySetupHelp.js';
 import { SyncEvery } from './SyncEvery.js';
+import { WebhooksPanel } from './WebhooksPanel.js';
 import styles from './ProjectSettingsScreen.module.css';
 import { useSetKeyArt, useSetProjectLogo } from '../../logic/projects/use-project-pictures.js';
 import {
@@ -115,6 +115,11 @@ function ProjectSettings({ detail }: { detail: ProjectDetailView }): React.JSX.E
               question about who can open this project is answered. */}
           <div className={styles.team}>
             <ProjectTeamPanel detail={detail} />
+          </div>
+          {/* Across the width too: a rule is a sentence, and its editor has a
+              template and what it would say under it. */}
+          <div className={styles.team}>
+            <WebhooksPanel project={detail.project} />
           </div>
         </div>
       </div>
@@ -299,16 +304,6 @@ function ProjectAside({ detail }: { detail: ProjectDetailView }): React.JSX.Elem
         <RepositorySection projectId={project.id} />
         <SyncEvery detail={detail} />
         <OpenIssuesOnly detail={detail} />
-      </section>
-
-      {/* Beside the repository because it is the other thing the project is
-          wired to, and the two answer to the same permission. */}
-      <section className={styles.section}>
-        <div className={styles.panelHeading}>
-          <h2 className={styles.panelTitle}>Discord</h2>
-        </div>
-
-        <DiscordSection projectId={project.id} />
       </section>
 
       {/* Under Repository, because both are facts about the project rather than

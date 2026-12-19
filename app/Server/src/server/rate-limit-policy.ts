@@ -63,6 +63,10 @@ const POLICY_BY_COMMAND: Readonly<Record<string, RateLimitPolicy>> = {
   // Connecting a repository writes a secret. Nobody does it twenty times an
   // hour except by mistake.
   'scm.connect': { max: 20, windowMs: HOUR },
+  // Each of these asks somebody else's server something while the request
+  // waits, so a loop pressing them is a loop aimed at Discord or Slack.
+  'webhooks.create': { max: 30, windowMs: HOUR },
+  'webhooks.test': { max: 30, windowMs: HOUR },
 };
 
 /**

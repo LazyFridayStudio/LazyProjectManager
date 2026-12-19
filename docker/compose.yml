@@ -66,7 +66,7 @@ services:
       # The key the webhook secrets are encrypted with. Passed through rather
       # than defaulted: a default would be the same key on every install, which
       # is the same as not encrypting them. Unset until a repository or a
-      # Discord webhook is connected, and only those commands mind.
+      # webhook is connected, and only those commands mind.
       APP_SECRET: ${APP_SECRET:-}
     ports:
       # Published on a high, unregistered port so it cannot collide with whatever
@@ -133,8 +133,11 @@ services:
       # The same key the API encrypts a repository's private key with. The
       # worker reads it back to mint a token, which is how it keeps the board
       # and the issue list in step on the half hour — and to read a project's
-      # Discord webhook, which is how a finished card tells its posts.
+      # webhooks, which is how they are told about its cards.
       APP_SECRET: ${APP_SECRET:-}
+      # Where people open LPM, the same as the API's, so a webhook's message
+      # can link to the card it is about.
+      BASE_URL: ${APP_BASE_URL:-http://localhost:${APP_PORT:-24571}}
 
   # A forge that is not real, so the repository integration can be tried without
   # a repository — and without writing labels onto somebody's actual issues.

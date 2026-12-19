@@ -68,7 +68,7 @@ import * as oneBlockOfEachKind from './0065-one-block-of-each-kind.js';
 import * as aProjectHasManyBoards from './0066-a-project-has-many-boards.js';
 import * as anAssetCanBeCommentedOn from './0067-an-asset-can-be-commented-on.js';
 import * as aProjectNamesItsOwnCardTypes from './0068-a-project-names-its-own-card-types.js';
-import * as aCardTellsTheDiscordPostsItAnswers from './0069-a-card-tells-the-discord-posts-it-answers.js';
+import * as aProjectTellsWebhooksAboutItsCards from './0069-a-project-tells-webhooks-about-its-cards.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -147,7 +147,7 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0066-a-project-has-many-boards': aProjectHasManyBoards,
   '0067-an-asset-can-be-commented-on': anAssetCanBeCommentedOn,
   '0068-a-project-names-its-own-card-types': aProjectNamesItsOwnCardTypes,
-  '0069-a-card-tells-the-discord-posts-it-answers': aCardTellsTheDiscordPostsItAnswers,
+  '0069-a-project-tells-webhooks-about-its-cards': aProjectTellsWebhooksAboutItsCards,
 };
 
 export const migrationProvider: MigrationProvider = {

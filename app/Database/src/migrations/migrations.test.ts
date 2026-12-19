@@ -219,7 +219,7 @@ describe('GIVEN the migration set', () => {
         '0066-a-project-has-many-boards',
         '0067-an-asset-can-be-commented-on',
         '0068-a-project-names-its-own-card-types',
-        '0069-a-card-tells-the-discord-posts-it-answers',
+        '0069-a-project-tells-webhooks-about-its-cards',
       ]);
       expect(provided).toEqual(names);
     });
@@ -299,7 +299,7 @@ describe('GIVEN the migration set', () => {
         '0066-a-project-has-many-boards',
         '0067-an-asset-can-be-commented-on',
         '0068-a-project-names-its-own-card-types',
-        '0069-a-card-tells-the-discord-posts-it-answers',
+        '0069-a-project-tells-webhooks-about-its-cards',
       ]);
     });
   });
@@ -359,9 +359,10 @@ describe('GIVEN the migration set', () => {
           'team_permission_group',
           'user_permission_group',
           'dismissed_issue',
-          'card_discord_post',
-          'discord_webhook',
-          'discord_delivery',
+          'card_post',
+          'webhook',
+          'webhook_rule',
+          'webhook_delivery',
         ]),
       );
     });
@@ -465,14 +466,14 @@ describe('GIVEN the migration set', () => {
       });
     });
 
-    it('THEN a card links a post once, and a finished card posts in it once', async () => {
+    it('THEN a card links a post once, and a webhook sends one change once', async () => {
       await withTestDatabase(async (database) => {
         await sql`
-          insert into account (id, name, slug) values (${ACCOUNT}, 'Discord', 'discord')
+          insert into account (id, name, slug) values (${ACCOUNT}, 'Hooks', 'hooks')
         `.execute(database);
         await sql`
           insert into project (id, account_id, name, code, slug)
-          values (${PROJECT}, ${ACCOUNT}, 'Discord', 'DSCD', 'discord')
+          values (${PROJECT}, ${ACCOUNT}, 'Hooks', 'HOOK', 'hooks')
         `.execute(database);
         const board = await sql<{ id: string }>`
           insert into board (project_id, name, position) values (${PROJECT}, 'Main', 1000)
@@ -490,33 +491,52 @@ describe('GIVEN the migration set', () => {
         const card = await sql<{ id: string }>`
           insert into card (account_id, project_id, list_id, card_key, title, card_type_id, position)
           values (
-            ${ACCOUNT}, ${PROJECT}, ${list.rows[0]?.id}, 'DSCD-TASK-1', 'Gulls',
+            ${ACCOUNT}, ${PROJECT}, ${list.rows[0]?.id}, 'HOOK-TASK-1', 'Gulls',
             ${cardType.rows[0]?.id}, 1000
           )
           returning id
         `.execute(database);
         const cardId = card.rows[0]?.id;
 
-        const linkPost = () =>
+        const linkPost = (platform = 'discord') =>
           sql`
-            insert into card_discord_post (account_id, card_id, guild_id, thread_id, url)
-            values (${ACCOUNT}, ${cardId}, '11', '22', 'https://discord.com/channels/11/22')
+            insert into card_post (account_id, card_id, platform, space, thread_id, url)
+            values (
+              ${ACCOUNT}, ${cardId}, ${platform}, '11', '22', 'https://discord.com/channels/11/22'
+            )
           `.execute(database);
+        await expect(linkPost('teams')).rejects.toThrow(/check/);
         await linkPost();
-        await expect(linkPost()).rejects.toThrow(/card_discord_post_unique/);
+        await expect(linkPost()).rejects.toThrow(/card_post_unique/);
+
+        const addWebhook = (name: string) =>
+          sql<{ id: string }>`
+            insert into webhook (account_id, project_id, name, kind, url_enc, host)
+            values (${ACCOUNT}, ${PROJECT}, ${name}, 'discord', 'sealed', 'discord.com')
+            returning id
+          `.execute(database);
+        const webhook = await addWebhook('Forum');
+        await expect(addWebhook('FORUM')).rejects.toThrow(/webhook_name_unique/);
+        const rule = await sql<{ id: string }>`
+          insert into webhook_rule (account_id, webhook_id, position, event, target)
+          values (${ACCOUNT}, ${webhook.rows[0]?.id}, 1000, 'card.finished', 'posts')
+          returning id
+        `.execute(database);
 
         const deliver = (state: string) =>
           sql`
-            insert into discord_delivery
-              (account_id, project_id, card_id, domain_event_id, thread_id, post_url, content, state)
+            insert into webhook_delivery
+              (account_id, project_id, webhook_id, rule_id, card_id, domain_event_id, event,
+               target, thread_id, body, state)
             values (
-              ${ACCOUNT}, ${PROJECT}, ${cardId}, '00000000-0000-4000-8000-0000000e0001', '22',
-              'https://discord.com/channels/11/22', 'Done', ${state}
+              ${ACCOUNT}, ${PROJECT}, ${webhook.rows[0]?.id}, ${rule.rows[0]?.id}, ${cardId},
+              '00000000-0000-4000-8000-0000000e0001', 'card.finished',
+              'https://discord.com/channels/11/22', '22', '{"content":"Done"}'::jsonb, ${state}
             )
           `.execute(database);
         await expect(deliver('posted')).rejects.toThrow(/check/);
         await deliver('pending');
-        await expect(deliver('pending')).rejects.toThrow(/discord_delivery_once/);
+        await expect(deliver('pending')).rejects.toThrow(/webhook_delivery_once/);
 
         // Gone again, so the rollback below finds nothing it cannot name.
         await sql`delete from project where id = ${PROJECT}`.execute(database);
@@ -533,14 +553,15 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
-    it('THEN a card answers no Discord post, and no project posts in one', async () => {
+    it('THEN a card answers no post, and a project has no webhooks', async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const tables = await tableNames();
 
       expect(error).toBeUndefined();
-      expect(tables).not.toContain('card_discord_post');
-      expect(tables).not.toContain('discord_webhook');
-      expect(tables).not.toContain('discord_delivery');
+      expect(tables).not.toContain('card_post');
+      expect(tables).not.toContain('webhook');
+      expect(tables).not.toContain('webhook_rule');
+      expect(tables).not.toContain('webhook_delivery');
     });
 
     it('THEN a card is one of the four fixed types again, and a key one of four prefixes', async () => {
@@ -1249,7 +1270,7 @@ describe('GIVEN the migration set', () => {
       // Back past the steps that came after the tree as well: one block of
       // each kind, the Overview's blocks, tabs, linking assets, and letting a
       // name wait, which depends on the index the tree made — many boards,
-      // comments on assets, a project's own card types and Discord posts.
+      // comments on assets, a project's own card types and webhooks.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1330,7 +1351,7 @@ describe('GIVEN the migration set', () => {
   describe('WHEN groups written before assets could be linked are migrated', () => {
     it('THEN each says about linking assets what it said about changing them', async () => {
       // Back past tabs, the Overview's blocks, one of each, many boards, comments
-      // on assets, card types and Discord posts, which came after.
+      // on assets, card types and webhooks, which came after.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1404,7 +1425,7 @@ describe('GIVEN the migration set', () => {
 
     beforeAll(async () => {
       // Past the Overview's blocks, one of each, many boards, comments on assets,
-      // card types and Discord posts too, which came after tabs.
+      // card types and webhooks too, which came after tabs.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1542,7 +1563,7 @@ describe('GIVEN the migration set', () => {
 
     beforeAll(async () => {
       // Past one of each, many boards, comments on assets, card types and
-      // Discord posts too, which came after.
+      // webhooks too, which came after.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1616,7 +1637,7 @@ describe('GIVEN the migration set', () => {
     const SECOND_LIST = '00000000-0000-4000-8000-0000000000e4';
 
     beforeAll(async () => {
-      // Past many boards, comments on assets, card types and Discord posts,
+      // Past many boards, comments on assets, card types and webhooks,
       // which came after.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1729,7 +1750,7 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
-      // Back past card types and Discord posts as well, which came after
+      // Back past card types and webhooks as well, which came after
       // comments on assets.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1807,7 +1828,7 @@ describe('GIVEN the migration set', () => {
     });
 
     it('THEN rolling it back loses what was said about assets and keeps what was said on cards', async () => {
-      // Card types and Discord posts came after; back past them first.
+      // Card types and webhooks came after; back past them first.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1854,7 +1875,7 @@ describe('GIVEN the migration set', () => {
     ] as const;
 
     beforeAll(async () => {
-      // Back past Discord posts, and then the card types themselves.
+      // Back past webhooks, and then the card types themselves.
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 

@@ -91,7 +91,7 @@ export const CATALOGUES = {
   'catalog.project': {
     label: 'Projects',
     description:
-      'The project itself rather than the work in it: what it is called, when it ships, what it costs, who is on it, the kinds of card it uses, the repository behind it and the Discord channel it reports to.',
+      'The project itself rather than the work in it: what it is called, when it ships, what it costs, who is on it, the kinds of card it uses, the repository behind it and the webhooks it tells about its cards.',
     actions: [
       'project.view',
       'project.create',
@@ -101,6 +101,7 @@ export const CATALOGUES = {
       'member.invite',
       'member.remove',
       'scm.connect',
+      'webhook.manage',
     ],
   },
   'catalog.agents': {
@@ -244,7 +245,9 @@ export const RULE_DESCRIPTIONS: Readonly<Record<PermittedAction, string>> = {
   'member.remove':
     'Take somebody off a project, or take a team off one. Everybody who reached it only through that team stops reaching it.',
   'scm.connect':
-    "Connect a project to a repository, and see the webhook secret when it is made. Somebody with this can read the repository's issues and releases in. The same goes for the Discord webhook a project posts through when a card is finished.",
+    "Connect a project to a repository, and see the webhook secret when it is made. Somebody with this can read the repository's issues and releases in.",
+  'webhook.manage':
+    "Add, change and remove the webhooks a project tells about its cards — Discord, Slack, or anything that takes JSON — and what each is told. Separate from the repository, because sending the project's news to a channel is a lead's call, and handing over the repository is an owner's.",
   'board.viewList': 'See the lists a board is divided into, and what is in each.',
   'board.manageList':
     'Add a list to a board, rename one, reorder them, or take one away; and the same for the boards themselves. The shape of how work moves.',
