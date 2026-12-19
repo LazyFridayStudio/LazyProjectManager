@@ -146,7 +146,7 @@ Fastify. Serves the API _and_ the built Client. Package name `@lpm/server`.
 ```
 src/
   index.ts            API entry point
-  worker.ts           Worker entry point — same package, different process
+  worker.ts           The worker on its own. The app runs the same one itself
   worker/             One pass: deliveries, the issue sync, the bin, the outbox,
                       and the webhook messages that are due
   domain/             Pure business rules. No database, no HTTP, no files

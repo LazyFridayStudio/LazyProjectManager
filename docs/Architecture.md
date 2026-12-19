@@ -48,7 +48,7 @@ Nothing here is built for a load that will not arrive.
 | Styling    | Tokens generated to CSS custom properties, and CSS Modules | The tokens are the contract. No Tailwind                      |
 | Motion     | Motion, behind `components/ui/motion.ts`                   | MIT. GSAP was asked for, but its licence is not AGPL's        |
 | Auth       | Session cookie, Argon2id, no third-party IdP               | Self-hosted first                                             |
-| Deploy     | Docker Compose: app, worker, postgres, redis, minio        | One command                                                   |
+| Deploy     | Docker Compose: app, postgres, redis, minio                | One command, and an upgrade never edits it                    |
 
 Redis carries realtime invalidation between the app and the worker. It is not a
 cache, and nothing depends on what it holds surviving a restart.
@@ -70,7 +70,10 @@ pnpm workspaces. `Project-Layout.md` says what goes where inside each of them,
 and `Engineering-Rules.md` says which may import which — the short version is
 that `Server/src/domain` imports nothing but itself.
 
-The server and the worker are one package and one image, started differently.
+The server and the worker are one package and one image. An install runs both in
+one process — the app starts the worker beside the API (`RUN_WORKER`, on in the
+image) — so a compose file that predates the worker still gets one. `worker.js`
+runs the same worker on its own, which the development stack does as well.
 They share the schema, the contracts and the domain rules, and a separate
 package for a process running the same code would be a second place to keep them
 in step.

@@ -1,15 +1,15 @@
-import { createDatabase, type Database } from '@lpm/database';
-import { Redis } from 'ioredis';
 import { z } from 'zod';
 
-import {
-  createInvalidationPublisher,
-  createThumbnailMaker,
-  createWebhookPlanner,
-  type DomainEventConsumer,
-} from './outbox/index.js';
-import { ObjectStore } from './storage/index.js';
-import { runOutboxLoop } from './worker/run-outbox-loop.js';
+import { runWorker } from './worker/run-worker.js';
+
+/*
+ * The worker on its own, for an install that wants it in a container apart from
+ * the API.
+ *
+ * Nobody has to: the app runs one itself (`RUN_WORKER`, on in the image), so an
+ * install gets a worker whatever its compose file says. This is the same worker
+ * — `runWorker` — started by itself, and the two side by side share the work.
+ */
 
 const environmentSchema = z.object({
   DATABASE_URL: z.string().url(),
@@ -65,48 +65,8 @@ const environmentSchema = z.object({
   WORKER_HEARTBEAT_FILE: z.string().min(1).default('/tmp/lpm-worker-heartbeat'),
 });
 
-/**
- * Consumers registered here receive every domain event.
- *
- * The drain runs whether or not any of them care about a given event, so one
- * nothing listens for is marked processed rather than piling up.
- */
-function createConsumers({
-  redis,
-  database,
-  storage,
-  baseUrl,
-}: {
-  redis: Redis;
-  database: Database;
-  storage: ObjectStore;
-  baseUrl: string | null;
-}): readonly DomainEventConsumer[] {
-  return [
-    createInvalidationPublisher(redis),
-    createThumbnailMaker(database, storage),
-    createWebhookPlanner(database, { baseUrl }),
-  ];
-}
-
 async function startWorker(): Promise<void> {
   const environment = environmentSchema.parse(process.env);
-  const database = createDatabase({
-    connectionString: environment.DATABASE_URL,
-    maxConnections: 4,
-  });
-
-  const redis = new Redis(environment.REDIS_URL);
-
-  // No public endpoint: the worker never hands a URL to anybody, it only reads
-  // and writes objects itself.
-  const storage = new ObjectStore({
-    endpoint: environment.S3_ENDPOINT,
-    bucket: environment.S3_BUCKET,
-    accessKey: environment.S3_ACCESS_KEY,
-    secretKey: environment.S3_SECRET_KEY,
-    forcePathStyle: environment.S3_FORCE_PATH_STYLE,
-  });
 
   /*
    * Asked to stop rather than cut off.
@@ -128,24 +88,26 @@ async function startWorker(): Promise<void> {
 
   process.stdout.write('Outbox worker started.\n');
 
-  try {
-    await runOutboxLoop({
-      database,
-      consumers: createConsumers({
-        redis,
-        database,
-        storage,
-        baseUrl: environment.BASE_URL ?? null,
-      }),
+  await runWorker(
+    {
+      databaseUrl: environment.DATABASE_URL,
+      redisUrl: environment.REDIS_URL,
+      // No public endpoint: the worker never hands a URL to anybody, it only
+      // reads and writes objects itself.
+      storage: {
+        endpoint: environment.S3_ENDPOINT,
+        bucket: environment.S3_BUCKET,
+        accessKey: environment.S3_ACCESS_KEY,
+        secretKey: environment.S3_SECRET_KEY,
+        forcePathStyle: environment.S3_FORCE_PATH_STYLE,
+      },
+      appSecret: environment.APP_SECRET,
+      baseUrl: environment.BASE_URL ?? null,
       pollIntervalMs: environment.OUTBOX_POLL_INTERVAL_MS,
       heartbeatFile: environment.WORKER_HEARTBEAT_FILE,
-      appSecret: environment.APP_SECRET,
-      signal: stopping.signal,
-    });
-  } finally {
-    redis.disconnect();
-    await database.destroy();
-  }
+    },
+    stopping.signal,
+  );
 }
 
 try {

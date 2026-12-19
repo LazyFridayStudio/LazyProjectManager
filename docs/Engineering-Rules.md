@@ -540,6 +540,20 @@ out rather than drawing it — and the rest are marks, which is the same trade t
 sidebar and the library's category controls already made. Every tab carries its
 name in `aria-label` and `title` whatever is drawn.
 
+## Upgrading an install
+
+An upgrade is `LPM_VERSION` in `.env`, then `docker compose pull && docker
+compose up -d`, and nothing else. An install keeps the `compose.yml` it started
+with for ever, so nothing a release needs may depend on a newer one.
+
+- A new process runs inside the image, not as a new service. The app runs the
+  worker for this reason: a worker that only a newer `compose.yml` started was
+  six weeks of webhooks and thumbnails that silently never happened.
+- A new setting has a default that works, read by the app, not passed through
+  by a compose file the install does not have.
+- A `compose.yml` from any earlier release keeps working, including one with a
+  `worker` service of its own.
+
 ## Tests
 
 [`Testing-Standards.md`](Testing-Standards.md) is the full standard. In short:
