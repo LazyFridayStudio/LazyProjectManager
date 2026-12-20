@@ -585,7 +585,10 @@ before it, and an item with no reading yet counts its first one, so tracking
 another item moves the whole line rather than drawing a jump in it.
 
 **The tab is laid out once, for everybody.** Each block has a cell and a size
-on the grid. A block dragged lands in the cell under it, and any block it lands
+on the grid, which has twelve columns on every screen. The grid is drawn at the
+width the tab has, its columns, rows and gaps all scaled to it, so a layout made
+on an ultra-wide screen is the same shape on a laptop, only smaller. On a phone
+the blocks go one under another instead, and the tab is not arranged there. A block dragged lands in the cell under it, and any block it lands
 on is pushed down out of its way; nothing is pulled up into the room it left,
 so a gap stays where it was left. Moving or stretching one sends the whole
 layout as `metrics.arrange`; the tab shows it at once, and keeps it until the
@@ -606,9 +609,8 @@ the block a goal aims at for anybody else.
 **A vertical divider runs between columns.** It is drawn in the gap between two
 columns rather than in a cell, so the blocks either side keep their full width
 and nothing pushes it. It is dragged from one column edge to another and
-lengthened from its foot. On a screen too narrow for the layout it stays
-where its edge is still between two columns of a wrapped row, and is left out
-where the wrap broke the row it ran down.
+lengthened from its foot. On a phone, where the blocks are one under another,
+it is left out.
 
 **The tab lands rather than appears.** Opened, its blocks come in from the
 top-left corner outwards, each rising into place and sharpening as it comes,

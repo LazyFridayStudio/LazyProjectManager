@@ -260,11 +260,11 @@ about yesterday's.
   (2 to 8 rows of the grid), written by `metrics.arrange`, and a `place`, the
   order it reads in. Blocks are put anywhere, gaps and all, and never overlap.
   A new block has no cell until the tab is next arranged: the tab lays it
-  under the others. A screen too narrow for the layout wraps it, band by band
-  (the blocks whose rows run into each other): a band too wide puts the blocks
-  past the right edge on a row under the rest, in order and with their gaps,
-  and moves everything below it down. A band that fits is drawn as laid out.
-  Such a screen is not used to rearrange the layout.
+  under the others. The grid is twelve columns on every screen, and the client
+  scales it to the width it has (`gridAt`): columns, rows and gaps grow and
+  shrink together, so a block keeps its shape on any screen. A tab narrower
+  than 700 pixels, a phone's, stacks the blocks one under another in reading
+  order instead, and is not used to rearrange the layout.
 - Dividers, headings, notes and goals are `metric_layout_block` rows, on the
   same grid with the same cell, size and `place`, and each kind held to its
   own sizes (a divider one row, up to twelve wide). They measure nothing. A

@@ -140,7 +140,7 @@ function Headline({
 
   return (
     <span className={styles.headline}>
-      <FigureMark figure={headline} size="large" />
+      <FigureMark figure={headline} size="large" className={styles.headMark} />
       <span className={styles.headlineText}>
         <span className={styles.valueRow}>
           <CountedNumber
@@ -220,7 +220,7 @@ function BoardTile({
       {...dragProps}
     >
       <span className={styles.boardHead}>
-        <FigureMark figure={headline} />
+        <FigureMark figure={headline} className={styles.headMark} />
         <span className={styles.boardNames}>
           <span className={styles.boardTitle}>{metric.title}</span>
           {metric.scope !== null && <span className={styles.boardScope}>{metric.scope}</span>}

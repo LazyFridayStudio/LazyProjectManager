@@ -1,5 +1,6 @@
 import type { MetricFigure } from '@lpm/shared';
 
+import { joinClassNames } from '../../lib/join-class-names.js';
 import { figureColorOf } from '../../logic/metrics/format-figures.js';
 import styles from './FigureIcon.module.css';
 
@@ -15,13 +16,16 @@ const MARK_ICON_SIZE = { small: 13, normal: 16, large: 20 } as const;
 export function FigureMark({
   figure,
   size = 'normal',
+  className,
 }: {
   figure: MetricFigure;
   size?: keyof typeof MARK_ICON_SIZE;
+  /** What its place gives it besides, such as leaving it out where there is no room. */
+  className?: string;
 }): React.JSX.Element {
   return (
     <span
-      className={styles.mark}
+      className={joinClassNames(styles.mark, className)}
       data-size={size}
       style={{ '--figure': figureColorOf(figure) } as React.CSSProperties}
     >

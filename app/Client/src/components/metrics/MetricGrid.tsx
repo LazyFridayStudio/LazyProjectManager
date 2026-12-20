@@ -26,18 +26,19 @@ import {
   blocksOf,
   bottomOf,
   cellUnder,
-  columnsAcross,
+  drawnOn,
   edgeUnder,
-  GRID,
+  gridAt,
   isSameLayout,
-  layOut,
   moveTo,
   resizeTo,
   sizeAfterKey,
   sizeAfterStretch,
+  stepOf,
   type Block,
   type BlockSize,
   type Cell,
+  type GridSize,
   type PlacedBlock,
 } from '../../logic/metrics/metric-grid.js';
 import { cardRangeOf, offeredRange } from '../../logic/metrics/metric-ranges.js';
@@ -75,6 +76,11 @@ function piecesOf(view: MetricsView): ReadonlyMap<string, Piece> {
  * The Metrics tab's blocks, on a grid of equal cells, each where the project
  * put it.
  *
+ * The grid is twelve columns on every screen, drawn at the width the tab has,
+ * so a layout keeps its shape everywhere. On a tab too narrow for it, a
+ * phone's, the blocks go one under another instead, and are not arranged there:
+ * a phone is no place to lay out a tab everybody else sees twelve columns wide.
+ *
  * The measures and the dividers, headings, notes and goals laying them out are
  * all blocks alike. For whoever may arrange it, a block is dragged to move it —
  * the whole tile, as a card is on the board — and lands in the cell under it,
@@ -101,8 +107,8 @@ export function MetricGrid({
 }): React.JSX.Element {
   const grid = useRef<HTMLUListElement>(null);
   const stage = useStage();
-  const columns = useColumns(grid);
-  const arranging = useArranging(view, columns);
+  const size = useGridSize(grid);
+  const arranging = useArranging(view, size);
   const byId = piecesOf(view);
   const tileOf = (piece: Piece, dragProps?: DragProps): React.JSX.Element => (
     <PieceTile
@@ -113,23 +119,21 @@ export function MetricGrid({
       dragProps={dragProps}
     />
   );
-  // On a screen too narrow for the layout, it is drawn as near to it as fits
-  // and left alone: arranging it there would undo it for every wider screen.
-  const canArrange = view.canManage && arranging.isAsLaidOut;
+  const canArrange = view.canManage && !size.isStacked;
   const landing = (active: Active): Cell | null =>
-    cellOf({ active, grid: grid.current, columns, blocks: arranging.before });
+    cellOf({ active, grid: grid.current, size, blocks: arranging.before });
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     // Held a moment before it lifts, so a finger on a block still scrolls the
     // tab: on a phone the blocks are most of it.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: cellByCell(grid, columns), keyboardCodes: KEYS }),
+    useSensor(KeyboardSensor, { coordinateGetter: cellByCell(size), keyboardCodes: KEYS }),
   );
   const carried = arranging.carried === null ? undefined : byId.get(arranging.carried);
 
   return (
     <>
-      {view.canManage && !arranging.isAsLaidOut && (
+      {view.canManage && size.isStacked && (
         <p className={styles.arrangeHint}>Widen the window to arrange.</p>
       )}
 
@@ -151,7 +155,7 @@ export function MetricGrid({
         onDragCancel={arranging.putBack}
       >
         <div className={styles.frame}>
-          {arranging.isMoving && <Cells columns={columns} rows={bottomOf(arranging.shown)} />}
+          {arranging.isMoving && <Cells size={size} rows={bottomOf(arranging.shown)} />}
 
           {/* `display: grid` takes the list role off a `ul` in Chromium. */}
           <ul
@@ -159,7 +163,7 @@ export function MetricGrid({
             className={styles.blocks}
             role="list"
             aria-label="Metrics"
-            style={{ '--columns': String(columns) } as React.CSSProperties}
+            style={drawnAt(size)}
           >
             {arranging.shown.map((block) => {
               const piece = byId.get(block.blockId);
@@ -169,10 +173,9 @@ export function MetricGrid({
                   key={block.blockId}
                   name={nameOf(piece, byId)}
                   block={block}
-                  columns={columns}
+                  size={size}
                   canArrange={canArrange}
                   isCarried={block.blockId === arranging.carried}
-                  grid={grid}
                   stage={stage}
                   tile={(dragProps) => tileOf(piece, dragProps)}
                   onStretch={(size) => {
@@ -204,15 +207,20 @@ const screenReaderInstructions = {
     'To move a block, press space, use the arrow keys, and press space again. Escape puts it back.',
 };
 
+/** The grid's columns, rows and gaps, as the tab's stylesheet draws them, at the size it is drawn. */
+function drawnAt(size: GridSize): React.CSSProperties {
+  return {
+    '--columns': String(size.columns),
+    '--row': `${String(size.row)}px`,
+    '--gap': `${String(size.gap)}px`,
+  } as React.CSSProperties;
+}
+
 /** The grid's empty cells, drawn under the blocks while one is moved, so it is plain where it can go. */
-function Cells({ columns, rows }: { columns: number; rows: number }): React.JSX.Element {
+function Cells({ size, rows }: { size: GridSize; rows: number }): React.JSX.Element {
   return (
-    <span
-      className={styles.cells}
-      style={{ '--columns': String(columns) } as React.CSSProperties}
-      aria-hidden
-    >
-      {Array.from({ length: columns * rows }, (_, index) => (
+    <span className={styles.cells} style={drawnAt(size)} aria-hidden>
+      {Array.from({ length: size.columns * rows }, (_, index) => (
         <span key={index} className={styles.cell} />
       ))}
     </span>
@@ -281,14 +289,15 @@ interface Moving {
  * The tab's layout while it is being arranged: what is drawn, the block being
  * moved, and what a drag or a stretch does to it.
  */
-function useArranging(view: MetricsView, columns: number) {
+function useArranging(view: MetricsView, drawn: GridSize) {
   const arrange = useArrangeMetrics();
   const { showError } = useDisplay();
   const saved = blocksOf(view);
   /** The layout as last arranged here, until the server says the same. */
   const [arranged, setArranged] = useState<readonly PlacedBlock[] | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
-  const layout = layOut(arranged ?? saved, columns);
+  const { columns } = drawn;
+  const layout = drawnOn(arranged ?? saved, drawn);
 
   if (arranged !== null && moving === null && !arrange.isPending && isSettled(arranged, saved)) {
     setArranged(null);
@@ -297,7 +306,7 @@ function useArranging(view: MetricsView, columns: number) {
   const finish = (next: readonly PlacedBlock[]): void => {
     setMoving(null);
 
-    if (isSameLayout(next, layout.blocks)) {
+    if (isSameLayout(next, layout)) {
       return;
     }
 
@@ -324,14 +333,13 @@ function useArranging(view: MetricsView, columns: number) {
   };
 
   return {
-    shown: moving?.shown ?? layout.blocks,
+    shown: moving?.shown ?? layout,
     /** The tab before the block now moving was touched: where the cell it lands in is worked out from. */
-    before: moving?.start ?? layout.blocks,
-    isAsLaidOut: layout.isAsLaidOut,
+    before: moving?.start ?? layout,
     isMoving: moving !== null,
     carried: moving?.isCarried === true ? moving.blockId : null,
     pickUp: (blockId: string): void => {
-      setMoving({ blockId, start: layout.blocks, shown: layout.blocks, isCarried: true });
+      setMoving({ blockId, start: layout, shown: layout, isCarried: true });
     },
     carry: (cell: Cell): void => {
       setMoving((before) =>
@@ -350,7 +358,7 @@ function useArranging(view: MetricsView, columns: number) {
         return;
       }
 
-      const start = moving?.start ?? layout.blocks;
+      const start = moving?.start ?? layout;
 
       setMoving({
         blockId,
@@ -360,7 +368,7 @@ function useArranging(view: MetricsView, columns: number) {
       });
     },
     stretched: (blockId: string, size: BlockSize): void => {
-      finish(resizeTo(moving?.start ?? layout.blocks, { blockId, size }, columns));
+      finish(resizeTo(moving?.start ?? layout, { blockId, size }, columns));
     },
   };
 }
@@ -388,11 +396,12 @@ function isSettled(arranged: readonly Block[], saved: readonly Block[]): boolean
 function cellOf(carrying: {
   readonly active: Active;
   readonly grid: HTMLUListElement | null;
-  readonly columns: number;
+  readonly size: GridSize;
   /** The tab as it was before the block was picked up. */
   readonly blocks: readonly PlacedBlock[];
 }): Cell | null {
-  const { active, grid, columns, blocks } = carrying;
+  const { active, grid, size, blocks } = carrying;
+  const { columns, gap } = size;
   const carried = active.rect.current.translated;
   const block = blocks.find((each) => each.blockId === String(active.id));
 
@@ -402,24 +411,24 @@ function cellOf(carrying: {
 
   const corner = grid.getBoundingClientRect();
   const offset = { x: carried.left - corner.left, y: carried.top - corner.top };
-  const step = stepOf(grid, columns);
+  const step = stepOf(size);
   const lastRow = bottomOf(blocks.filter((each) => each !== block));
 
   return block.isBetween
-    ? edgeUnder({ offset, step, columns, lastRow })
+    ? edgeUnder({ offset, step, gap, columns, lastRow })
     : cellUnder({ offset, step, width: block.width, columns, lastRow });
 }
 
 /** From the keyboard, a carried block moves a whole cell for each arrow pressed. */
-function cellByCell(grid: GridRef, columns: number): KeyboardCoordinateGetter {
+function cellByCell(size: GridSize): KeyboardCoordinateGetter {
   return (event, { currentCoordinates }) => {
     const step = arrowStep(event.code);
 
-    if (step === null || grid.current === null) {
+    if (step === null) {
       return undefined;
     }
 
-    const cell = stepOf(grid.current, columns);
+    const cell = stepOf(size);
 
     return {
       x: currentCoordinates.x + step.x * cell.across,
@@ -428,9 +437,9 @@ function cellByCell(grid: GridRef, columns: number): KeyboardCoordinateGetter {
   };
 }
 
-/** How many columns the grid has room for, measured as it is resized. */
-function useColumns(grid: React.RefObject<HTMLUListElement | null>): number {
-  const [columns, setColumns] = useState(1);
+/** The grid at the width it has, measured as it is resized. */
+function useGridSize(grid: GridRef): GridSize {
+  const [width, setWidth] = useState(0);
 
   useLayoutEffect(() => {
     const node = grid.current;
@@ -440,7 +449,7 @@ function useColumns(grid: React.RefObject<HTMLUListElement | null>): number {
     }
 
     const measure = (): void => {
-      setColumns(columnsAcross(node.clientWidth));
+      setWidth(node.clientWidth);
     };
     const observer = new ResizeObserver(measure);
 
@@ -452,7 +461,7 @@ function useColumns(grid: React.RefObject<HTMLUListElement | null>): number {
     };
   }, [grid]);
 
-  return columns;
+  return gridAt(width);
 }
 
 /** What a block is called, to somebody moving it without seeing it. */
@@ -502,10 +511,10 @@ interface MetricBlockProps {
   /** What the block is called, for its corner's label. */
   readonly name: string;
   readonly block: PlacedBlock;
-  readonly columns: number;
+  /** The grid as it is drawn now. */
+  readonly size: GridSize;
   readonly canArrange: boolean;
   readonly isCarried: boolean;
-  readonly grid: GridRef;
   /** Where the block waits to land as the tab opens. */
   readonly stage: Stage;
   /** The block's tile, given what picks it up for whoever may arrange the tab. */
@@ -523,10 +532,9 @@ interface MetricBlockProps {
 function MetricBlock({
   name,
   block,
-  columns,
+  size,
   canArrange,
   isCarried,
-  grid,
   stage,
   tile,
   onStretch,
@@ -563,8 +571,7 @@ function MetricBlock({
         <StretchCorner
           name={name}
           block={block}
-          columns={columns}
-          grid={grid}
+          size={size}
           onStretch={onStretch}
           onStretched={onStretched}
         />
@@ -589,8 +596,7 @@ interface Pull {
 function StretchCorner({
   name,
   block,
-  columns,
-  grid,
+  size,
   onStretch,
   onStretched,
 }: Omit<MetricBlockProps, 'canArrange' | 'isCarried' | 'stage' | 'tile'>): React.JSX.Element {
@@ -600,7 +606,7 @@ function StretchCorner({
       from: from.from,
       moved: { x: event.clientX - from.x, y: event.clientY - from.y },
       step: from.step,
-      room: columns - block.column,
+      room: size.columns - block.column,
       limits: block.limits,
     });
 
@@ -619,7 +625,7 @@ function StretchCorner({
           : 'Drag to resize, or use the arrow keys'
       }
       onPointerDown={(event) => {
-        if (event.button !== 0 || grid.current === null) return;
+        if (event.button !== 0) return;
 
         event.preventDefault();
         event.stopPropagation();
@@ -628,7 +634,7 @@ function StretchCorner({
           x: event.clientX,
           y: event.clientY,
           from: block,
-          step: stepOf(grid.current, columns),
+          step: stepOf(size),
         };
       }}
       onPointerMove={(event) => {
@@ -664,11 +670,4 @@ function StretchCorner({
       </svg>
     </button>
   );
-}
-
-/** One cell of the grid and the gap after it, across and down, as it is drawn now. */
-function stepOf(grid: HTMLElement, columns: number): { across: number; down: number } {
-  const column = (grid.clientWidth - GRID.gap * (columns - 1)) / columns;
-
-  return { across: column + GRID.gap, down: GRID.row + GRID.gap };
 }

@@ -4,14 +4,17 @@ import { describe, expect, it } from 'vitest';
 import {
   blocksOf,
   cellUnder,
+  drawnOn,
   edgeUnder,
-  columnsAcross,
+  gridAt,
   isSameLayout,
   layOut,
   moveTo,
   resizeTo,
   sizeAfterKey,
   sizeAfterStretch,
+  stackUp,
+  stepOf,
   type Block,
   type PlacedBlock,
 } from './metric-grid.js';
@@ -46,12 +49,58 @@ const spots = (blocks: readonly PlacedBlock[]): string[] =>
   blocks.map((block) => `${block.blockId}@${String(block.column)},${String(block.row)}`);
 
 describe('GIVEN the width the Metrics tab has', () => {
-  describe('WHEN its columns are worked out', () => {
-    it('THEN as many fit as are at least 240 pixels wide, and a phone has one', () => {
-      expect(columnsAcross(1_100)).toBe(4);
-      expect(columnsAcross(494)).toBe(2);
-      expect(columnsAcross(360)).toBe(1);
-      expect(columnsAcross(0)).toBe(1);
+  describe('WHEN it is as wide as the grid at full size', () => {
+    it('THEN it has twelve columns, each 252 pixels across, with rows 76 tall and 14 between', () => {
+      expect(gridAt(3_178)).toEqual({
+        columns: 12,
+        column: 252,
+        row: 76,
+        gap: 14,
+        isStacked: false,
+      });
+    });
+  });
+
+  describe('WHEN it is half as wide, or twice', () => {
+    it('THEN it still has twelve columns, and they, the rows and the gaps all scale with it', () => {
+      expect(gridAt(1_589)).toEqual({
+        columns: 12,
+        column: 126,
+        row: 38,
+        gap: 7,
+        isStacked: false,
+      });
+      expect(gridAt(6_356)).toEqual({
+        columns: 12,
+        column: 504,
+        row: 152,
+        gap: 28,
+        isStacked: false,
+      });
+    });
+  });
+
+  describe('WHEN it is so narrow the gaps would almost close', () => {
+    it('THEN the gaps stop at six pixels, and a cell keeps its shape', () => {
+      const grid = gridAt(1_000);
+
+      expect(grid.gap).toBe(6);
+      expect(grid.column).toBeCloseTo((1_000 - 66) / 12);
+      expect(grid.row / grid.column).toBeCloseTo(76 / 252);
+    });
+  });
+
+  describe('WHEN it is narrower than 700 pixels, a phone', () => {
+    it('THEN its blocks are stacked, across all of it, with rows at their full size', () => {
+      expect(gridAt(699)).toEqual({ columns: 1, column: 699, row: 76, gap: 14, isStacked: true });
+      expect(gridAt(0).isStacked).toBe(true);
+      expect(gridAt(700).isStacked).toBe(false);
+    });
+  });
+
+  describe('WHEN a block is moved a cell', () => {
+    it('THEN it travels a cell and the gap after it, across and down', () => {
+      expect(stepOf(gridAt(1_589))).toEqual({ across: 133, down: 45 });
     });
   });
 });
@@ -64,8 +113,7 @@ describe('GIVEN a tab nobody has arranged', () => {
         3,
       );
 
-      expect(spots(layout.blocks)).toEqual(['overview@0,0', 'open@2,0', 'core@0,4', 'main@2,4']);
-      expect(layout.isAsLaidOut).toBe(true);
+      expect(spots(layout)).toEqual(['overview@0,0', 'open@2,0', 'core@0,4', 'main@2,4']);
     });
   });
 });
@@ -77,18 +125,17 @@ describe('GIVEN a tab arranged with gaps in it', () => {
     { ...put('open', { column: 3, row: 0 }) },
   ];
 
-  describe('WHEN it is laid out on a grid wide enough for it', () => {
+  describe('WHEN it is laid out', () => {
     it('THEN every block sits where it was put, and one added since goes under them all', () => {
       const layout = layOut([...TAB, notYetPut('blocked')], 4);
 
-      expect(spots(layout.blocks)).toEqual(['overview@0,0', 'core@2,0', 'open@3,0', 'blocked@0,8']);
-      expect(layout.isAsLaidOut).toBe(true);
+      expect(spots(layout)).toEqual(['overview@0,0', 'core@2,0', 'open@3,0', 'blocked@0,8']);
     });
   });
 
   describe('WHEN a block is put under another, where a gap was', () => {
     it('THEN it sits there, and nothing else moves', () => {
-      const moved = moveTo(layOut(TAB, 4).blocks, 'open', { column: 2, row: 3 });
+      const moved = moveTo(layOut(TAB, 4), 'open', { column: 2, row: 3 });
 
       expect(spots(moved)).toEqual(['overview@0,0', 'core@2,0', 'open@2,3']);
     });
@@ -96,7 +143,7 @@ describe('GIVEN a tab arranged with gaps in it', () => {
 
   describe('WHEN a block is put where another one is', () => {
     it('THEN the one it lands on is pushed down out of its way, and the gap it left stays', () => {
-      const moved = moveTo(layOut(TAB, 4).blocks, 'open', { column: 2, row: 1 });
+      const moved = moveTo(layOut(TAB, 4), 'open', { column: 2, row: 1 });
 
       expect(spots(moved)).toEqual(['overview@0,0', 'open@2,1', 'core@2,5']);
     });
@@ -133,19 +180,18 @@ describe('GIVEN a tab arranged with gaps in it', () => {
     });
   });
 
-  describe('WHEN it is laid out on a grid too narrow for it', () => {
-    it('THEN the blocks are pulled in and stacked in the order they read, and not rearranged there', () => {
-      const layout = layOut(TAB, 1);
+  describe('WHEN it is stacked on a phone', () => {
+    it('THEN its blocks go one under another in the order they read, each as tall as it is', () => {
+      const stacked = stackUp([...TAB, notYetPut('blocked')]);
 
-      expect(spots(layout.blocks)).toEqual(['overview@0,0', 'core@0,8', 'open@0,11']);
-      expect(layout.blocks[0]?.width).toBe(1);
-      expect(layout.isAsLaidOut).toBe(false);
+      expect(spots(stacked)).toEqual(['overview@0,0', 'core@0,8', 'open@0,11', 'blocked@0,15']);
+      expect(stacked.map((block) => block.width)).toEqual([1, 1, 1, 1]);
     });
   });
 
   describe('WHEN it is compared with what the project saved', () => {
     it('THEN a block in another cell or at another size is a different layout', () => {
-      const laid = layOut(TAB, 4).blocks;
+      const laid = layOut(TAB, 4);
 
       expect(isSameLayout(laid, TAB)).toBe(true);
       expect(isSameLayout(moveTo(laid, 'open', { column: 2, row: 3 }), TAB)).toBe(false);
@@ -157,136 +203,63 @@ describe('GIVEN a tab arranged with gaps in it', () => {
   });
 });
 
-describe('GIVEN a tab laid out on a wide screen', () => {
-  const across = (prefix: string, row: number, count: number): PlacedBlock[] =>
-    Array.from({ length: count }, (_, index) =>
-      put(`${prefix}${String(index)}`, { column: index, row }),
-    );
+describe('GIVEN a tab laid out on the twelve columns every screen has', () => {
   const rule = (blockId: string, row: number): PlacedBlock =>
-    put(blockId, { column: 0, row }, { width: 11, height: 1, limits: LAYOUT_BLOCK_LIMITS.divider });
-  // Laid out eleven columns wide: an overview and four measures with a line
-  // between them, then two rows of eleven items and a row of five, each under a
-  // divider.
-  const WIDE = [
+    put(blockId, { column: 0, row }, { width: 12, height: 1, limits: LAYOUT_BLOCK_LIMITS.divider });
+  const TAB = [
     put('overview', { column: 0, row: 0 }, { width: 4 }),
-    ...across('board', 0, 8).slice(4),
     put(
       'line',
       { column: 4, row: 0 },
       { limits: LAYOUT_BLOCK_LIMITS.verticalDivider, isBetween: true },
     ),
+    put('board', { column: 11, row: 0 }),
     rule('ui', 4),
-    ...across('first', 5, 11),
-    ...across('second', 9, 11),
-    rule('genes', 13),
-    ...across('gene', 14, 5),
+    put('item', { column: 9, row: 5 }, { width: 3, height: 7 }),
   ];
-  const drawnAt = (laid: readonly PlacedBlock[], blockId: string): string => {
-    const block = laid.find((each) => each.blockId === blockId);
 
-    return block === undefined
-      ? 'missing'
-      : `${String(block.column)},${String(block.row)} ${String(block.width)}x${String(block.height)}`;
-  };
-
-  describe('WHEN it is drawn on a grid eight columns wide', () => {
-    const layout = layOut(WIDE, 8);
-
-    it('THEN a row too wide wraps what is past the edge onto a row under it, in order', () => {
-      expect(drawnAt(layout.blocks, 'first0')).toBe('0,5 1x4');
-      expect(drawnAt(layout.blocks, 'first7')).toBe('7,5 1x4');
-      expect(drawnAt(layout.blocks, 'first8')).toBe('0,9 1x4');
-      expect(drawnAt(layout.blocks, 'first10')).toBe('2,9 1x4');
+  describe('WHEN it is drawn', () => {
+    it('THEN every block is where it was put, the right-hand column and its line included', () => {
+      expect(spots(layOut(TAB, 12))).toEqual([
+        'overview@0,0',
+        'line@4,0',
+        'board@11,0',
+        'ui@0,4',
+        'item@9,5',
+      ]);
     });
+  });
 
-    it('THEN everything under it moves down to make room, and keeps its shape', () => {
-      expect(drawnAt(layout.blocks, 'second0')).toBe('0,13 1x4');
-      expect(drawnAt(layout.blocks, 'second8')).toBe('0,17 1x4');
-      expect(drawnAt(layout.blocks, 'genes')).toBe('0,21 8x1');
-      expect(drawnAt(layout.blocks, 'gene4')).toBe('4,22 1x4');
-    });
-
-    it('THEN a row that fits is drawn as it was laid out, its line and all', () => {
-      expect(drawnAt(layout.blocks, 'overview')).toBe('0,0 4x4');
-      expect(drawnAt(layout.blocks, 'board7')).toBe('7,0 1x4');
-      expect(drawnAt(layout.blocks, 'line')).toBe('4,0 1x4');
-    });
-
-    it('THEN a divider wider than the grid is cut to it, and the tab is not arranged there', () => {
-      expect(drawnAt(layout.blocks, 'ui')).toBe('0,4 8x1');
-      expect(layout.isAsLaidOut).toBe(false);
-    });
-
-    it('THEN no two blocks are drawn on top of each other', () => {
-      const covering = layout.blocks.filter((block) => !block.isBetween);
+  describe('WHEN a block runs past the grid’s right edge, which the server never saves', () => {
+    it('THEN it is pulled in to the edge, and cut to the grid if it is wider', () => {
+      const layout = layOut(
+        [
+          put('over', { column: 10, row: 0 }, { width: 4 }),
+          put(
+            'wide',
+            { column: 2, row: 4 },
+            { width: 14, height: 1, limits: LAYOUT_BLOCK_LIMITS.divider },
+          ),
+        ],
+        12,
+      );
 
       expect(
-        covering.every((block, index) =>
-          covering
-            .slice(index + 1)
-            .every(
-              (other) =>
-                block.column + block.width <= other.column ||
-                other.column + other.width <= block.column ||
-                block.row + block.height <= other.row ||
-                other.row + other.height <= block.row,
-            ),
-        ),
-      ).toBe(true);
+        layout.map((block) => `${block.blockId}@${String(block.column)} ${String(block.width)}`),
+      ).toEqual(['over@8 4', 'wide@0 12']);
     });
   });
 
-  describe('WHEN it is drawn on a grid six columns wide', () => {
-    const layout = layOut(WIDE, 6);
-
-    it('THEN the measures past the edge go under the overview’s row, and the line stays between it and the first', () => {
-      expect(drawnAt(layout.blocks, 'board5')).toBe('5,0 1x4');
-      expect(drawnAt(layout.blocks, 'board6')).toBe('0,4 1x4');
-      expect(drawnAt(layout.blocks, 'board7')).toBe('1,4 1x4');
-      expect(drawnAt(layout.blocks, 'line')).toBe('4,0 1x4');
-      expect(drawnAt(layout.blocks, 'ui')).toBe('0,8 6x1');
+  describe('WHEN it is drawn on a screen at any width', () => {
+    it('THEN a desktop’s is laid out on its twelve columns, and a phone’s stacked', () => {
+      expect(spots(drawnOn(TAB, gridAt(1_366)))).toEqual(spots(layOut(TAB, 12)));
+      expect(spots(drawnOn(TAB, gridAt(390)))).toEqual(spots(stackUp(TAB)));
     });
   });
 
-  describe('WHEN a line runs down the edge the wrap broke the row at', () => {
-    it('THEN it is left out, there being nothing on one side of it', () => {
-      const broken = WIDE.map((block) =>
-        block.blockId === 'line' ? { ...block, column: 6 } : block,
-      );
-
-      expect(drawnAt(layOut(broken, 6).blocks, 'line')).toBe('missing');
-    });
-  });
-
-  describe('WHEN a block would be cut in two by the edge', () => {
-    it('THEN it goes whole onto the row under, and blocks sharing a column stay together', () => {
-      const layout = layOut(
-        [
-          put('top', { column: 0, row: 0 }, { height: 2 }),
-          put('under', { column: 0, row: 2 }, { height: 2 }),
-          put('tall', { column: 1, row: 0 }),
-          put('wide', { column: 2, row: 0 }, { width: 2 }),
-        ],
-        3,
-      );
-
-      expect(spots(layout.blocks)).toEqual(['top@0,0', 'tall@1,0', 'under@0,2', 'wide@0,4']);
-    });
-  });
-
-  describe('WHEN a row too wide was laid out with gaps in it', () => {
-    it('THEN the part that wraps keeps its gaps, starting at its first block', () => {
-      const layout = layOut(
-        [
-          put('one', { column: 0, row: 0 }),
-          put('two', { column: 2, row: 0 }),
-          put('three', { column: 5, row: 0 }),
-          put('four', { column: 7, row: 0 }),
-        ],
-        4,
-      );
-
-      expect(spots(layout.blocks)).toEqual(['one@0,0', 'two@2,0', 'three@0,4', 'four@2,4']);
+  describe('WHEN it is stacked on a phone', () => {
+    it('THEN its blocks go one under another across it, and its line is left out', () => {
+      expect(spots(stackUp(TAB))).toEqual(['overview@0,0', 'board@0,4', 'ui@0,8', 'item@0,9']);
     });
   });
 });
@@ -437,8 +410,7 @@ describe('GIVEN a tab with dividers, headings, notes and goals among its measure
         3,
       );
 
-      expect(spots(layout.blocks)).toEqual(['main@0,0', 'restored@1,2', 'divider@0,6']);
-      expect(layout.isAsLaidOut).toBe(true);
+      expect(spots(layout)).toEqual(['main@0,0', 'restored@1,2', 'divider@0,6']);
     });
   });
 });
@@ -454,16 +426,13 @@ describe('GIVEN a vertical divider down the edge between two columns', () => {
 
   describe('WHEN the tab is laid out', () => {
     it('THEN it stays on its edge beside the block there, which stays in its cell', () => {
-      const layout = layOut(TAB, 3);
-
-      expect(spots(layout.blocks)).toEqual(['overview@0,0', 'main@1,0', 'line@1,0']);
-      expect(layout.isAsLaidOut).toBe(true);
+      expect(spots(layOut(TAB, 3))).toEqual(['overview@0,0', 'main@1,0', 'line@1,0']);
     });
   });
 
   describe('WHEN a block is moved onto its edge, or it is moved over blocks', () => {
     it('THEN neither pushes the other', () => {
-      const laid = layOut(TAB, 3).blocks;
+      const laid = layOut(TAB, 3);
 
       expect(spots(moveTo(laid, 'overview', { column: 1, row: 2 }))).toEqual([
         'line@1,0',
@@ -482,7 +451,7 @@ describe('GIVEN a vertical divider down the edge between two columns', () => {
     it('THEN it runs down the first edge at the foot of the tab', () => {
       const added = { ...notYetPut('line', 1, 4), isBetween: true };
 
-      expect(spots(layOut([...TAB.slice(0, 2), added], 3).blocks)).toEqual([
+      expect(spots(layOut([...TAB.slice(0, 2), added], 3))).toEqual([
         'overview@0,0',
         'main@1,0',
         'line@1,4',
@@ -490,16 +459,14 @@ describe('GIVEN a vertical divider down the edge between two columns', () => {
     });
   });
 
-  describe('WHEN the tab is drawn on a grid too narrow for it, or one column wide', () => {
-    it('THEN one whose edge is past the grid is left out, there being no edge of its to run down', () => {
+  describe('WHEN its edge is past the grid, or the tab is stacked on a phone', () => {
+    it('THEN it is left out, there being no edge of its to run down', () => {
       const wide = [...TAB, line({ column: 3, row: 0 }, 4)].map((block, index) =>
         index === 3 ? { ...block, blockId: 'far' } : block,
       );
 
-      expect(spots(layOut(wide, 3).blocks)).toEqual(['overview@0,0', 'main@1,0', 'line@1,0']);
-      expect(spots(layOut([{ ...notYetPut('line', 1, 4), isBetween: true }], 1).blocks)).toEqual(
-        [],
-      );
+      expect(spots(layOut(wide, 3))).toEqual(['overview@0,0', 'main@1,0', 'line@1,0']);
+      expect(spots(stackUp([{ ...notYetPut('line', 1, 4), isBetween: true }]))).toEqual([]);
     });
   });
 
@@ -508,16 +475,18 @@ describe('GIVEN a vertical divider down the edge between two columns', () => {
 
     it('THEN it lands on the nearest edge inside the grid, never the grid’s own', () => {
       // The gap before column 2 starts at 494.
-      expect(edgeUnder({ offset: { x: 480, y: 95 }, step, columns: 4, lastRow: 9 })).toEqual({
+      const gap = 14;
+
+      expect(edgeUnder({ offset: { x: 480, y: 95 }, step, gap, columns: 4, lastRow: 9 })).toEqual({
         column: 2,
         row: 1,
       });
-      expect(edgeUnder({ offset: { x: -300, y: 0 }, step, columns: 4, lastRow: 9 })).toMatchObject({
-        column: 1,
-      });
-      expect(edgeUnder({ offset: { x: 5_000, y: 0 }, step, columns: 4, lastRow: 9 })).toMatchObject(
-        { column: 3 },
-      );
+      expect(
+        edgeUnder({ offset: { x: -300, y: 0 }, step, gap, columns: 4, lastRow: 9 }),
+      ).toMatchObject({ column: 1 });
+      expect(
+        edgeUnder({ offset: { x: 5_000, y: 0 }, step, gap, columns: 4, lastRow: 9 }),
+      ).toMatchObject({ column: 3 });
     });
   });
 });

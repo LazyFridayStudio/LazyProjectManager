@@ -180,6 +180,11 @@
   gap: 10px;
 }
 
+/* The square beside the number, or beside a board measure's name: the first thing to go when a tile is narrow. */
+.headMark {
+  flex: none;
+}
+
 .headlineText {
   display: flex;
   flex-direction: column;
@@ -197,7 +202,8 @@
 
 .headlineValue {
   font-family: var(--font-heading);
-  font-size: var(--font-size-title);
+  /* As big as it is made, but smaller in a narrow tile, so the whole number still fits. */
+  font-size: clamp(var(--font-size-base), 16cqw, var(--font-size-title));
   font-weight: 600;
   /* Every digit as wide as the next, so the number holds still as it counts. */
   font-variant-numeric: tabular-nums;
@@ -206,9 +212,12 @@
 }
 
 .headlineLabel {
+  overflow: hidden;
   font-size: var(--font-size-micro);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--color-label);
 }
 
@@ -372,11 +381,18 @@
 }
 
 .boardTitle {
+  overflow: hidden;
   font-family: var(--font-heading);
   font-size: var(--font-size-base);
   font-weight: 600;
   line-height: 1.2;
+  /* A word too long for a narrow tile breaks where a dictionary would, rather than anywhere. */
+  hyphens: auto;
+  overflow-wrap: anywhere;
   color: var(--color-text-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .boardScope {
@@ -506,6 +522,40 @@
 
   .content {
     padding-top: 12px;
+  }
+}
+
+/*
+ * A narrow tile, one column of a screen smaller than the tab was made on: the
+ * squares and the figures under the line go, and what is left is set closer,
+ * so the name, the number and the line still read whole.
+ */
+@container (max-width: 220px) {
+  .headMark,
+  .strip {
+    display: none;
+  }
+
+  .content {
+    gap: 8px;
+    padding: 4px 10px 10px;
+  }
+
+  .title {
+    left: 10px;
+    right: 10px;
+    font-size: var(--font-size-base);
+  }
+
+  .boardTitle {
+    font-size: var(--font-size-small);
+  }
+}
+
+/* Narrower still, a board measure's name gets smaller again, so a word such as "Overdue" fits whole. */
+@container (max-width: 120px) {
+  .boardTitle {
+    font-size: var(--font-size-micro);
   }
 }
 

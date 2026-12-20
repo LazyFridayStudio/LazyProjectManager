@@ -3,19 +3,79 @@ import {
   isBetweenColumns,
   LAYOUT_BLOCK_LIMITS,
   METRIC_BLOCK_LIMITS,
+  MOST_GRID_COLUMNS,
   type BlockLimits,
   type MetricsView,
 } from '@lpm/shared';
 
 /**
- * The Metrics tab's grid: columns at least this wide, as many as fit, and rows
- * this tall, with this much between them.
+ * The Metrics tab's grid at full size, on a screen as wide as it was made for:
+ * twelve columns this wide, rows this tall, and this much between them.
+ *
+ * Every screen has the same twelve columns, so a layout is the same on all of
+ * them. The grid is drawn at whatever width the tab has, and its columns, rows
+ * and gaps grow or shrink with it, so every block keeps its shape and is only
+ * bigger or smaller. The gap stops shrinking at `leastGap`, so blocks never
+ * run into each other.
  *
  * Rows are short so a block can be stretched a little at a time; every block
  * starts four of them tall, which is a tile's picture, number, line and the
  * figures under it.
+ *
+ * A tab narrower than `stackBelow`, a phone's, has no room for twelve columns a
+ * tile can be read in, so its blocks go one under another at its full width,
+ * each with its rows at full size.
  */
-export const GRID = { leastColumn: 240, row: 76, gap: 14 } as const;
+export const GRID = {
+  columns: MOST_GRID_COLUMNS,
+  column: 252,
+  row: 76,
+  gap: 14,
+  leastGap: 6,
+  stackBelow: 700,
+} as const;
+
+/** How wide the grid is at full size: its columns and the gaps between them. */
+const FULL_WIDTH = GRID.columns * GRID.column + (GRID.columns - 1) * GRID.gap;
+
+/** The grid as it is drawn at some width, in pixels. */
+export interface GridSize {
+  readonly columns: number;
+  readonly column: number;
+  readonly row: number;
+  readonly gap: number;
+  /** Too narrow for the grid: its blocks one under another, and not arranged there. */
+  readonly isStacked: boolean;
+}
+
+/** The grid drawn this many pixels wide. */
+export function gridAt(width: number): GridSize {
+  if (width < GRID.stackBelow) {
+    return {
+      columns: 1,
+      column: Math.max(0, width),
+      row: GRID.row,
+      gap: GRID.gap,
+      isStacked: true,
+    };
+  }
+
+  const gap = Math.max(GRID.leastGap, (GRID.gap * width) / FULL_WIDTH);
+  const column = (width - gap * (GRID.columns - 1)) / GRID.columns;
+
+  return {
+    columns: GRID.columns,
+    column,
+    row: (column * GRID.row) / GRID.column,
+    gap,
+    isStacked: false,
+  };
+}
+
+/** One cell and the gap after it, across and down: how far a block travels to move a cell. */
+export function stepOf(grid: GridSize): { readonly across: number; readonly down: number } {
+  return { across: grid.column + grid.gap, down: grid.row + grid.gap };
+}
 
 export interface BlockSize {
   readonly width: number;
@@ -82,55 +142,30 @@ export function blocksOf(view: Pick<MetricsView, 'metrics' | 'layoutBlocks'>): B
   ];
 }
 
-/** How many columns fit across this many pixels: one at the least, on a phone. */
-export function columnsAcross(pixels: number): number {
-  return Math.max(1, Math.floor((pixels + GRID.gap) / (GRID.leastColumn + GRID.gap)));
-}
-
-/** The tab as a grid of some width draws it. */
-export interface Layout {
-  readonly blocks: readonly PlacedBlock[];
-  /**
-   * Whether every block put somewhere is where it was put. False on a screen
-   * too narrow for the layout, which draws the blocks as near to it as it can,
-   * and on which it is not rearranged: saving that would undo the layout for
-   * every wider screen.
-   */
-  readonly isAsLaidOut: boolean;
-}
-
 /**
  * Where every block is drawn on a grid this many columns wide.
  *
  * A block that was put somewhere sits there, gaps and all. One not put
- * anywhere yet — every block, on a tab nobody has arranged — is laid after
+ * anywhere yet, which is every block on a tab nobody has arranged, is laid after
  * them, in the first gap it fits, so the tab is never drawn with a hole where
  * a new block could have gone.
  *
- * Two blocks that came to share a cell — one put back from the bin where
- * another has gone since — are drawn with the later one pushed down, in the
+ * Two blocks that came to share a cell (one put back from the bin where
+ * another has gone since) are drawn with the later one pushed down, in the
  * order they read, so nothing is ever drawn on top of anything.
  *
  * A vertical divider stays on the column edge it was put on, beside whatever
  * is there. One not put anywhere yet runs down the first edge at the foot of
  * the tab, to be dragged where it is wanted.
  *
- * On a grid too narrow for the layout, each band of it — the blocks whose rows
- * run into each other — that is too wide wraps: the blocks past the right edge
- * go on a new row under the rest, in the order and with the gaps they had, and
- * everything under the band moves down to make room. A band that fits is drawn
- * as it was laid out. A band never breaks through a block, nor between blocks
- * that share a column, and one block wider than the grid is cut to it. On a
- * phone that is every block, one under another.
- *
- * A vertical divider stays where its edge is still between two of its
- * columns, and is left out where the wrap broke the row it ran down.
+ * A block past the grid's right edge, which the server never saves, is pulled
+ * in to it, and cut to it if it is wider.
  */
-export function layOut(blocks: readonly Block[], columns: number): Layout {
+export function layOut(blocks: readonly Block[], columns: number): PlacedBlock[] {
   const put = blocks.filter(isPut);
-  const isAsLaidOut = put.every((block) => block.column + block.width <= columns);
-  const bands = wrapped(settled(put.filter((block) => !block.isBetween)), columns);
-  const placed = bands.flatMap((band) => band.blocks);
+  const placed = settled(
+    put.filter((block) => !block.isBetween).map((block) => insideOf(block, columns)),
+  );
   const notYet = blocks.filter((block) => !isPut(block));
   const laid = packAfter(
     placed,
@@ -138,17 +173,48 @@ export function layOut(blocks: readonly Block[], columns: number): Layout {
     columns,
   );
   const hasEdges = columns > 1;
-  const lines = hasEdges
-    ? put.flatMap((block) => (block.isBetween ? lineAfterWrap(block, { bands, columns }) : []))
+  const lines = hasEdges ? put.filter((block) => block.isBetween && block.column < columns) : [];
+  const newLines = hasEdges
+    ? notYet
+        .filter((block) => block.isBetween)
+        .map((block) => ({ ...block, column: 1, row: bottomOf(placed) }))
     : [];
-  const newLines =
-    hasEdges && isAsLaidOut
-      ? notYet
-          .filter((block) => block.isBetween)
-          .map((block) => ({ ...block, column: 1, row: bottomOf(placed) }))
-      : [];
 
-  return { blocks: inReadingOrder([...laid, ...lines, ...newLines]), isAsLaidOut };
+  return inReadingOrder([...laid, ...lines, ...newLines]);
+}
+
+/**
+ * The blocks one under another across a tab too narrow for the grid, in the
+ * order they read, each as tall as it is. Those not put anywhere yet come
+ * last, and a vertical divider, with no columns to run between, is left out.
+ */
+export function stackUp(blocks: readonly Block[]): PlacedBlock[] {
+  const covering = blocks.filter((block) => !block.isBetween);
+  const inOrder = [
+    ...inReadingOrder(covering.filter(isPut)),
+    ...covering.filter((block) => !isPut(block)),
+  ];
+  let row = 0;
+
+  return inOrder.map((block) => {
+    const stacked = { ...block, column: 0, row, width: 1 };
+
+    row += block.height;
+
+    return stacked;
+  });
+}
+
+/** Where every block is drawn at the grid's size: on its twelve columns, or one under another on a phone. */
+export function drawnOn(blocks: readonly Block[], grid: GridSize): PlacedBlock[] {
+  return grid.isStacked ? stackUp(blocks) : layOut(blocks, grid.columns);
+}
+
+/** A block pulled in from past the grid's right edge, and cut to the grid if it is wider. */
+function insideOf(block: PlacedBlock, columns: number): PlacedBlock {
+  const width = Math.min(block.width, columns);
+
+  return { ...block, width, column: Math.min(block.column, columns - width) };
 }
 
 function isPut(block: Block): block is Block & PlacedBlock {
@@ -164,217 +230,6 @@ function settled(blocks: readonly PlacedBlock[]): PlacedBlock[] {
   }
 
   return done;
-}
-
-/** A band as it was laid out: blocks whose rows run into each other. */
-interface LaidBand {
-  readonly top: number;
-  readonly bottom: number;
-  readonly blocks: readonly PlacedBlock[];
-}
-
-/**
- * A band as it is drawn: from `top` down to `bottom`, on one shelf where it
- * fits and more where it wrapped.
- */
-interface Band {
-  readonly laid: LaidBand;
-  readonly top: number;
-  readonly bottom: number;
-  readonly shelves: readonly Shelf[];
-  readonly blocks: readonly PlacedBlock[];
-}
-
-/**
- * One row a band is drawn as: the band's columns it holds, from `start` up to
- * `end`, the row its blocks' tops were laid out from (`laidTop`), and where it
- * is drawn.
- */
-interface Shelf {
-  readonly start: number;
-  readonly end: number;
-  readonly laidTop: number;
-  readonly top: number;
-  readonly height: number;
-  /** Whether a block wider than the grid was cut to fit it: nothing is between its columns then. */
-  readonly isCut: boolean;
-}
-
-/** Blocks that share a column: a band breaks between these and never through one. */
-interface Run {
-  readonly start: number;
-  readonly end: number;
-  readonly blocks: readonly PlacedBlock[];
-}
-
-/** The layout cut into bands, each wrapped to the grid and pushed down by the wrapping above it. */
-function wrapped(blocks: readonly PlacedBlock[], columns: number): Band[] {
-  const bands: Band[] = [];
-  let pushedDown = 0;
-
-  for (const laid of bandsOf(blocks)) {
-    const band = drawnOnShelves(laid, { columns, top: laid.top + pushedDown });
-
-    bands.push(band);
-    pushedDown = band.bottom - laid.bottom;
-  }
-
-  return bands;
-}
-
-/** The blocks gathered into bands, top to bottom. */
-function bandsOf(blocks: readonly PlacedBlock[]): LaidBand[] {
-  const bands: { top: number; bottom: number; blocks: PlacedBlock[] }[] = [];
-
-  for (const block of [...blocks].sort((first, second) => first.row - second.row)) {
-    const last = bands.at(-1);
-
-    if (last !== undefined && block.row < last.bottom) {
-      last.bottom = Math.max(last.bottom, block.row + block.height);
-      last.blocks.push(block);
-    } else {
-      bands.push({ top: block.row, bottom: block.row + block.height, blocks: [block] });
-    }
-  }
-
-  return bands;
-}
-
-/** A band's blocks, left to right, gathered where they share a column. */
-function runsOf(blocks: readonly PlacedBlock[]): Run[] {
-  const runs: { start: number; end: number; blocks: PlacedBlock[] }[] = [];
-
-  for (const block of [...blocks].sort((first, second) => first.column - second.column)) {
-    const last = runs.at(-1);
-
-    if (last !== undefined && block.column < last.end) {
-      last.end = Math.max(last.end, block.column + block.width);
-      last.blocks.push(block);
-    } else {
-      runs.push({ start: block.column, end: block.column + block.width, blocks: [block] });
-    }
-  }
-
-  return runs;
-}
-
-/**
- * A band's runs set along a shelf until the next would pass the grid's right
- * edge, which starts a shelf under it.
- *
- * The first shelf keeps the columns the band was laid out in, gap on the left
- * and all; one under it starts at its first block.
- */
-function shelvedRuns(band: LaidBand, columns: number): Run[][] {
-  const shelves: Run[][] = [];
-
-  for (const run of runsOf(band.blocks)) {
-    const shelf = shelves.at(-1);
-    const start = shelves.length === 1 ? 0 : (shelf?.[0]?.start ?? 0);
-
-    if (shelf !== undefined && run.end - start <= columns) {
-      shelf.push(run);
-    } else {
-      shelves.push([run]);
-    }
-  }
-
-  return shelves;
-}
-
-/** A band drawn from this row down, a shelf under another until all of it is drawn. */
-function drawnOnShelves(
-  laid: LaidBand,
-  grid: { readonly columns: number; readonly top: number },
-): Band {
-  const shelves: Shelf[] = [];
-  const blocks: PlacedBlock[] = [];
-  let top = grid.top;
-
-  for (const [index, runs] of shelvedRuns(laid, grid.columns).entries()) {
-    const start = index === 0 ? 0 : (runs[0]?.start ?? 0);
-    const end = Math.max(...runs.map((run) => run.end));
-    const onShelf = runs.flatMap((run) => run.blocks);
-    const laidTop = Math.min(...onShelf.map((block) => block.row));
-    const isCut = end - start > grid.columns;
-    const moved = onShelf.map((block) => ({
-      ...block,
-      column: block.column - start,
-      row: top + block.row - laidTop,
-    }));
-    const drawn = isCut ? cutToFit(moved, grid.columns) : moved;
-    const height = bottomOf(drawn) - top;
-
-    shelves.push({ start, end, laidTop, top, height, isCut });
-    blocks.push(...drawn);
-    top += height;
-  }
-
-  return { laid, top: grid.top, bottom: top, shelves, blocks };
-}
-
-/** Blocks wider than the grid cut to it and pulled in from its right edge, then pushed down off each other. */
-function cutToFit(blocks: readonly PlacedBlock[], columns: number): PlacedBlock[] {
-  return settled(
-    blocks.map((block) => {
-      const width = Math.min(block.width, columns);
-
-      return { ...block, width, column: Math.min(block.column, columns - width) };
-    }),
-  );
-}
-
-function isWrapped(band: Band): boolean {
-  return band.shelves.length > 1 || band.shelves.some((shelf) => shelf.isCut);
-}
-
-/**
- * Where a vertical divider is drawn once the bands are wrapped, if anywhere.
- *
- * Beside bands drawn as they were laid out, it stays on its edge, moved down
- * with them, while that edge is still inside the grid. Down a band that
- * wrapped, it stays only where its edge is inside one shelf, cut to that
- * shelf's rows. Down more than one band, where any of them wrapped, it is left
- * out.
- */
-function lineAfterWrap(
-  line: PlacedBlock,
-  layout: { readonly bands: readonly Band[]; readonly columns: number },
-): PlacedBlock[] {
-  const { bands, columns } = layout;
-  const lineBottom = line.row + line.height;
-  const crossed = bands.filter((band) => band.laid.top < lineBottom && band.laid.bottom > line.row);
-
-  if (!crossed.some(isWrapped)) {
-    // How far the bands above it, or the ones it runs down, were pushed.
-    const first = crossed[0] ?? bands.filter((band) => band.laid.bottom <= line.row).at(-1);
-    const pushedDown =
-      first === undefined
-        ? 0
-        : crossed.length > 0
-          ? first.top - first.laid.top
-          : first.bottom - first.laid.bottom;
-
-    return line.column < columns ? [{ ...line, row: line.row + pushedDown }] : [];
-  }
-
-  const shelf =
-    crossed.length === 1
-      ? crossed[0]?.shelves.find(
-          (each) => !each.isCut && each.start < line.column && line.column < each.end,
-        )
-      : undefined;
-
-  if (shelf === undefined) {
-    return [];
-  }
-
-  const top = Math.max(shelf.top, shelf.top + line.row - shelf.laidTop);
-  const bottom = Math.min(shelf.top + shelf.height, shelf.top + lineBottom - shelf.laidTop);
-
-  return bottom > top
-    ? [{ ...line, column: line.column - shelf.start, row: top, height: bottom - top }]
-    : [];
 }
 
 /** Blocks laid after the ones already placed, each in the first gap it fits. */
@@ -528,12 +383,14 @@ export function cellUnder(carried: {
 export function edgeUnder(carried: {
   readonly offset: { readonly x: number; readonly y: number };
   readonly step: { readonly across: number; readonly down: number };
+  /** The gap between two columns, as the grid is drawn now. */
+  readonly gap: number;
   readonly columns: number;
   readonly lastRow: number;
 }): Cell {
-  const { offset, step, columns, lastRow } = carried;
+  const { offset, step, gap, columns, lastRow } = carried;
   // The gap before column n starts a gap short of n steps across.
-  const edge = Math.round((offset.x + GRID.gap) / step.across);
+  const edge = Math.round((offset.x + gap) / step.across);
 
   return {
     column: Math.min(Math.max(1, edge), Math.max(1, columns - 1)),
