@@ -157,6 +157,140 @@ describe('GIVEN a tab arranged with gaps in it', () => {
   });
 });
 
+describe('GIVEN a tab laid out on a wide screen', () => {
+  const across = (prefix: string, row: number, count: number): PlacedBlock[] =>
+    Array.from({ length: count }, (_, index) =>
+      put(`${prefix}${String(index)}`, { column: index, row }),
+    );
+  const rule = (blockId: string, row: number): PlacedBlock =>
+    put(blockId, { column: 0, row }, { width: 11, height: 1, limits: LAYOUT_BLOCK_LIMITS.divider });
+  // Laid out eleven columns wide: an overview and four measures with a line
+  // between them, then two rows of eleven items and a row of five, each under a
+  // divider.
+  const WIDE = [
+    put('overview', { column: 0, row: 0 }, { width: 4 }),
+    ...across('board', 0, 8).slice(4),
+    put(
+      'line',
+      { column: 4, row: 0 },
+      { limits: LAYOUT_BLOCK_LIMITS.verticalDivider, isBetween: true },
+    ),
+    rule('ui', 4),
+    ...across('first', 5, 11),
+    ...across('second', 9, 11),
+    rule('genes', 13),
+    ...across('gene', 14, 5),
+  ];
+  const drawnAt = (laid: readonly PlacedBlock[], blockId: string): string => {
+    const block = laid.find((each) => each.blockId === blockId);
+
+    return block === undefined
+      ? 'missing'
+      : `${String(block.column)},${String(block.row)} ${String(block.width)}x${String(block.height)}`;
+  };
+
+  describe('WHEN it is drawn on a grid eight columns wide', () => {
+    const layout = layOut(WIDE, 8);
+
+    it('THEN a row too wide wraps what is past the edge onto a row under it, in order', () => {
+      expect(drawnAt(layout.blocks, 'first0')).toBe('0,5 1x4');
+      expect(drawnAt(layout.blocks, 'first7')).toBe('7,5 1x4');
+      expect(drawnAt(layout.blocks, 'first8')).toBe('0,9 1x4');
+      expect(drawnAt(layout.blocks, 'first10')).toBe('2,9 1x4');
+    });
+
+    it('THEN everything under it moves down to make room, and keeps its shape', () => {
+      expect(drawnAt(layout.blocks, 'second0')).toBe('0,13 1x4');
+      expect(drawnAt(layout.blocks, 'second8')).toBe('0,17 1x4');
+      expect(drawnAt(layout.blocks, 'genes')).toBe('0,21 8x1');
+      expect(drawnAt(layout.blocks, 'gene4')).toBe('4,22 1x4');
+    });
+
+    it('THEN a row that fits is drawn as it was laid out, its line and all', () => {
+      expect(drawnAt(layout.blocks, 'overview')).toBe('0,0 4x4');
+      expect(drawnAt(layout.blocks, 'board7')).toBe('7,0 1x4');
+      expect(drawnAt(layout.blocks, 'line')).toBe('4,0 1x4');
+    });
+
+    it('THEN a divider wider than the grid is cut to it, and the tab is not arranged there', () => {
+      expect(drawnAt(layout.blocks, 'ui')).toBe('0,4 8x1');
+      expect(layout.isAsLaidOut).toBe(false);
+    });
+
+    it('THEN no two blocks are drawn on top of each other', () => {
+      const covering = layout.blocks.filter((block) => !block.isBetween);
+
+      expect(
+        covering.every((block, index) =>
+          covering
+            .slice(index + 1)
+            .every(
+              (other) =>
+                block.column + block.width <= other.column ||
+                other.column + other.width <= block.column ||
+                block.row + block.height <= other.row ||
+                other.row + other.height <= block.row,
+            ),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('WHEN it is drawn on a grid six columns wide', () => {
+    const layout = layOut(WIDE, 6);
+
+    it('THEN the measures past the edge go under the overview’s row, and the line stays between it and the first', () => {
+      expect(drawnAt(layout.blocks, 'board5')).toBe('5,0 1x4');
+      expect(drawnAt(layout.blocks, 'board6')).toBe('0,4 1x4');
+      expect(drawnAt(layout.blocks, 'board7')).toBe('1,4 1x4');
+      expect(drawnAt(layout.blocks, 'line')).toBe('4,0 1x4');
+      expect(drawnAt(layout.blocks, 'ui')).toBe('0,8 6x1');
+    });
+  });
+
+  describe('WHEN a line runs down the edge the wrap broke the row at', () => {
+    it('THEN it is left out, there being nothing on one side of it', () => {
+      const broken = WIDE.map((block) =>
+        block.blockId === 'line' ? { ...block, column: 6 } : block,
+      );
+
+      expect(drawnAt(layOut(broken, 6).blocks, 'line')).toBe('missing');
+    });
+  });
+
+  describe('WHEN a block would be cut in two by the edge', () => {
+    it('THEN it goes whole onto the row under, and blocks sharing a column stay together', () => {
+      const layout = layOut(
+        [
+          put('top', { column: 0, row: 0 }, { height: 2 }),
+          put('under', { column: 0, row: 2 }, { height: 2 }),
+          put('tall', { column: 1, row: 0 }),
+          put('wide', { column: 2, row: 0 }, { width: 2 }),
+        ],
+        3,
+      );
+
+      expect(spots(layout.blocks)).toEqual(['top@0,0', 'tall@1,0', 'under@0,2', 'wide@0,4']);
+    });
+  });
+
+  describe('WHEN a row too wide was laid out with gaps in it', () => {
+    it('THEN the part that wraps keeps its gaps, starting at its first block', () => {
+      const layout = layOut(
+        [
+          put('one', { column: 0, row: 0 }),
+          put('two', { column: 2, row: 0 }),
+          put('three', { column: 5, row: 0 }),
+          put('four', { column: 7, row: 0 }),
+        ],
+        4,
+      );
+
+      expect(spots(layout.blocks)).toEqual(['one@0,0', 'two@2,0', 'three@0,4', 'four@2,4']);
+    });
+  });
+});
+
 describe('GIVEN a block carried over the grid', () => {
   const step = { across: 254, down: 90 };
 
@@ -357,12 +491,12 @@ describe('GIVEN a vertical divider down the edge between two columns', () => {
   });
 
   describe('WHEN the tab is drawn on a grid too narrow for it, or one column wide', () => {
-    it('THEN it is left out, there being no edge of its to run down', () => {
+    it('THEN one whose edge is past the grid is left out, there being no edge of its to run down', () => {
       const wide = [...TAB, line({ column: 3, row: 0 }, 4)].map((block, index) =>
         index === 3 ? { ...block, blockId: 'far' } : block,
       );
 
-      expect(spots(layOut(wide, 3).blocks)).toEqual(['overview@0,0', 'main@1,0']);
+      expect(spots(layOut(wide, 3).blocks)).toEqual(['overview@0,0', 'main@1,0', 'line@1,0']);
       expect(spots(layOut([{ ...notYetPut('line', 1, 4), isBetween: true }], 1).blocks)).toEqual(
         [],
       );
