@@ -355,6 +355,18 @@
   color: var(--color-text-muted);
 }
 
+/* A range of the tile's own, quietly, after its change: the header says the tab's. */
+.ownRange {
+  align-self: center;
+  padding: 0 6px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  line-height: 16px;
+  color: var(--color-text-faint);
+}
+
 /* The cards the number is about, ruled off from the line: one, and more as the block grows. */
 .cards {
   display: flex;

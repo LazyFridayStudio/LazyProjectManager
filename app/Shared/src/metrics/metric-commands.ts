@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { defineCommand } from '../envelope/command-definition.js';
 import { blockColumnSchema, blockRowSchema, MOST_GRID_COLUMNS } from './metric-blocks.js';
+import { metricRangeIdSchema } from './metric-ranges.js';
 import {
   goalSchema,
   isBetweenColumns,
@@ -233,5 +234,29 @@ export const setMetricReadIntervalCommand = defineCommand(
   z.object({
     projectId: z.string().uuid(),
     minutes: metricReadIntervalSchema,
+  }),
+);
+
+/**
+ * The range every card on a project's Metrics tab shows, unless one was given
+ * its own: the last 30 minutes up to all of it.
+ */
+export const setTabRangeCommand = defineCommand(
+  'metrics.setTabRange',
+  z.object({
+    projectId: z.string().uuid(),
+    range: metricRangeIdSchema,
+  }),
+);
+
+/**
+ * The range one card shows, whatever the tab's is, or null to follow the tab
+ * again.
+ */
+export const setCardRangeCommand = defineCommand(
+  'metrics.setCardRange',
+  z.object({
+    metricId: z.string().uuid(),
+    range: metricRangeIdSchema.nullable(),
   }),
 );

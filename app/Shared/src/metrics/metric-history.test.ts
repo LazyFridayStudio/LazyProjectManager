@@ -8,6 +8,7 @@ import {
   sampleSeriesOf,
   seriesOf,
   shiftDay,
+  tileLineOf,
   type MetricReading,
   type MetricSample,
 } from './metric-history.js';
@@ -172,6 +173,58 @@ describe('GIVEN an item read once so far', () => {
   describe('WHEN its change over the last hour is asked for', () => {
     it('THEN there is nothing to measure against yet', () => {
       expect(changeAcross({ samples, figure: 'subscribers', minutes: 60 })).toBeNull();
+    });
+  });
+});
+
+describe('GIVEN a tile drawn over the range it shows', () => {
+  const today = '2026-12-20';
+  const readings = daily(
+    '2026-12-01',
+    Array.from({ length: 20 }, (_, index) => 100 + index),
+  );
+  const samples: MetricSample[] = [
+    { at: '2026-12-20T10:00:00.000Z', figures: { subscribers: 117 } },
+    { at: '2026-12-20T10:30:00.000Z', figures: { subscribers: 118 } },
+    { at: '2026-12-20T11:00:00.000Z', figures: { subscribers: 119 } },
+  ];
+  const lineOver = (span: Parameters<typeof tileLineOf>[0]['span']) =>
+    tileLineOf({ span, readings, samples, figure: 'subscribers', today });
+
+  describe('WHEN the range is days', () => {
+    it('THEN its line is a reading a day from the day the range opens, and its change over them', () => {
+      const { line, change } = lineOver({ kind: 'days', days: 7 });
+
+      expect(line.map((point) => point.at)).toEqual([
+        '2026-12-13',
+        '2026-12-14',
+        '2026-12-15',
+        '2026-12-16',
+        '2026-12-17',
+        '2026-12-18',
+        '2026-12-19',
+        '2026-12-20',
+      ]);
+      expect(change).toEqual({ change: 7, since: '2026-12-13', isWholeWindow: true });
+    });
+
+    it('THEN all of it is every day there is, from the first', () => {
+      const { line, change } = lineOver({ kind: 'days', days: null });
+
+      expect(line).toHaveLength(20);
+      expect(change?.change).toBe(19);
+    });
+  });
+
+  describe('WHEN the range is minutes', () => {
+    it('THEN its line is every reading from the one the range opens on, each a moment', () => {
+      const { line, change } = lineOver({ kind: 'minutes', minutes: 30 });
+
+      expect(line).toEqual([
+        { at: '2026-12-20T10:30:00.000Z', value: 118 },
+        { at: '2026-12-20T11:00:00.000Z', value: 119 },
+      ]);
+      expect(change).toEqual({ change: 1, since: '2026-12-20T10:30:00.000Z', isWholeWindow: true });
     });
   });
 });

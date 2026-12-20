@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { metricFiguresSchema, type MetricFigure } from './metric-vocabulary.js';
+import type { MetricRangeSpan } from './metric-ranges.js';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 
@@ -208,5 +209,54 @@ export function changeAcross(request: MomentChangeRequest): FigureChange | null 
     since: from.at,
     isWholeWindow:
       Date.parse(from.at) <= Date.parse(latest.at) - request.minutes * MILLISECONDS_PER_MINUTE,
+  };
+}
+
+/** Further back than any history: a change over all of it is from the first reading. */
+const EVERY_DAY = 36_500;
+
+export interface TileLineRequest {
+  readonly span: MetricRangeSpan;
+  /** A reading a day, oldest first, back at least as far as the span. */
+  readonly readings: readonly MetricReading[];
+  /** Every reading of the last few days, oldest first. */
+  readonly samples: readonly MetricSample[];
+  readonly figure: MetricFigure;
+  readonly today: string;
+}
+
+/**
+ * One figure over a range, as a tile draws it: its points, oldest first, a day
+ * or a moment each, and how far it moved across them.
+ *
+ * Over days, from a reading a day; over minutes, from every reading, entering
+ * from the reading the range opens on. The same points and change the opened
+ * block draws over that range.
+ */
+export function tileLineOf(request: TileLineRequest): {
+  readonly line: readonly { readonly at: string; readonly value: number }[];
+  readonly change: FigureChange | null;
+} {
+  const { span, figure } = request;
+
+  if (span.kind === 'minutes') {
+    return {
+      line: lastMinutesOf(sampleSeriesOf(request.samples, figure), span.minutes),
+      change: changeAcross({ samples: request.samples, figure, minutes: span.minutes }),
+    };
+  }
+
+  const opens = span.days === null ? null : shiftDay(request.today, -span.days);
+
+  return {
+    line: seriesOf(request.readings, figure)
+      .filter((point) => opens === null || point.day >= opens)
+      .map((point) => ({ at: point.day, value: point.value })),
+    change: changeOver({
+      readings: request.readings,
+      figure,
+      days: span.days ?? EVERY_DAY,
+      today: request.today,
+    }),
   };
 }

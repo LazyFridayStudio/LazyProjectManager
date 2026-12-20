@@ -9,8 +9,10 @@ import {
   readMetricNowCommand,
   removeLayoutBlockCommand,
   removeMetricCommand,
+  setCardRangeCommand,
   setMetricReadIntervalCommand,
   setSteamKeyCommand,
+  setTabRangeCommand,
   trackMetricsCommand,
   type CommandDefinition,
   type CommandSuccess,
@@ -136,4 +138,14 @@ export function useSetSteamKey(): MetricMutation<typeof setSteamKeyCommand> {
 
 export function useSetMetricReadInterval(): MetricMutation<typeof setMetricReadIntervalCommand> {
   return useMetricCommand(setMetricReadIntervalCommand);
+}
+
+/** The range every card on the tab shows that has none of its own. */
+export function useSetTabRange(): MetricMutation<typeof setTabRangeCommand> {
+  return useMetricCommand(setTabRangeCommand);
+}
+
+/** A card's own range, which beats the tab's, or null to follow the tab's again. */
+export function useSetCardRange(): MetricMutation<typeof setCardRangeCommand> {
+  return useMetricCommand(setCardRangeCommand);
 }

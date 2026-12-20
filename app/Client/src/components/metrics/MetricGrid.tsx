@@ -40,6 +40,7 @@ import {
   type Cell,
   type PlacedBlock,
 } from '../../logic/metrics/metric-grid.js';
+import { cardRangeOf, offeredRange } from '../../logic/metrics/metric-ranges.js';
 import { useArrangeMetrics } from '../../logic/metrics/use-metrics.js';
 import { useDisplay } from '../ui/index.js';
 import { LayoutTile, nameOfLayoutBlock } from './LayoutTile.js';
@@ -232,9 +233,13 @@ function PieceTile({
   dragProps: DragProps | undefined;
 }): React.JSX.Element {
   if (piece.kind === 'metric') {
+    const range = cardRangeOf(piece.metric.range, view);
+
     return (
       <MetricTile
         metric={piece.metric}
+        range={range}
+        isOwnRange={range.id !== offeredRange(view.range, view.readEveryMinutes).id}
         dragProps={dragProps}
         onOpen={() => {
           onOpen(piece.metric.id);

@@ -329,8 +329,9 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
           url: MAIN_BAR_LINK,
           lastFailure: null,
           figures: { subscribers: 28_953, lifetimeSubscribers: 36_953, visitors: 14_299 },
-          trend: [{ day: readingDayOf(new Date()), value: 28_953 }],
-          weekChange: null,
+          range: null,
+          line: [{ at: readingDayOf(new Date()), value: 28_953 }],
+          change: null,
           width: 1,
           height: 4,
         },
@@ -563,22 +564,24 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
   });
 
   describe('WHEN a tile has a reading from a week ago', () => {
-    it('THEN its week is the change since then, and its line has both days', async () => {
+    it('THEN its 30 days are the change since then, which says it is less than 30, and its line has both days', async () => {
       const metricId = await trackOne();
       const today = readingDayOf(new Date());
 
       await recordEarlier(metricId, shiftDay(today, -7), 28_000);
 
-      const [metric] = (await readTab()).metrics;
+      const view = await readTab();
+      const [metric] = view.metrics;
 
-      expect(metric?.weekChange).toEqual({
+      expect(view.range).toBe('30d');
+      expect(metric?.change).toEqual({
         change: 953,
         since: shiftDay(today, -7),
-        isWholeWindow: true,
+        isWholeWindow: false,
       });
-      expect(metric?.trend).toEqual([
-        { day: shiftDay(today, -7), value: 28_000 },
-        { day: today, value: 28_953 },
+      expect(metric?.line).toEqual([
+        { at: shiftDay(today, -7), value: 28_000 },
+        { at: today, value: 28_953 },
       ]);
     });
 
@@ -849,6 +852,125 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
     });
   });
 
+  describe('WHEN a lead chooses the range the tab’s cards show', () => {
+    const MINUTE = 60_000;
+
+    /** A reading taken this many minutes ago, as the worker keeps every one for a few days. */
+    async function recordSample(metricId: string, minutesAgo: number, subscribers: number) {
+      await testDatabase.database
+        .insertInto('metricSample')
+        .values({
+          metricId,
+          readAt: new Date(Date.now() - minutesAgo * MINUTE),
+          figures: JSON.stringify({ subscribers }),
+        })
+        .execute();
+    }
+
+    it('THEN every card shows it, its line and change over that range', async () => {
+      const metricId = await trackOne();
+      const today = readingDayOf(new Date());
+
+      await recordEarlier(metricId, shiftDay(today, -7), 28_000);
+      await recordEarlier(metricId, shiftDay(today, -40), 20_000);
+
+      expect((await command('metrics.setTabRange', { projectId, range: '7d' })).statusCode).toBe(
+        200,
+      );
+
+      const view = await readTab();
+
+      expect(view.range).toBe('7d');
+      expect(view.metrics[0]).toMatchObject({
+        range: null,
+        line: [
+          { at: shiftDay(today, -7), value: 28_000 },
+          { at: today, value: 28_953 },
+        ],
+        change: { change: 953, isWholeWindow: true },
+      });
+    });
+
+    it('THEN a range of minutes is drawn from every reading, not a reading a day', async () => {
+      const metricId = await trackOne();
+
+      await command('metrics.setReadInterval', { projectId, minutes: 30 });
+      await command('metrics.setTabRange', { projectId, range: '30m' });
+      await recordSample(metricId, 20, 28_900);
+
+      const [metric] = (await readTab()).metrics;
+
+      expect(metric?.line.map((point) => point.value)).toEqual([28_900, 28_953]);
+      expect(metric?.line[0]?.at).toMatch(/T/);
+      expect(metric?.change).toMatchObject({ change: 53, isWholeWindow: false });
+    });
+
+    it('THEN on a project read too seldom for it, the cards show the shortest range that is offered', async () => {
+      const metricId = await trackOne();
+
+      await command('metrics.setTabRange', { projectId, range: '30m' });
+      await recordSample(metricId, 70, 28_700);
+      await recordSample(metricId, 50, 28_800);
+
+      const view = await readTab();
+
+      // Read every hour, so no half hour: the last hour, which opens on the reading 70 minutes ago.
+      expect(view.range).toBe('30m');
+      expect(view.metrics[0]?.line.map((point) => point.value)).toEqual([28_700, 28_800, 28_953]);
+    });
+
+    it('THEN one card can be given its own, which beats the tab’s until it follows the tab again', async () => {
+      const mainBar = await trackOne(MAIN_BAR);
+      const core = await trackOne(CORE);
+      const today = readingDayOf(new Date());
+
+      await recordEarlier(mainBar, shiftDay(today, -40), 20_000);
+      await command('metrics.setTabRange', { projectId, range: '7d' });
+
+      expect(
+        (await command('metrics.setCardRange', { metricId: mainBar, range: 'all' })).statusCode,
+      ).toBe(200);
+
+      const tiles = (await readTab()).metrics;
+      const tileOf = (id: string) => tiles.find((tile) => tile.id === id);
+
+      expect(tileOf(mainBar)).toMatchObject({ range: 'all', change: { change: 8953 } });
+      expect(tileOf(mainBar)?.line).toHaveLength(2);
+      expect(tileOf(core)?.range).toBeNull();
+
+      await command('metrics.setCardRange', { metricId: mainBar, range: null });
+
+      expect((await readTab()).metrics.find((tile) => tile.id === mainBar)).toMatchObject({
+        range: null,
+        line: [{ at: today, value: 28_953 }],
+      });
+    });
+
+    it('THEN anything but the eight ranges is refused, and only a lead may choose, never on an archived project', async () => {
+      const metricId = await trackOne();
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      expect((await command('metrics.setTabRange', { projectId, range: '2w' })).statusCode).toBe(
+        422,
+      );
+      expect(
+        (await command('metrics.setTabRange', { projectId, range: '30m' }, member)).statusCode,
+      ).toBe(403);
+      expect(
+        (await command('metrics.setCardRange', { metricId, range: '30m' }, member)).statusCode,
+      ).toBe(403);
+
+      await command('projects.archive', { projectId });
+
+      expect((await command('metrics.setTabRange', { projectId, range: '1d' })).statusCode).toBe(
+        422,
+      );
+      expect((await command('metrics.setCardRange', { metricId, range: '1d' })).statusCode).toBe(
+        422,
+      );
+    });
+  });
+
   describe('WHEN somebody who is not on the project asks', () => {
     it('THEN the project and its items are not there', async () => {
       const metricId = await trackOne();
@@ -1014,7 +1136,7 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
 
       expect(tile.figures).toEqual({ openCards: 2, closedCards: 2 });
       // And today's point on its line says the same.
-      expect(tile.trend.at(-1)?.value).toBe(2);
+      expect(tile.line.at(-1)?.value).toBe(2);
     });
 
     it('THEN its opened lines end on the board as it is now, by the day and by the hour', async () => {
@@ -1138,12 +1260,12 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       const tile = await overview();
 
       // Core was tracked today, and counts as today's reading on the days before it.
-      expect(tile.trend).toEqual([
-        { day: shiftDay(today, -2), value: 28_500 + 40_120 },
-        { day: shiftDay(today, -1), value: 28_700 + 40_120 },
-        { day: today, value: 28_953 + 40_120 },
+      expect(tile.line).toEqual([
+        { at: shiftDay(today, -2), value: 28_500 + 40_120 },
+        { at: shiftDay(today, -1), value: 28_700 + 40_120 },
+        { at: today, value: 28_953 + 40_120 },
       ]);
-      expect(tile.monthChange?.change).toBe(28_953 - 28_500);
+      expect(tile.change?.change).toBe(28_953 - 28_500);
     });
 
     it('THEN its opened history is the items’ readings and samples, added up', async () => {

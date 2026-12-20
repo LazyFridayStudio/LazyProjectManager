@@ -77,6 +77,7 @@ import * as metricsSitOnAGrid from './0074-metrics-sit-on-a-grid.js';
 import * as aBlockSitsWhereItIsPut from './0075-a-block-sits-where-it-is-put.js';
 import * as aTabLaysItsMetricsOut from './0076-a-tab-lays-its-metrics-out.js';
 import * as aDividerRunsBetweenColumns from './0077-a-divider-runs-between-columns.js';
+import * as aCardShowsTheRangeItIsGiven from './0078-a-card-shows-the-range-it-is-given.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -164,6 +165,7 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0075-a-block-sits-where-it-is-put': aBlockSitsWhereItIsPut,
   '0076-a-tab-lays-its-metrics-out': aTabLaysItsMetricsOut,
   '0077-a-divider-runs-between-columns': aDividerRunsBetweenColumns,
+  '0078-a-card-shows-the-range-it-is-given': aCardShowsTheRangeItIsGiven,
 };
 
 export const migrationProvider: MigrationProvider = {

@@ -114,6 +114,8 @@ import {
   removeLayoutBlockHandler,
   removeMetricHandler,
   setMetricReadIntervalHandler,
+  setTabRangeHandler,
+  setCardRangeHandler,
   setSteamKeyHandler,
   trackMetricsHandler,
 } from './metrics/index.js';
@@ -332,6 +334,8 @@ export const commandHandlers: readonly CommandHandler[] = [
   editLayoutBlockHandler,
   removeLayoutBlockHandler,
   setMetricReadIntervalHandler,
+  setTabRangeHandler,
+  setCardRangeHandler,
   setSteamKeyHandler,
   createAssetCategoryHandler,
   createAssetHandler,

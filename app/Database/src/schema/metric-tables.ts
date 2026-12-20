@@ -12,6 +12,9 @@ type CreatedAt = ColumnType<Date, Date | undefined, never>;
 /** `2026-12-20`: `date` columns come back as text, never as a `Date`. */
 type CalendarDate = string;
 
+/** A range a card shows: the last 30 minutes up to all of it. */
+export type MetricRangeColumn = '30m' | '1h' | '12h' | '1d' | '7d' | '30d' | '90d' | 'all';
+
 export type MetricSourceColumn =
   | 'steamWorkshop'
   | 'steamOverview'
@@ -71,6 +74,8 @@ export interface MetricTable {
   gridColumn: ColumnType<number | null, number | null | undefined, number | null>;
   /** The row its block's top sits in, counted from nought. */
   gridRow: ColumnType<number | null, number | null | undefined, number | null>;
+  /** The range its card shows, or null for the one the tab shows. */
+  tileRange: ColumnType<MetricRangeColumn | null, MetricRangeColumn | null | undefined>;
 }
 
 export type LayoutBlockKindColumn = 'divider' | 'verticalDivider' | 'heading' | 'note' | 'goal';
@@ -123,6 +128,15 @@ export interface ProjectMetricScheduleTable {
   accountId: string;
   /** 30, 60, 720 or 1440. */
   readEveryMinutes: number;
+  setBy: string | null;
+  setAt: ColumnType<Date, Date | undefined, Date>;
+}
+
+/** The range a project's cards show, unless one is given its own. No row shows 30 days. */
+export interface ProjectMetricRangeTable {
+  projectId: string;
+  accountId: string;
+  tileRange: MetricRangeColumn;
   setBy: string | null;
   setAt: ColumnType<Date, Date | undefined, Date>;
 }

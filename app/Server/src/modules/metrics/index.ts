@@ -11,6 +11,8 @@ export { removeMetricHandler } from './commands/remove-metric.js';
 export { readMetricNowHandler } from './commands/read-metric-now.js';
 
 export { setMetricReadIntervalHandler } from './commands/set-read-interval.js';
+export { setTabRangeHandler } from './commands/set-tab-range.js';
+export { setCardRangeHandler } from './commands/set-card-range.js';
 export { setSteamKeyHandler } from './commands/set-steam-key.js';
 
 export { listMetricsHandler } from './queries/list-metrics.js';

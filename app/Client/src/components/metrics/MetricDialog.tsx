@@ -3,6 +3,7 @@ import {
   isBoardSource,
   isOverviewSource,
   readingDayOf,
+  type MetricRangeId,
   type MetricSummary,
 } from '@lpm/shared';
 import { Link } from '@tanstack/react-router';
@@ -12,8 +13,8 @@ import { describeFailure } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import { describeCardDays, formatFigure } from '../../logic/metrics/format-figures.js';
 import {
-  DEFAULT_RANGE_ID,
-  rangeById,
+  cardRangeOf,
+  offeredRange,
   rangesFor,
   type MetricRange,
 } from '../../logic/metrics/metric-ranges.js';
@@ -21,6 +22,7 @@ import {
   useMetricHistory,
   useReadMetricNow,
   useRemoveMetric,
+  useSetCardRange,
 } from '../../logic/metrics/use-metrics.js';
 import { formatInstantDate, formatTimeAgo } from '../../logic/projects/format-project-values.js';
 import {
@@ -28,6 +30,7 @@ import {
   ButtonIcon,
   CloseIcon,
   Loading,
+  PinIcon,
   RefreshIcon,
   TrashIcon,
   useDisplay,
@@ -44,6 +47,8 @@ export interface MetricDialogProps {
   readonly hasSteamKey: boolean;
   /** How often the project reads Steam: a range shorter than that is not offered. */
   readonly readEveryMinutes: number;
+  /** What the tab's cards show, which this one does too unless it keeps its own. */
+  readonly tabRange: MetricRangeId;
   /** The project's Workshop items, which the overview lists as what it adds up. */
   readonly items: readonly MetricSummary[];
   /** Opens another block in this one's place: an item the overview lists. */
@@ -57,8 +62,9 @@ export interface MetricDialogProps {
  * the cards behind the number, each a link to itself.
  *
  * How far back it looks is chosen once, in the heading, for everything on the
- * panel. Its whole history is asked for here and nowhere else — the tab only
- * ever needs a month of one figure per tile.
+ * panel, and starts at what its card shows. Its whole history is asked for
+ * here and nowhere else — the tab only ever needs one figure over one range
+ * per tile.
  */
 export function MetricDialog({
   slug,
@@ -66,14 +72,15 @@ export function MetricDialog({
   canManage,
   hasSteamKey,
   readEveryMinutes,
+  tabRange,
   items,
   onOpenMetric,
   onClose,
 }: MetricDialogProps): React.JSX.Element {
   const dialog = useModalDialog(onClose);
-  const ranges = rangesFor(readEveryMinutes);
-  const [rangeId, setRangeId] = useState(DEFAULT_RANGE_ID);
-  const range = rangeById(ranges, rangeId);
+  const onCard = cardRangeOf(metric.range, { range: tabRange, readEveryMinutes });
+  const [rangeId, setRangeId] = useState<MetricRangeId>(onCard.id);
+  const range = offeredRange(rangeId, readEveryMinutes);
 
   useFailureNotice(metric);
 
@@ -87,7 +94,15 @@ export function MetricDialog({
     >
       <div className={styles.body}>
         <Heading slug={slug} metric={metric} canManage={canManage} onClose={dialog.close}>
-          <Segmented label="How far back" options={ranges} value={range.id} onChange={setRangeId} />
+          <span className={styles.rangeRow}>
+            <Segmented
+              label="How far back"
+              options={rangesFor(readEveryMinutes)}
+              value={range.id}
+              onChange={setRangeId}
+            />
+            {canManage && <KeepOnCard metric={metric} picked={range} onCard={onCard} />}
+          </span>
         </Heading>
 
         <History metric={metric} range={range} hasSteamKey={hasSteamKey} />
@@ -200,6 +215,55 @@ function Source({ slug, metric }: { slug: string; metric: MetricSummary }): Reac
     >
       {metric.scope ?? 'Board'}
     </Link>
+  );
+}
+
+/**
+ * Keeps the range picked here on the card itself, so the tab draws it over
+ * that whatever the tab's own range is; pressed again, the card follows the
+ * tab's once more.
+ *
+ * Lit while the card keeps the range the panel is showing. Picking another
+ * range puts it out, and pressing it then keeps that one instead.
+ */
+function KeepOnCard({
+  metric,
+  picked,
+  onCard,
+}: {
+  metric: MetricSummary;
+  picked: MetricRange;
+  onCard: MetricRange;
+}): React.JSX.Element {
+  const keep = useSetCardRange();
+  const { showWarning } = useDisplay();
+  const isKept = metric.range !== null && picked.id === onCard.id;
+
+  return (
+    <button
+      type="button"
+      className={joinClassNames(styles.keep, isKept && styles.kept)}
+      aria-label="Keep this range on the card"
+      aria-pressed={isKept}
+      title={
+        isKept
+          ? `The card keeps ${picked.label}. Press to show the tab's range again`
+          : `Keep ${picked.label} on the card`
+      }
+      disabled={keep.isPending}
+      onClick={() => {
+        keep.mutate(
+          { metricId: metric.id, range: isKept ? null : picked.id },
+          {
+            onError: (error) => {
+              showWarning(describeFailure(error));
+            },
+          },
+        );
+      }}
+    >
+      <PinIcon size={13} />
+    </button>
   );
 }
 

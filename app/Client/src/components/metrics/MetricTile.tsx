@@ -16,9 +16,8 @@ import {
   figureColorOf,
   formatCompact,
   formatFigure,
-  TILE_SPAN,
 } from '../../logic/metrics/format-figures.js';
-import { dayPoint } from '../../logic/metrics/metric-ranges.js';
+import { linePoints, type MetricRange } from '../../logic/metrics/metric-ranges.js';
 import { Sparkline } from '../charts/Sparkline.js';
 import { ChangePill } from './ChangePill.js';
 import { FigureMark } from './FigureIcon.js';
@@ -50,6 +49,10 @@ function headlineColor(metric: MetricSummary): React.CSSProperties {
 
 export interface MetricTileProps {
   readonly metric: MetricSummary;
+  /** What its line and change are over: its own range, or the tab's. */
+  readonly range: MetricRange;
+  /** Whether that is not the tab's, which the tile then says beside its change. */
+  readonly isOwnRange?: boolean;
   readonly onOpen: () => void;
   /** What picks the block up to move it, for whoever may arrange the tab. */
   readonly dragProps?: React.HTMLAttributes<HTMLButtonElement>;
@@ -79,10 +82,16 @@ export function MetricTile(props: MetricTileProps): React.JSX.Element {
 
 /**
  * A Workshop item: its picture with its name across the foot of it, its
- * subscribers and how far they moved, the shape of its month, three more
+ * subscribers and how far they moved, their line over the range, three more
  * figures, and — once a key gives votes — how liked it is.
  */
-function WorkshopTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.Element {
+function WorkshopTile({
+  metric,
+  range,
+  isOwnRange = false,
+  onOpen,
+  dragProps,
+}: MetricTileProps): React.JSX.Element {
   return (
     <button
       type="button"
@@ -100,8 +109,8 @@ function WorkshopTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX
       <span className={styles.content}>
         {/* The name again, for a block too short for its picture. */}
         <span className={styles.plainTitle}>{metric.title}</span>
-        <Headline metric={metric} />
-        <MonthLine metric={metric} />
+        <Headline metric={metric} range={range} isOwnRange={isOwnRange} />
+        <RangeLine metric={metric} range={range} />
         <Strip metric={metric} />
         <Approval metric={metric} />
       </span>
@@ -110,8 +119,16 @@ function WorkshopTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX
   );
 }
 
-/** The headline's mark, its number and how far it moved, and what it is. */
-function Headline({ metric }: { metric: MetricSummary }): React.JSX.Element {
+/** The headline's mark, its number and how far it moved over the range, and what it is. */
+function Headline({
+  metric,
+  range,
+  isOwnRange,
+}: {
+  metric: MetricSummary;
+  range: MetricRange;
+  isOwnRange: boolean;
+}): React.JSX.Element {
   const headline = headlineFigureOf(metric.source);
 
   return (
@@ -120,7 +137,8 @@ function Headline({ metric }: { metric: MetricSummary }): React.JSX.Element {
       <span className={styles.headlineText}>
         <span className={styles.valueRow}>
           <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
-          <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
+          <ChangePill change={metric.change} figure={headline} span={range.span} />
+          {isOwnRange && <OwnRange range={range} />}
         </span>
         <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
       </span>
@@ -130,11 +148,17 @@ function Headline({ metric }: { metric: MetricSummary }): React.JSX.Element {
 
 /**
  * Every Workshop item, added up: how many there are, their subscribers
- * together and how far that moved, the shape of their month, and the other
+ * together and how far that moved, their line over the range, and the other
  * figures added up under it. No picture — it is all of them — so it is headed
  * as a board measure is.
  */
-function OverviewTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.Element {
+function OverviewTile({
+  metric,
+  range,
+  isOwnRange = false,
+  onOpen,
+  dragProps,
+}: MetricTileProps): React.JSX.Element {
   return (
     <button
       type="button"
@@ -151,8 +175,8 @@ function OverviewTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX
         </span>
       </span>
 
-      <Headline metric={metric} />
-      <MonthLine metric={metric} />
+      <Headline metric={metric} range={range} isOwnRange={isOwnRange} />
+      <RangeLine metric={metric} range={range} />
       <Strip metric={metric} />
     </button>
   );
@@ -163,9 +187,15 @@ function OverviewTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX
  * card it is mostly about. No picture — the mark says what it is.
  *
  * Open vs closed draws how much of the work is done, as a bar; the others draw
- * their month, which is what says whether a number is usual.
+ * their line over the range, which is what says whether a number is usual.
  */
-function BoardTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.Element {
+function BoardTile({
+  metric,
+  range,
+  isOwnRange = false,
+  onOpen,
+  dragProps,
+}: MetricTileProps): React.JSX.Element {
   const headline = headlineFigureOf(metric.source);
   const value = metric.figures[headline];
 
@@ -189,11 +219,12 @@ function BoardTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.El
       <span className={styles.boardValue}>
         <span className={styles.headlineValue}>{formatFigure(value)}</span>
         <span className={styles.boardUnit}>{describeBoardUnit(metric.source, value)}</span>
-        <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
+        <ChangePill change={metric.change} figure={headline} span={range.span} />
+        {isOwnRange && <OwnRange range={range} />}
       </span>
 
       {metric.source === 'boardOpenClosed' && <DoneBar metric={metric} />}
-      <MonthLine metric={metric} />
+      <RangeLine metric={metric} range={range} />
 
       {metric.cards.length > 0 && (
         <span className={styles.cards}>
@@ -232,27 +263,55 @@ function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
 }
 
 /**
- * The headline's last month, or where it will start: a first reading is the
+ * The headline over the range, or where it will start: a first reading is the
  * dot the line will grow from, and says so, so it is not taken for a chart
  * with nothing in it.
  */
-function MonthLine({ metric }: { metric: MetricSummary }): React.JSX.Element {
-  if (metric.trend.length >= 2) {
+function RangeLine({
+  metric,
+  range,
+}: {
+  metric: MetricSummary;
+  range: MetricRange;
+}): React.JSX.Element {
+  const points = linePoints(metric.line, range);
+
+  if (points.length >= 2) {
     return (
       <span className={styles.lineBox}>
-        <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />
+        <Sparkline points={points} className={styles.line} />
       </span>
     );
   }
 
   return (
     <span className={joinClassNames(styles.lineBox, styles.firstDay)}>
-      <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />
-      <span className={styles.firstDayNote}>
-        {metric.trend.length === 0 ? 'No readings yet' : 'Day 1'}
-      </span>
+      <Sparkline points={points} className={styles.line} />
+      <span className={styles.firstDayNote}>{describeFirstPoint(points.length, range)}</span>
     </span>
   );
+}
+
+/**
+ * The range a tile keeps for itself, said beside its change, as `7d`: the tab's
+ * header says what every other tile is over, and a tile over something else
+ * would otherwise be read as over that.
+ */
+function OwnRange({ range }: { range: MetricRange }): React.JSX.Element {
+  return (
+    <span className={styles.ownRange} title={range.title}>
+      {range.label}
+    </span>
+  );
+}
+
+/** What a line of one point or none says: a day's first reading, or a moment's. */
+function describeFirstPoint(count: number, range: MetricRange): string {
+  if (count === 0) {
+    return 'No readings yet';
+  }
+
+  return range.kind === 'days' ? 'Day 1' : 'First reading';
 }
 
 /** Three of the other figures, or five on a wide block, each with its mark, as short as it reads. */

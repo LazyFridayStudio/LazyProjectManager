@@ -39,10 +39,12 @@ export type {
   LayoutBlockKindColumn,
   MetricFiguresColumn,
   MetricLayoutBlockTable,
+  MetricRangeColumn,
   MetricReadingTable,
   MetricSampleTable,
   MetricSourceColumn,
   MetricTable,
+  ProjectMetricRangeTable,
   ProjectMetricScheduleTable,
   ProjectSteamKeyTable,
 } from './metric-tables.js';
