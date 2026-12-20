@@ -112,7 +112,9 @@ function DividerTile(props: LayoutTileProps): React.JSX.Element {
         data-enter="span"
         role={props.onPress === null ? 'separator' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
-      />
+      >
+        <span className={styles.dividerRun} data-idle="run" />
+      </span>
     </Shell>
   );
 }
@@ -127,7 +129,9 @@ function VerticalDividerTile(props: LayoutTileProps): React.JSX.Element {
         role={props.onPress === null ? 'separator' : undefined}
         aria-orientation={props.onPress === null ? 'vertical' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
-      />
+      >
+        <span className={styles.verticalRun} data-idle="fall" />
+      </span>
     </Shell>
   );
 }
@@ -210,7 +214,9 @@ function GoalTile(props: LayoutTileProps): React.JSX.Element {
         </span>
       </span>
       <span className={styles.goalBar} aria-hidden>
-        <span className={styles.goalFill} data-enter="grow" />
+        <span className={styles.goalFill} data-enter="grow">
+          <span className={styles.goalShine} data-idle="shine" />
+        </span>
       </span>
     </Shell>
   );

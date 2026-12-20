@@ -258,7 +258,7 @@ function BoardTile({
  */
 function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
   if (metric.pictureUrl === null) {
-    return <span className={styles.noPicture} aria-hidden />;
+    return <span className={styles.noPicture} data-idle="zoom" aria-hidden />;
   }
 
   return (
@@ -267,6 +267,7 @@ function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
       src={metric.pictureUrl}
       alt=""
       data-enter="picture"
+      data-idle="zoom"
       loading="lazy"
       // The picture is Steam's, and nothing about this install is any of
       // Steam's business.

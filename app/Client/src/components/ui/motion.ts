@@ -297,20 +297,24 @@ function endsOf(element: HTMLElement, movement: Movement): readonly [Styles, Sty
  * containing block for everything fixed inside it — the drag overlay among
  * them.
  */
-function settle(element: Movable): void {
-  for (const property of WRITTEN) {
+function settle(element: Movable, properties: readonly string[] = WRITTEN): void {
+  for (const property of properties) {
     element.style.removeProperty(property);
   }
 }
 
-/** Every property any movement writes, so settling one clears what another left. */
+/**
+ * Every property a dialog, panel, menu or section's movement writes, so
+ * settling one clears what another left.
+ *
+ * Only theirs. A part of a screen moving in, or a marker sliding, clears just
+ * what its own steps wrote: a dot is placed with `left` written by React, and
+ * clearing every property anything might move took the dot off the end of its
+ * line and put it at the start.
+ */
 const WRITTEN = [
   'opacity',
   'transform',
-  'scale',
-  'filter',
-  'clip-path',
-  'left',
   'height',
   'width',
   'overflow',
@@ -485,7 +489,7 @@ export function useHeightFollows<T extends HTMLElement>(
  * - `count`: a number counting up to what it reads.
  * - `line`: a line drawing itself from its left end.
  * - `dot`: the dot at a line's end, popping in as the line reaches it.
- * - `ring`: a ring spreading out from that dot and fading, twice.
+ * - `ring`: a ring spreading out from that dot and fading.
  * - `pill`: a change beside its number, snapping into place once it has counted.
  * - `rise`: one of a row of small things, each a little after the last.
  * - `grow`: a bar filling from its start.
@@ -526,8 +530,12 @@ interface Choreography {
   readonly ease: EasingName;
   /** How long after its block sets off, in milliseconds. */
   readonly after: number;
-  /** How many times more it plays once it has played. */
+  /** How many times more it plays once it has played: `Infinity` for as long as it is on the page. */
   readonly repeat?: number;
+  /** Each time it plays again, back the way it came rather than from the start. */
+  readonly repeatType?: 'reverse';
+  /** Kept where it ends rather than handed back to its stylesheet: a picture held leaning in. */
+  readonly holds?: boolean;
 }
 
 const STEP = motionDurationMs.stagger;
@@ -576,7 +584,6 @@ const CHOREOGRAPHY: Readonly<Record<Exclude<EntrancePart, 'count'>, Choreography
     duration: 'draw',
     ease: 'land',
     after: STEP * 4 + motionDurationMs.draw,
-    repeat: 1,
   },
   pill: {
     steps: { opacity: ['0', '1'], transform: ['scale(0.5)', 'scale(1)'] },
@@ -640,6 +647,11 @@ function partOf(element: Element): EntrancePart | null {
   return name !== undefined && PART_NAMES.has(name) ? (name as EntrancePart) : null;
 }
 
+/** What a part's steps write, and so all its settling takes off again. */
+function propertiesOf(choreography: Choreography): string[] {
+  return Object.keys(choreography.steps);
+}
+
 /** How each property is drawn before a part sets off: its first step. */
 function firstSteps(choreography: Choreography): Styles {
   return Object.fromEntries(
@@ -677,6 +689,7 @@ function play(element: Movable, choreography: Choreography, delayMs: number): vo
     ease: [...motionEasing[choreography.ease]],
     ...(choreography.times === undefined ? {} : { times: [...choreography.times] }),
     ...(choreography.repeat === undefined ? {} : { repeat: choreography.repeat }),
+    ...(choreography.repeatType === undefined ? {} : { repeatType: choreography.repeatType }),
   });
 
   running.set(element, controls);
@@ -687,7 +700,10 @@ function play(element: Movable, choreography: Choreography, delayMs: number): vo
     }
 
     running.delete(element);
-    settle(element);
+
+    if (choreography.holds !== true) {
+      settle(element, propertiesOf(choreography));
+    }
   });
 }
 
@@ -768,11 +784,11 @@ export function enter(root: HTMLElement, delayMs = 0, options: EntranceOptions =
   const cues = cuesOf(partsOf(root), root);
 
   if (prefersLessMotion()) {
-    settle(root);
+    settle(root, propertiesOf(LANDING));
 
     for (const { element, part } of cues) {
       if (part === 'count') finishCount(element);
-      else settle(element);
+      else settle(element, propertiesOf(CHOREOGRAPHY[part]));
     }
 
     return;
@@ -1073,7 +1089,7 @@ export function glide(element: HTMLElement, from: { left: number; width: number 
   const to = { left: element.offsetLeft, width: element.offsetWidth };
 
   if (prefersLessMotion() || (from.left === to.left && from.width === to.width)) {
-    settle(element);
+    settle(element, SLID);
 
     return;
   }
@@ -1089,13 +1105,321 @@ export function glide(element: HTMLElement, from: { left: number; width: number 
       way: 'arrive',
     },
     () => {
-      settle(element);
+      settle(element, SLID);
     },
   );
 }
 
+/** What a marker's sliding writes. */
+const SLID = ['left', 'width'] as const;
+
 /*
- * A stage: blocks arriving in a wave as they come into view.
+ * Life: a screen that has arrived keeps moving a little.
+ *
+ * Once its blocks have landed, now and then a light runs along one block's
+ * line and its dot rings as the light reaches it, its change ticks over, a
+ * goal's bar shines, or a divider's dashes light up one after another. One
+ * block at a time, somewhere on the screen, each a good few seconds apart:
+ * enough to say the figures are live, never enough to be something to watch.
+ * A live dot breathes its glow in and out the whole time, and a block under
+ * the pointer answers it, its light running at once and its picture leaning in.
+ */
+
+/**
+ * What lives in a block once it has arrived, as its `data-idle` names it.
+ *
+ * - `glint`: a light running along a line, from its start to today.
+ * - `ring`: a ring spreading from today's dot as the light reaches it.
+ * - `tick`: a change swelling a little and settling, as if it had just ticked.
+ * - `shine`: a light passing along a filled bar.
+ * - `run`: a light running along a divider's dashes.
+ * - `fall`: the same, down a vertical divider.
+ * - `breathe`: a live dot's glow, in and out for as long as it is on the screen.
+ * - `zoom`: a picture leaning in while the pointer is over its block.
+ */
+export type IdlePart = 'glint' | 'ring' | 'tick' | 'shine' | 'run' | 'fall' | 'breathe' | 'zoom';
+
+/** What plays when a block's turn comes, or the pointer comes over it. */
+type PulsePart = Exclude<IdlePart, 'breathe' | 'zoom'>;
+
+/** A light passing along a part through a soft window, from beyond its start to beyond its end. */
+function sweep(axis: 'across' | 'down'): Choreography {
+  const along = ['-40%', '-13%', '113%', '140%'];
+
+  return {
+    steps: {
+      opacity: ['0', '1', '1', '0'],
+      'mask-position': along.map((place) => (axis === 'across' ? `${place} 0%` : `0% ${place}`)),
+    },
+    times: [0, 0.15, 0.85, 1],
+    duration: 'glint',
+    ease: 'draw',
+    after: 0,
+  };
+}
+
+/** When the light has all but reached the end of its line. */
+const GLINT_ARRIVES = motionDurationMs.glint * 0.8;
+
+const PULSE: Readonly<Record<PulsePart, Choreography>> = {
+  glint: sweep('across'),
+  shine: sweep('across'),
+  run: sweep('across'),
+  fall: sweep('down'),
+  ring: { ...CHOREOGRAPHY.ring, after: GLINT_ARRIVES },
+  tick: {
+    steps: { scale: ['1', '1.12', '1'] },
+    times: [0, 0.35, 1],
+    duration: 'pop',
+    ease: 'arrive',
+    after: GLINT_ARRIVES,
+  },
+};
+
+/** A live dot's glow: in, and back out the way it came, for as long as it is there. */
+const BREATH: Choreography = {
+  steps: { opacity: ['0.1', '0.6'], scale: ['0.7', '1.25'] },
+  duration: 'breathe',
+  ease: 'breathe',
+  after: 0,
+  repeat: Number.POSITIVE_INFINITY,
+  repeatType: 'reverse',
+};
+
+/** How far a picture leans in under the pointer. */
+const LEANS_TO = '1.08';
+
+const PULSE_PARTS = new Set<string>(Object.keys(PULSE));
+
+function isPulsePart(name: string | undefined): name is PulsePart {
+  return name !== undefined && PULSE_PARTS.has(name);
+}
+
+function partsNamed(block: Element, part: IdlePart): Movable[] {
+  return [...block.querySelectorAll<Movable>(`[data-idle="${part}"]`)];
+}
+
+/** Whether a block has anything to play when its turn comes: a note or a heading has not. */
+function canPulse(block: Element): boolean {
+  return [...block.querySelectorAll<Movable>('[data-idle]')].some((element) =>
+    isPulsePart(element.dataset.idle),
+  );
+}
+
+/** Plays a block's light, ring and tick, each when it falls. */
+function pulse(block: Element): void {
+  for (const element of block.querySelectorAll<Movable>('[data-idle]')) {
+    const part = element.dataset.idle;
+
+    if (isPulsePart(part)) {
+      play(element, PULSE[part], PULSE[part].after);
+    }
+  }
+}
+
+/** Starts each live dot of a block breathing that is not already, each from a moment of its own. */
+function breatheIn(block: Element): void {
+  for (const element of partsNamed(block, 'breathe')) {
+    if (!running.has(element)) {
+      play(element, BREATH, Math.random() * motionDurationMs.breathe * 2);
+    }
+  }
+}
+
+/** Leans a block's picture in, held there, or back out from wherever it has got to. */
+function lean(block: Element, inward: boolean): void {
+  for (const element of partsNamed(block, 'zoom')) {
+    halt(element);
+
+    const drawn = window.getComputedStyle(element).getPropertyValue('scale').trim();
+    const from = drawn === '' || drawn === 'none' ? '1' : drawn;
+
+    play(
+      element,
+      inward
+        ? {
+            steps: { scale: [from, LEANS_TO] },
+            duration: 'drift',
+            ease: 'land',
+            after: 0,
+            holds: true,
+          }
+        : { steps: { scale: [from, '1'] }, duration: 'land', ease: 'arrive', after: 0 },
+      0,
+    );
+  }
+}
+
+/** From when a block sets off until it has finished arriving and may start living. */
+const SETTLED_MS = 2600;
+
+/** However lively the screen, a block rests at least this long between its turns. */
+const RESTS_MS = 6000;
+
+/** About how often each block in view has its turn: the gap between turns is this shared among them. */
+const EACH_BLOCK_EVERY_MS = 9000;
+
+/** The gap between two turns, whatever is in view: never a flurry, never a lull. */
+const GAP_MS = { shortest: 700, longest: 2400 } as const;
+
+/** A block the pointer comes back over this soon after its light ran does not run it again. */
+const HOVER_AGAIN_MS = 1200;
+
+/** How long until the next block's turn, a little irregular so it never reads as a metronome. */
+function gapFor(inView: number): number {
+  const even = Math.min(
+    GAP_MS.longest,
+    Math.max(GAP_MS.shortest, EACH_BLOCK_EVERY_MS / Math.max(1, inView)),
+  );
+
+  return even * (0.75 + Math.random() * 0.5);
+}
+
+/** What the stage knows of one block's life. */
+interface Life {
+  /** When it set off, or Infinity until it has been seen. */
+  enteredAt: number;
+  pulsedAt: number;
+  hovered: boolean;
+}
+
+/** The blocks of one screen living once they have landed. */
+interface Lives {
+  /** Keeps a block alive once it lands. Answers what stops it. */
+  readonly add: (block: HTMLElement) => () => void;
+  /** Says when a block sets off: `delayMs` from now. */
+  readonly landing: (block: HTMLElement, delayMs: number) => void;
+  readonly stop: () => void;
+}
+
+function hasLanded(life: Life | undefined, now: number): life is Life {
+  return life !== undefined && now - life.enteredAt > SETTLED_MS;
+}
+
+/**
+ * One beat of a screen's life: every landed block in view breathing, and one
+ * of those whose turn is due, chosen at random, playing its light.
+ */
+function liveOneBeat(
+  lives: ReadonlyMap<HTMLElement, Life>,
+  inView: ReadonlySet<HTMLElement>,
+): void {
+  const now = performance.now();
+
+  if (document.hidden || prefersLessMotion()) {
+    return;
+  }
+
+  const landed = [...inView].filter((block) => hasLanded(lives.get(block), now));
+  const due = landed.filter((block) => {
+    const life = lives.get(block);
+
+    return life !== undefined && !life.hovered && now - life.pulsedAt > RESTS_MS && canPulse(block);
+  });
+  const chosen = due[Math.floor(Math.random() * due.length)];
+  const life = chosen === undefined ? undefined : lives.get(chosen);
+
+  landed.forEach(breatheIn);
+
+  if (chosen !== undefined && life !== undefined) {
+    life.pulsedAt = now;
+    pulse(chosen);
+  }
+}
+
+/**
+ * What a landed block does as the pointer comes over it and leaves: its
+ * picture leaning in and out, and its light running at once unless it just ran.
+ */
+function answersThePointer(block: HTMLElement, life: Life): (hovered: boolean) => () => void {
+  return (hovered) => () => {
+    const now = performance.now();
+
+    life.hovered = hovered;
+
+    if (prefersLessMotion() || !hasLanded(life, now)) return;
+
+    lean(block, hovered);
+
+    if (hovered && now - life.pulsedAt > HOVER_AGAIN_MS) {
+      life.pulsedAt = now;
+      pulse(block);
+    }
+  };
+}
+
+function createLives(): Lives {
+  const lives = new Map<HTMLElement, Life>();
+  const inView = new Set<HTMLElement>();
+  let sight: IntersectionObserver | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const beat = (): void => {
+    timer = undefined;
+    liveOneBeat(lives, inView);
+    keepBeating();
+  };
+
+  const keepBeating = (): void => {
+    if (timer === undefined && lives.size > 0) {
+      timer = setTimeout(beat, gapFor(inView.size));
+    }
+  };
+
+  const looked = (entries: readonly IntersectionObserverEntry[]): void => {
+    for (const entry of entries) {
+      const block = entry.target as HTMLElement;
+
+      if (entry.isIntersecting) inView.add(block);
+      else inView.delete(block);
+    }
+  };
+
+  return {
+    add: (block) => {
+      const life: Life = {
+        enteredAt: Number.POSITIVE_INFINITY,
+        pulsedAt: -Infinity,
+        hovered: false,
+      };
+      const answer = answersThePointer(block, life);
+      const over = answer(true);
+      const out = answer(false);
+
+      lives.set(block, life);
+      sight ??= new IntersectionObserver(looked);
+      sight.observe(block);
+      block.addEventListener('pointerenter', over);
+      block.addEventListener('pointerleave', out);
+      keepBeating();
+
+      return () => {
+        lives.delete(block);
+        inView.delete(block);
+        sight?.unobserve(block);
+        block.removeEventListener('pointerenter', over);
+        block.removeEventListener('pointerleave', out);
+      };
+    },
+    landing: (block, delayMs) => {
+      const life = lives.get(block);
+
+      if (life !== undefined) life.enteredAt = performance.now() + delayMs;
+    },
+    stop: () => {
+      clearTimeout(timer);
+      timer = undefined;
+      sight?.disconnect();
+      sight = null;
+      lives.clear();
+      inView.clear();
+    },
+  };
+}
+
+/*
+ * A stage: blocks arriving in a wave as they come into view, and living once
+ * they have.
  */
 
 /** How many milliseconds of the wave one cell's width and the gap after it is. */
@@ -1105,7 +1429,8 @@ const WAVE_PX = 254;
 const LONGEST_WAVE_MS = 720;
 
 /**
- * Blocks arriving in a wave, each as it first comes into view.
+ * Blocks arriving in a wave, each as it first comes into view, and living once
+ * they have.
  *
  * Those that come into view together go from the top-left corner of them
  * outwards, a short step apart for each cell's width across or down, so the
@@ -1122,6 +1447,7 @@ export interface Stage {
 /** A stage of its own; a screen takes one through `useStage`, which stops it when the screen closes. */
 export function createStage(): Stage {
   let observer: IntersectionObserver | null = null;
+  const lives = createLives();
 
   const arrived = (entries: readonly IntersectionObserverEntry[]): void => {
     const seen = entries.filter((entry) => entry.isIntersecting);
@@ -1137,9 +1463,11 @@ export function createStage(): Stage {
       const across = entry.boundingClientRect.left - left;
       const down = entry.boundingClientRect.top - top;
       const wave = ((across + down * 0.8) / WAVE_PX) * motionDurationMs.stagger;
+      const delay = Math.min(wave, LONGEST_WAVE_MS);
 
       observer?.unobserve(entry.target);
-      enter(entry.target as HTMLElement, Math.min(wave, LONGEST_WAVE_MS));
+      enter(entry.target as HTMLElement, delay);
+      lives.landing(entry.target as HTMLElement, delay);
     }
   };
 
@@ -1153,13 +1481,17 @@ export function createStage(): Stage {
       waitToEnter(element);
       observer.observe(element);
 
+      const stopLiving = lives.add(element);
+
       return () => {
         observer?.unobserve(element);
+        stopLiving();
       };
     },
     stop: () => {
       observer?.disconnect();
       observer = null;
+      lives.stop();
     },
   };
 }

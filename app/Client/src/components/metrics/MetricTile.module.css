@@ -68,14 +68,13 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* Lifted a little under the pointer, for whoever has not asked things to keep still. */
+/*
+ * Lifted a little under the pointer, for whoever has not asked things to keep
+ * still. Its picture leans in too, slowly, from the motion helper.
+ */
 @media (prefers-reduced-motion: no-preference) {
   .tile:hover {
     transform: translateY(-2px);
-  }
-
-  .tile:hover .picture {
-    transform: scale(1.04);
   }
 }
 
@@ -113,7 +112,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--motion-hint) var(--motion-ease);
 }
 
 .noPicture {

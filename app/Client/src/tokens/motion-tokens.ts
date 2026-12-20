@@ -45,6 +45,20 @@ export const motionDurationMs = {
    * blocks is all in place in well under a second.
    */
   stagger: 40,
+  /**
+   * A light running along a line, a bar or a divider once a screen has
+   * arrived, to say what it shows is live. Slow enough to follow with the eye,
+   * and gone before anybody wonders what it was.
+   */
+  glint: 1500,
+  /**
+   * Half a breath of a live dot's glow: in over this long, and out again over
+   * the same. Slower than anything that moves somewhere, so it reads as alive
+   * rather than as asking to be looked at.
+   */
+  breathe: 1700,
+  /** A picture leaning in under the pointer: slow, so it reads as depth rather than as a click. */
+  drift: 2400,
 } as const;
 
 /** Cubic béziers, as the four numbers both CSS and the motion helper take. */
@@ -61,6 +75,8 @@ export const motionEasing = {
   draw: [0.45, 0, 0.15, 1],
   /** A touch past where it rests and back: a small thing snapping into place. */
   pop: [0.34, 1.56, 0.64, 1],
+  /** As slow into each end as out of it: a breath, not a movement. */
+  breathe: [0.37, 0, 0.63, 1],
 } as const satisfies Record<string, CubicBezier>;
 
 /** A curve as CSS writes it. */

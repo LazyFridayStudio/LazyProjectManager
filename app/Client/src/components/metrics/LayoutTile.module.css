@@ -66,9 +66,29 @@
 }
 
 .dividerLine {
+  position: relative;
   flex: 1;
   min-width: 24px;
   border-top: 2px dashed var(--color-divider);
+}
+
+/*
+ * The same dashes again over the line, lit, seen only through a window of
+ * light that runs along it now and then. Unseen at rest.
+ */
+.dividerRun {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed color-mix(in srgb, var(--color-accent) 70%, white);
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px var(--color-accent));
+  mask-image: linear-gradient(90deg, transparent, currentColor 50%, transparent);
+  mask-position: -40% 0%;
+  mask-repeat: no-repeat;
+  mask-size: 24% 100%;
 }
 
 /* A dashed line down the middle of the gap between two columns. */
@@ -81,6 +101,7 @@
 }
 
 .verticalLine {
+  position: relative;
   height: 100%;
   border-left: 2px dashed var(--color-divider);
   transition: border-color var(--motion-hint) var(--motion-ease);
@@ -88,6 +109,22 @@
 
 .pressable.verticalDivider:hover > .verticalLine {
   border-left-color: color-mix(in srgb, var(--color-accent) 60%, var(--color-divider));
+}
+
+/* The vertical line's dashes lit by a window of light running down it. Unseen at rest. */
+.verticalRun {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  border-left: 2px dashed color-mix(in srgb, var(--color-accent) 70%, white);
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px var(--color-accent));
+  mask-image: linear-gradient(180deg, transparent, currentColor 50%, transparent);
+  mask-position: 0% -40%;
+  mask-repeat: no-repeat;
+  mask-size: 100% 24%;
 }
 
 /* A section's title, at the foot of its block, so it sits on what it heads. */
@@ -209,11 +246,26 @@
 }
 
 .goalFill {
+  position: relative;
   display: block;
   width: calc(var(--share) * 100%);
   height: 100%;
+  overflow: hidden;
   border-radius: inherit;
   background: var(--figure);
+}
+
+/* A light passing along the filled part of the bar now and then. Unseen at rest. */
+.goalShine {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, white 70%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, currentColor 50%, transparent);
+  mask-position: -40% 0%;
+  mask-repeat: no-repeat;
+  mask-size: 28% 100%;
 }
 
 /* A goal one row tall keeps its number and its bar, and gives up its name's mark. */

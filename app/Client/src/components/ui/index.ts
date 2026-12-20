@@ -40,6 +40,7 @@ export {
   useStage,
   useWidthFollows,
   type EntrancePart,
+  type IdlePart,
   type Movement,
   type Stage,
 } from './motion.js';

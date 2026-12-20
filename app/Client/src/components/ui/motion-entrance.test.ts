@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 //
 // A screen's blocks arriving: in what order their parts go, what each is drawn
-// as while it waits, how a number counts, and that none of it happens for
-// somebody who has asked for less movement. Both of the animation library's
+// as while it waits, how a number counts, how the blocks live once they have
+// landed, and that none of it happens for somebody who has asked for less
+// movement. Both of the animation library's
 // tweens are replaced, as in motion.test.ts: what is under test is what this
 // app asks them for, not whether they can draw it.
 
@@ -13,7 +14,12 @@ import { motionDurationMs } from '../../tokens/motion-tokens.js';
 interface Played {
   readonly element: Element;
   readonly keyframes: Record<string, readonly string[]>;
-  readonly options: { readonly delay: number; readonly duration: number };
+  readonly options: {
+    readonly delay: number;
+    readonly duration: number;
+    readonly repeat?: number;
+    readonly repeatType?: string;
+  };
   readonly finish: () => Promise<void>;
 }
 
@@ -231,6 +237,18 @@ describe('GIVEN a block that has not had its turn yet', () => {
       expect(Object.keys(playOf(part(root, 'svg')).keyframes)).toEqual(['clipPath']);
     });
 
+    it('THEN a part placed by its own style keeps its place once it has popped in', async () => {
+      const root = block('<span data-enter="dot" style="left: 87%; top: 20%"></span>');
+      const dot = part(root, '[data-enter="dot"]');
+
+      enter(root);
+      await playOf(dot).finish();
+
+      expect(dot.style.left).toBe('87%');
+      expect(dot.style.top).toBe('20%');
+      expect(dot.style.opacity).toBe('');
+    });
+
     it('THEN its parts are handed back to the stylesheet once they are in place', async () => {
       const root = block('<span data-enter="slide">Big items</span>');
       const words = part(root, '[data-enter="slide"]');
@@ -292,39 +310,72 @@ describe('GIVEN a line already drawn', () => {
   });
 });
 
-describe('GIVEN a screen of blocks coming into view together', () => {
-  let seen: (entries: readonly Partial<IntersectionObserverEntry>[]) => void = () => undefined;
+/** What the page's observers are told when blocks come into view, as the browser tells them. */
+interface Observer {
+  readonly callback: (entries: readonly Partial<IntersectionObserverEntry>[]) => void;
+  readonly observed: Set<Element>;
+}
 
+const observers: Observer[] = [];
+
+function watchesLikeABrowser(): void {
+  observers.length = 0;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      readonly observed = new Set<Element>();
+
+      constructor(readonly callback: Observer['callback']) {
+        observers.push(this);
+      }
+
+      observe = (element: Element): void => {
+        this.observed.add(element);
+      };
+
+      unobserve = (element: Element): void => {
+        this.observed.delete(element);
+      };
+
+      disconnect = (): void => {
+        this.observed.clear();
+      };
+    },
+  );
+}
+
+/** Blocks coming into view, told to every observer watching them. */
+function comeIntoView(
+  entries: readonly (Partial<IntersectionObserverEntry> & { target: Element })[],
+): void {
+  for (const observer of [...observers]) {
+    const theirs = entries.filter((entry) => observer.observed.has(entry.target));
+
+    if (theirs.length > 0) observer.callback(theirs);
+  }
+}
+
+function seenAt(
+  left: number,
+  top: number,
+  markup = '<span>Block</span>',
+): Partial<IntersectionObserverEntry> & { target: HTMLElement } {
+  return {
+    target: block(markup),
+    isIntersecting: true,
+    boundingClientRect: { left, top } as DOMRectReadOnly,
+  };
+}
+
+describe('GIVEN a screen of blocks coming into view together', () => {
   beforeEach(() => {
     asksForLessMotion(false);
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(callback: (entries: readonly Partial<IntersectionObserverEntry>[]) => void) {
-          seen = callback;
-        }
-
-        observe = vi.fn();
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-      },
-    );
+    watchesLikeABrowser();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-
-  function seenAt(
-    left: number,
-    top: number,
-  ): Partial<IntersectionObserverEntry> & { target: Element } {
-    return {
-      target: block('<span>Block</span>'),
-      isIntersecting: true,
-      boundingClientRect: { left, top } as DOMRectReadOnly,
-    };
-  }
 
   describe('WHEN they are seen', () => {
     it('THEN they land from the top-left corner outwards, across and down', () => {
@@ -333,8 +384,8 @@ describe('GIVEN a screen of blocks coming into view together', () => {
       const across = seenAt(508, 0);
       const below = seenAt(0, 508);
 
-      for (const each of [corner, across, below]) stage.watch(each.target as HTMLElement);
-      seen([below, across, corner]);
+      for (const each of [corner, across, below]) stage.watch(each.target);
+      comeIntoView([below, across, corner]);
 
       const delayOf = (each: { target: Element }): number => playOf(each.target).options.delay;
 
@@ -346,14 +397,132 @@ describe('GIVEN a screen of blocks coming into view together', () => {
 
     it('THEN however wide the screen, the last of them is moving within a moment', () => {
       const stage = createStage();
+      const corner = seenAt(0, 0);
       const far = seenAt(20_000, 0);
 
-      stage.watch(far.target as HTMLElement);
-      seen([seenAt(0, 0), far]);
+      stage.watch(corner.target);
+      stage.watch(far.target);
+      comeIntoView([corner, far]);
 
-      expect(playOf(far.target).options.delay).toBeLessThanOrEqual(0.72);
+      expect(playOf(far.target).options.delay).toBe(0.72);
       expect(playOf(far.target).options.duration).toBe(motionDurationMs.land / 1000);
       stage.stop();
+    });
+  });
+});
+
+describe('GIVEN a block on a screen that keeps its blocks living', () => {
+  const LINE = '<svg data-idle="glint"></svg><span data-idle="ring"></span>';
+
+  beforeEach(() => {
+    asksForLessMotion(false);
+    watchesLikeABrowser();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    // The gap between turns is a little irregular; held to its middle here.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** A block watched, seen, and given `forMs` to land and live. */
+  function onStage(markup: string, forMs: number) {
+    const stage = createStage();
+    const seen = seenAt(0, 0, markup);
+
+    stage.watch(seen.target);
+    comeIntoView([seen]);
+    vi.advanceTimersByTime(forMs);
+
+    return { stage, root: seen.target };
+  }
+
+  describe('WHEN it has been on the screen a while', () => {
+    it('THEN a light runs along its line, through a window the browser can move', () => {
+      const { stage, root } = onStage(LINE, 5000);
+
+      expect(Object.keys(playOf(part(root, 'svg')).keyframes)).toContain('maskPosition');
+      stage.stop();
+    });
+
+    it('THEN its dot rings as the light gets to it, not before', () => {
+      const { stage, root } = onStage(LINE, 5000);
+
+      expect(playOf(part(root, '[data-idle="ring"]')).options.delay).toBeGreaterThan(
+        playOf(part(root, 'svg')).options.delay,
+      );
+      stage.stop();
+    });
+
+    it('THEN its live dot breathes in and out, for as long as it is there', () => {
+      const { stage, root } = onStage('<span data-idle="breathe"></span>', 5000);
+
+      expect(playOf(part(root, 'span')).options).toMatchObject({
+        repeat: Number.POSITIVE_INFINITY,
+        repeatType: 'reverse',
+      });
+      stage.stop();
+    });
+  });
+
+  describe('WHEN it has nothing to light, such as a note', () => {
+    it('THEN its turn never comes', () => {
+      const { stage, root } = onStage('<span>Note</span>', 20_000);
+
+      expect(played.filter((each) => each.element !== root)).toEqual([]);
+      stage.stop();
+    });
+  });
+
+  describe('WHEN the pointer comes over it once it has landed', () => {
+    it('THEN its light runs at once, without waiting for its turn', () => {
+      const { stage, root } = onStage(LINE, 3000);
+
+      root.dispatchEvent(new Event('pointerenter'));
+
+      expect(played.some((each) => each.element === part(root, 'svg'))).toBe(true);
+      stage.stop();
+    });
+
+    it('THEN its picture leans in and is held there, and leans back out when it leaves', async () => {
+      const { stage, root } = onStage('<img data-idle="zoom">', 3000);
+      const picture = part(root, 'img');
+
+      root.dispatchEvent(new Event('pointerenter'));
+      expect(playOf(picture).keyframes.scale).toEqual(['1', '1.08']);
+
+      root.dispatchEvent(new Event('pointerleave'));
+      expect(playOf(picture).keyframes.scale?.at(-1)).toBe('1');
+
+      await playOf(picture).finish();
+      expect(picture.style.scale).toBe('');
+      stage.stop();
+    });
+  });
+
+  describe('WHEN the pointer comes over it while it is still arriving', () => {
+    it('THEN nothing more plays over its arrival', () => {
+      const { stage, root } = onStage(LINE, 1000);
+
+      root.dispatchEvent(new Event('pointerenter'));
+
+      expect(played.some((each) => each.element === part(root, 'svg'))).toBe(false);
+      stage.stop();
+    });
+  });
+
+  describe('WHEN its screen closes', () => {
+    it('THEN its turn never comes again', () => {
+      const { stage, root } = onStage(LINE, 1000);
+
+      stage.stop();
+      vi.advanceTimersByTime(20_000);
+
+      expect(played.some((each) => each.element === part(root, 'svg'))).toBe(false);
     });
   });
 });

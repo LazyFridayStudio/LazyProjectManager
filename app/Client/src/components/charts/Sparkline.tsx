@@ -28,6 +28,10 @@ const INSET = 10;
  * the line reaches it and a ring spreading out from the dot, once its block
  * has landed. It draws itself again whenever `drawKey` changes, and the ring
  * spreads again whenever `pulseKey` does: a new range, a new reading.
+ *
+ * Once it has arrived it stays alive on a screen that keeps its blocks living:
+ * today's dot breathes a glow in and out, and now and then a light runs along
+ * the line to the dot, which rings as it gets there.
  */
 export function Sparkline({
   points,
@@ -52,6 +56,7 @@ export function Sparkline({
   useRedraws(ring, pulseKey);
 
   const gradient = `spark${useId().replaceAll(/[^A-Za-z0-9]/g, '')}`;
+  const glow = `${gradient}glow`;
   const placed = place(points);
   const last = placed.at(-1);
   const isLine = placed.length >= 2;
@@ -106,21 +111,47 @@ export function Sparkline({
         )}
       </svg>
 
+      {isLine && (
+        // The line again, brighter, seen only through the window of light that
+        // runs along it: unseen at rest.
+        <svg
+          className={styles.sparkGlint}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          data-idle="glint"
+        >
+          <defs>
+            <linearGradient id={glow} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="currentColor" stopOpacity={0.45} />
+              <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <path d={area} fill={`url(#${glow})`} />
+          <path
+            className={styles.sparkGlintLine}
+            d={line.join('')}
+            fill="none"
+            strokeWidth={3}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
+
       {last !== undefined && (
         <>
+          <span className={styles.sparkHalo} style={placeOf(last, isLine)} data-idle="breathe" />
           {/* A dot of its own rather than a circle in the drawing: the drawing
               is stretched to whatever shape it is given, and a stretched circle
               is an egg. */}
-          <span
-            className={styles.sparkDot}
-            style={{ left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` }}
-            data-enter="dot"
-          />
+          <span className={styles.sparkDot} style={placeOf(last, isLine)} data-enter="dot" />
           <span
             ref={ring}
             className={styles.sparkRing}
-            style={{ left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` }}
+            style={placeOf(last, isLine)}
             data-enter="ring"
+            data-idle="ring"
           />
         </>
       )}
@@ -147,6 +178,11 @@ function place(points: readonly TimedPoint[]): [number, number][] {
     // pressed flat along the bottom as if it were nothing.
     valueSpan === 0 ? 50 : INSET + (1 - (point.value - lowest) / valueSpan) * (100 - INSET * 2),
   ]);
+}
+
+/** Where today's dot and what is drawn round it sit: the line's end, or halfway up a first reading's level. */
+function placeOf(last: readonly [number, number], isLine: boolean): React.CSSProperties {
+  return { left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` };
 }
 
 /** Two places is finer than any screen draws a forty-pixel strip at. */

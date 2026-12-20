@@ -618,8 +618,16 @@ to right and the dot at its end pops, and its change snaps in once the count
 has nearly done. A block further down waits until it is scrolled to, and its
 row lands then. A range picked in the header slides the switch's mark under it
 and draws every line again over the new range; an opened block's figures rise
-in one after another. None of it waits on the server, and somebody who has asked
-for less movement gets the tab as it is.
+in one after another.
+
+**Once it has landed, it stays alive.** Every few seconds a light runs along one
+block's line, its dot rings as the light reaches it and its change ticks; a
+goal's bar shines and a divider's dashes light up in turn. Each block in view
+has its turn now and then, one at a time, so the screen always has something
+moving and never everything. Today's dot on every line breathes a soft glow in
+and out. A block under the pointer lifts, runs its light at once and leans its
+picture in. None of it waits on the server, a hidden tab does none of it, and
+somebody who has asked for less movement gets the tab as it is.
 
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
