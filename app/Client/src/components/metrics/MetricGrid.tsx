@@ -17,7 +17,7 @@ import {
   type MetricSummary,
   type MetricsView,
 } from '@lpm/shared';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
@@ -42,7 +42,7 @@ import {
 } from '../../logic/metrics/metric-grid.js';
 import { cardRangeOf, offeredRange } from '../../logic/metrics/metric-ranges.js';
 import { useArrangeMetrics } from '../../logic/metrics/use-metrics.js';
-import { useDisplay } from '../ui/index.js';
+import { useDisplay, useEntersInTurn, useStage, type Stage } from '../ui/index.js';
 import { LayoutTile, nameOfLayoutBlock } from './LayoutTile.js';
 import styles from './MetricsScreen.module.css';
 import { MetricTile } from './MetricTile.js';
@@ -85,6 +85,9 @@ function piecesOf(view: MetricsView): ReadonlyMap<string, Piece> {
  *
  * A vertical divider is drawn in the gap between two columns rather than in a
  * cell, and is dragged from one column edge to another.
+ *
+ * As the tab opens, its blocks land in a wave from the top-left corner, and
+ * one further down lands when it is scrolled to.
  */
 export function MetricGrid({
   view,
@@ -97,6 +100,7 @@ export function MetricGrid({
   onEditLayout: (blockId: string) => void;
 }): React.JSX.Element {
   const grid = useRef<HTMLUListElement>(null);
+  const stage = useStage();
   const columns = useColumns(grid);
   const arranging = useArranging(view, columns);
   const byId = piecesOf(view);
@@ -169,6 +173,7 @@ export function MetricGrid({
                   canArrange={canArrange}
                   isCarried={block.blockId === arranging.carried}
                   grid={grid}
+                  stage={stage}
                   tile={(dragProps) => tileOf(piece, dragProps)}
                   onStretch={(size) => {
                     arranging.stretch(block.blockId, size);
@@ -501,6 +506,8 @@ interface MetricBlockProps {
   readonly canArrange: boolean;
   readonly isCarried: boolean;
   readonly grid: GridRef;
+  /** Where the block waits to land as the tab opens. */
+  readonly stage: Stage;
   /** The block's tile, given what picks it up for whoever may arrange the tab. */
   readonly tile: (dragProps: DragProps | undefined) => React.ReactNode;
   /** The size it is being pulled to, or null when the pull was abandoned. */
@@ -520,15 +527,28 @@ function MetricBlock({
   canArrange,
   isCarried,
   grid,
+  stage,
   tile,
   onStretch,
   onStretched,
 }: MetricBlockProps): React.JSX.Element {
   const draggable = useDraggable({ id: block.blockId, disabled: !canArrange });
+  const node = useRef<HTMLLIElement | null>(null);
+  const { setNodeRef } = draggable;
+  // The same element is what is dragged and what lands as the tab opens.
+  const ref = useCallback(
+    (element: HTMLLIElement | null) => {
+      node.current = element;
+      setNodeRef(element);
+    },
+    [setNodeRef],
+  );
+
+  useEntersInTurn(node, stage);
 
   return (
     <li
-      ref={draggable.setNodeRef}
+      ref={ref}
       className={joinClassNames(styles.block, block.isBetween && styles.between)}
       data-carried={isCarried}
       style={{
@@ -573,7 +593,7 @@ function StretchCorner({
   grid,
   onStretch,
   onStretched,
-}: Omit<MetricBlockProps, 'canArrange' | 'isCarried' | 'tile'>): React.JSX.Element {
+}: Omit<MetricBlockProps, 'canArrange' | 'isCarried' | 'stage' | 'tile'>): React.JSX.Element {
   const pull = useRef<Pull | null>(null);
   const sizeAt = (event: React.PointerEvent, from: Pull): BlockSize =>
     sizeAfterStretch({

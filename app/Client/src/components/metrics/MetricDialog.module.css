@@ -114,6 +114,7 @@
  * sideways on a phone rather than wrapping into two rows.
  */
 .segmented {
+  position: relative;
   display: inline-flex;
   flex: none;
   gap: 2px;
@@ -184,6 +185,8 @@
 }
 
 .segment {
+  position: relative;
+  z-index: 1;
   flex: none;
   padding: 3px 10px;
   border: none;
@@ -211,7 +214,18 @@
 /* Plain grey when picked: the figures own the colours on this panel. */
 .segmentPicked {
   color: var(--color-text-strong);
+}
+
+/* The grey under the picked part, slid to the next one picked. Nothing until it is placed. */
+.segmentMark {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: var(--mark-left, 0);
+  width: var(--mark-width, 0);
+  border-radius: 999px;
   background: var(--hover-tile);
+  pointer-events: none;
 }
 
 /* The picked figure and its chart. Its colour is in the mark and the line, not a wash. */
@@ -265,6 +279,7 @@
   font-size: var(--font-size-display);
   font-weight: 600;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-strong);
 }
 
@@ -379,6 +394,7 @@
   font-size: var(--font-size-h2);
   font-weight: 600;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-strong);
 }
 
@@ -486,4 +502,9 @@
   .pictureBox {
     display: none;
   }
+}
+
+/* What the panel's figures arrive inside: no box of its own, so they lay out as the panel's. */
+.figuresRoot {
+  display: contents;
 }

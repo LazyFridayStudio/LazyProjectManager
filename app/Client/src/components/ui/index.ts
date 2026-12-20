@@ -25,15 +25,24 @@ export {
 export { Loading } from './Loading.js';
 export {
   arrive,
+  glide,
   halt,
   leave,
   prefersLessMotion,
   resize,
   useArrivesWith,
+  useEnters,
+  useEntersInTurn,
   useHeightFollows,
   usePresence,
+  useRecounts,
+  useRedraws,
+  useStage,
   useWidthFollows,
+  type EntrancePart,
+  type IdlePart,
   type Movement,
+  type Stage,
 } from './motion.js';
 export { Panel } from './Panel.js';
 export { Select, type SelectOption } from './Select.js';

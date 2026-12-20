@@ -33,7 +33,34 @@
 
 .tile:hover {
   border-color: color-mix(in srgb, var(--figure) 60%, var(--color-divider));
-  box-shadow: var(--shadow-md);
+  /* Lit from under in its own colour, as if the figure were the light it gives off. */
+  box-shadow:
+    var(--shadow-md),
+    0 10px 32px -14px color-mix(in srgb, var(--figure) 55%, transparent);
+}
+
+.tile:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/*
+ * A band of light in the tile's own colour, passing once across it as it
+ * lands. Unseen at rest: only its arrival moves it.
+ */
+.sheen {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in srgb, var(--figure) 16%, transparent) 46%,
+    color-mix(in srgb, var(--figure) 26%, transparent) 50%,
+    color-mix(in srgb, var(--figure) 16%, transparent) 54%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tile:focus-visible {
@@ -41,14 +68,13 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* Lifted a little under the pointer, for whoever has not asked things to keep still. */
+/*
+ * Lifted a little under the pointer, for whoever has not asked things to keep
+ * still. Its picture leans in too, slowly, from the motion helper.
+ */
 @media (prefers-reduced-motion: no-preference) {
   .tile:hover {
     transform: translateY(-2px);
-  }
-
-  .tile:hover .picture {
-    transform: scale(1.04);
   }
 }
 
@@ -86,7 +112,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--motion-hint) var(--motion-ease);
 }
 
 .noPicture {
@@ -174,6 +199,8 @@
   font-family: var(--font-heading);
   font-size: var(--font-size-title);
   font-weight: 600;
+  /* Every digit as wide as the next, so the number holds still as it counts. */
+  font-variant-numeric: tabular-nums;
   line-height: 1.05;
   color: var(--color-text-strong);
 }
@@ -215,7 +242,6 @@
   display: grid;
   flex: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--color-hairline);
 }
@@ -225,33 +251,51 @@
 }
 
 /*
- * The mark and the count on a line, the name under both: a third of a tile is
- * narrow, and "Lifetime subscribers" needs all of it.
+ * A column for each figure, a hairline between them: the mark and the count on
+ * a line, the name under both. A third of a tile is narrow, and a name gets the
+ * column's whole width, two lines if it needs them.
  */
 .stat {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 10px;
+  border-left: 1px solid var(--color-hairline);
+}
+
+.stat:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.statFigure {
+  display: flex;
   align-items: center;
-  /* Rows from the top, so a neighbour whose name takes two lines does not push this count down. */
-  align-content: start;
-  gap: 4px 7px;
+  gap: 6px;
   min-width: 0;
 }
 
-.statText {
-  display: contents;
+/* The mark loose in its figure's colour, with nothing behind it. */
+.statIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--figure);
 }
 
 .statValue {
+  overflow: hidden;
   font-family: var(--font-heading);
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-h3);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--color-text-strong);
 }
 
 .statLabel {
-  grid-column: 1 / -1;
   font-size: var(--font-size-micro);
   line-height: 1.25;
   color: var(--color-text-muted);
@@ -273,6 +317,7 @@
 .splitShare {
   font-family: var(--font-heading);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-strong);
 }
 
@@ -416,7 +461,7 @@
   }
 
   .strip > :nth-child(n + 4) {
-    display: grid;
+    display: flex;
   }
 }
 

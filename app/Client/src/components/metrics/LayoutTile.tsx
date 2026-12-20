@@ -3,6 +3,7 @@ import { describeLayoutBlockKind, type LayoutBlock, type MetricSummary } from '@
 import { joinClassNames } from '../../lib/join-class-names.js';
 import { figureColorOf, formatCompact } from '../../logic/metrics/format-figures.js';
 import { goalName, goalProgress } from '../../logic/metrics/goal-progress.js';
+import { CountedNumber } from './CountedNumber.js';
 import { FigureMark } from './FigureIcon.js';
 import styles from './LayoutTile.module.css';
 
@@ -25,6 +26,10 @@ export interface LayoutTileProps {
  *
  * A button for whoever can press it, as a tile is, and dragged the same way;
  * for anybody else a divider, a heading and a note are only what they say.
+ *
+ * Each arrives in its own way as the tab opens: a divider runs out from its
+ * middle, a vertical one down from its top, a heading slides in, and a goal's
+ * bar fills as its number counts.
  */
 export function LayoutTile(props: LayoutTileProps): React.JSX.Element {
   switch (props.block.kind) {
@@ -91,15 +96,23 @@ function Shell({
   );
 }
 
-/** A dashed line across its block, with its label at the start of it when it has one. */
+/**
+ * A dashed line across its block, with its label at the start of it when it has
+ * one, set as a heading block's words are: a divider names a section too.
+ */
 function DividerTile(props: LayoutTileProps): React.JSX.Element {
   const { text } = props.block;
 
   return (
     <Shell props={props} className={styles.divider}>
-      {text !== '' && <span className={styles.dividerLabel}>{text}</span>}
+      {text !== '' && (
+        <span className={styles.dividerLabel} data-enter="slide">
+          {text}
+        </span>
+      )}
       <span
         className={styles.dividerLine}
+        data-enter="span"
         role={props.onPress === null ? 'separator' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
       />
@@ -113,6 +126,7 @@ function VerticalDividerTile(props: LayoutTileProps): React.JSX.Element {
     <Shell props={props} className={styles.verticalDivider}>
       <span
         className={styles.verticalLine}
+        data-enter="drop"
         role={props.onPress === null ? 'separator' : undefined}
         aria-orientation={props.onPress === null ? 'vertical' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
@@ -126,9 +140,13 @@ function HeadingTile(props: LayoutTileProps): React.JSX.Element {
   return (
     <Shell props={props} className={styles.heading}>
       {props.onPress === null ? (
-        <h2 className={styles.headingText}>{props.block.text}</h2>
+        <h2 className={styles.headingText} data-enter="slide">
+          {props.block.text}
+        </h2>
       ) : (
-        <span className={styles.headingText}>{props.block.text}</span>
+        <span className={styles.headingText} data-enter="slide">
+          {props.block.text}
+        </span>
       )}
     </Shell>
   );
@@ -140,7 +158,10 @@ function NoteTile(props: LayoutTileProps): React.JSX.Element {
 
   return (
     <Shell props={props} className={styles.note}>
-      <span className={joinClassNames(styles.noteText, text === '' && styles.noteEmpty)}>
+      <span
+        className={joinClassNames(styles.noteText, text === '' && styles.noteEmpty)}
+        data-enter="fade"
+      >
         {text === '' ? 'Empty note' : text}
       </span>
     </Shell>
@@ -180,18 +201,19 @@ function GoalTile(props: LayoutTileProps): React.JSX.Element {
         <span className={styles.goalName}>{goalName(block, metric)}</span>
       </span>
       <span className={styles.goalFigures}>
-        <span className={styles.goalValue}>
-          {progress.value === null ? '—' : formatCompact(progress.value)}
-        </span>
+        <CountedNumber
+          className={styles.goalValue}
+          text={progress.value === null ? '—' : formatCompact(progress.value)}
+        />
         <span className={styles.goalTarget}>
           {progress.isACeiling ? 'at most' : 'of'} {formatCompact(goal.target)}
         </span>
-        <span className={styles.goalVerdict} data-met={progress.isMet}>
+        <span className={styles.goalVerdict} data-met={progress.isMet} data-enter="fade">
           {progress.value === null ? '' : verdict}
         </span>
       </span>
       <span className={styles.goalBar} aria-hidden>
-        <span className={styles.goalFill} />
+        <span className={styles.goalFill} data-enter="grow" />
       </span>
     </Shell>
   );

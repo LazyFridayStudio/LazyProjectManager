@@ -57,12 +57,13 @@
   flex: none;
   max-width: 60%;
   overflow: hidden;
-  font-size: var(--font-size-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-heading-weight);
+  line-height: var(--font-heading-line-height);
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--color-label);
+  color: var(--color-text-strong);
 }
 
 .dividerLine {

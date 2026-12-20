@@ -28,6 +28,15 @@ const SPINNERS = new Set([
 /** A `transition` or `animation` declaration with a time written into it. */
 const TIMED_HERE = /^\s*(?:transition|animation)(?:-duration)?\s*:[^;]*\d(?:ms|s)\b/mu;
 
+/**
+ * A mark centred on its point by `transform`. The motion helper grows marks by
+ * `scale`, which a browser applies after `transform`, so the centring shift is
+ * scaled with the mark and its middle slides away from the point as it grows:
+ * a line's glow at full size sat well off its dot. `translate` is applied
+ * outside the scale, and keeps the middle where it was.
+ */
+const CENTRED_BY_TRANSFORM = /^\s*transform\s*:[^;]*translate\(\s*-50%/mu;
+
 function findStylesheets(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
@@ -61,6 +70,23 @@ describe('GIVEN the stylesheets of the web client', () => {
       expect('  transition: opacity var(--motion-hint) var(--motion-ease);').not.toMatch(
         TIMED_HERE,
       );
+    });
+  });
+
+  describe('WHEN one of them centres a mark on a point', () => {
+    it('THEN it centres it with translate, so the mark keeps its middle as it grows', () => {
+      const centredByTransform = findStylesheets(sourceDirectory).flatMap((path) =>
+        [
+          ...readFileSync(path, 'utf8').matchAll(new RegExp(CENTRED_BY_TRANSFORM.source, 'gmu')),
+        ].map(([declaration]) => `${relative(path)}: ${declaration.trim()}`),
+      );
+
+      expect(centredByTransform).toEqual([]);
+    });
+
+    it('THEN a mark centred by transform is found, so the sweep is not vacuous', () => {
+      expect('  transform: translate(-50%, -50%);').toMatch(CENTRED_BY_TRANSFORM);
+      expect('  translate: -50% -50%;').not.toMatch(CENTRED_BY_TRANSFORM);
     });
   });
 });

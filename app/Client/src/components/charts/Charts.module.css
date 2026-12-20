@@ -122,7 +122,15 @@
   opacity: 0.45;
 }
 
-/* Today, ringed in the ground it sits on so it reads over the line's end. */
+/*
+ * Today, ringed in the ground it sits on so it reads over the line's end.
+ *
+ * The dot, its glow and its ring are centred on the line's end with
+ * `translate`, never `transform`: each grows by `scale` as it moves, and a
+ * browser scales `transform`'s shift along with the mark, so a glow at full size
+ * sat well up and to the left of its dot. `translate` is applied outside the
+ * scale, so the middle stays put however big the mark grows.
+ */
 .sparkDot {
   position: absolute;
   width: 7px;
@@ -130,5 +138,33 @@
   border-radius: 50%;
   background: currentColor;
   box-shadow: 0 0 0 2px var(--color-surface);
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
+}
+
+/*
+ * Today's glow, breathing in and out once its block has arrived, and coming up
+ * while the pointer is over the block. Unseen at rest.
+ */
+.sparkHalo {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 0%, transparent 70%);
+  opacity: 0;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* What spreads out from today's dot when the line arrives or a reading does. Unseen at rest. */
+.sparkRing {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+  opacity: 0;
+  translate: -50% -50%;
+  pointer-events: none;
 }

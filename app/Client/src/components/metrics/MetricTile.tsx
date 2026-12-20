@@ -20,7 +20,8 @@ import {
 import { linePoints, type MetricRange } from '../../logic/metrics/metric-ranges.js';
 import { Sparkline } from '../charts/Sparkline.js';
 import { ChangePill } from './ChangePill.js';
-import { FigureMark } from './FigureIcon.js';
+import { CountedNumber } from './CountedNumber.js';
+import { FigureIcon, FigureMark } from './FigureIcon.js';
 import styles from './MetricTile.module.css';
 
 /**
@@ -115,8 +116,14 @@ function WorkshopTile({
         <Approval metric={metric} />
       </span>
       <Failure metric={metric} />
+      <Sheen />
     </button>
   );
+}
+
+/** A band of light in the tile's own colour, passing once across it as it lands. */
+function Sheen(): React.JSX.Element {
+  return <span className={styles.sheen} data-enter="sheen" aria-hidden />;
 }
 
 /** The headline's mark, its number and how far it moved over the range, and what it is. */
@@ -136,7 +143,10 @@ function Headline({
       <FigureMark figure={headline} size="large" />
       <span className={styles.headlineText}>
         <span className={styles.valueRow}>
-          <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
+          <CountedNumber
+            className={styles.headlineValue}
+            text={formatFigure(metric.figures[headline])}
+          />
           <ChangePill change={metric.change} figure={headline} span={range.span} />
           {isOwnRange && <OwnRange range={range} />}
         </span>
@@ -178,6 +188,7 @@ function OverviewTile({
       <Headline metric={metric} range={range} isOwnRange={isOwnRange} />
       <RangeLine metric={metric} range={range} />
       <Strip metric={metric} />
+      <Sheen />
     </button>
   );
 }
@@ -217,7 +228,7 @@ function BoardTile({
       </span>
 
       <span className={styles.boardValue}>
-        <span className={styles.headlineValue}>{formatFigure(value)}</span>
+        <CountedNumber className={styles.headlineValue} text={formatFigure(value)} />
         <span className={styles.boardUnit}>{describeBoardUnit(metric.source, value)}</span>
         <ChangePill change={metric.change} figure={headline} span={range.span} />
         {isOwnRange && <OwnRange range={range} />}
@@ -234,6 +245,7 @@ function BoardTile({
         </span>
       )}
       <Failure metric={metric} />
+      <Sheen />
     </button>
   );
 }
@@ -246,7 +258,7 @@ function BoardTile({
  */
 function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
   if (metric.pictureUrl === null) {
-    return <span className={styles.noPicture} aria-hidden />;
+    return <span className={styles.noPicture} data-idle="zoom" aria-hidden />;
   }
 
   return (
@@ -254,6 +266,8 @@ function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
       className={styles.picture}
       src={metric.pictureUrl}
       alt=""
+      data-enter="picture"
+      data-idle="zoom"
       loading="lazy"
       // The picture is Steam's, and nothing about this install is any of
       // Steam's business.
@@ -275,18 +289,19 @@ function RangeLine({
   range: MetricRange;
 }): React.JSX.Element {
   const points = linePoints(metric.line, range);
+  const keys = { drawKey: range.id, pulseKey: String(points.at(-1)?.value ?? '') };
 
   if (points.length >= 2) {
     return (
       <span className={styles.lineBox}>
-        <Sparkline points={points} className={styles.line} />
+        <Sparkline points={points} className={styles.line} {...keys} />
       </span>
     );
   }
 
   return (
     <span className={joinClassNames(styles.lineBox, styles.firstDay)}>
-      <Sparkline points={points} className={styles.line} />
+      <Sparkline points={points} className={styles.line} {...keys} />
       <span className={styles.firstDayNote}>{describeFirstPoint(points.length, range)}</span>
     </span>
   );
@@ -299,7 +314,7 @@ function RangeLine({
  */
 function OwnRange({ range }: { range: MetricRange }): React.JSX.Element {
   return (
-    <span className={styles.ownRange} title={range.title}>
+    <span className={styles.ownRange} title={range.title} data-enter="fade">
       {range.label}
     </span>
   );
@@ -314,7 +329,12 @@ function describeFirstPoint(count: number, range: MetricRange): string {
   return range.kind === 'days' ? 'Day 1' : 'First reading';
 }
 
-/** Three of the other figures, or five on a wide block, each with its mark, as short as it reads. */
+/**
+ * Three of the other figures, or five on a wide block, as short as each reads:
+ * a column each, its mark loose in its own colour beside its count and its
+ * name under both. No square behind the mark: that is the headline's, and five
+ * more of them read as a row of badges rather than of figures.
+ */
 function Strip({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
   const figures = STRIP.filter((figure) => metric.figures[figure] !== undefined);
 
@@ -328,14 +348,20 @@ function Strip({ metric }: { metric: MetricSummary }): React.JSX.Element | null 
         <span
           key={figure}
           className={styles.stat}
+          data-enter="rise"
           // The whole count, for whoever wants more than `15.3K`.
           title={`${formatFigure(metric.figures[figure])} ${describeMetricFigure(figure).toLowerCase()}`}
         >
-          <FigureMark figure={figure} size="small" />
-          <span className={styles.statText}>
+          <span className={styles.statFigure}>
+            <span
+              className={styles.statIcon}
+              style={{ '--figure': figureColorOf(figure) } as React.CSSProperties}
+            >
+              <FigureIcon figure={figure} size={14} />
+            </span>
             <span className={styles.statValue}>{formatCompact(metric.figures[figure])}</span>
-            <span className={styles.statLabel}>{describeMetricFigure(figure)}</span>
           </span>
+          <span className={styles.statLabel}>{describeMetricFigure(figure)}</span>
         </span>
       ))}
     </span>
@@ -410,9 +436,9 @@ function Split({
   return (
     <span className={styles.split} title={title}>
       <span className={styles.splitHead}>
-        <span className={styles.splitShare}>{share}%</span> {label}
+        <CountedNumber className={styles.splitShare} text={`${String(share)}%`} /> {label}
       </span>
-      <span className={styles.splitBar}>
+      <span className={styles.splitBar} data-enter="grow">
         {done.count > 0 && <SplitSide part={done} />}
         {left.count > 0 && <SplitSide part={left} />}
       </span>
@@ -444,7 +470,7 @@ function FirstCard({
   const days = describeCardDays(metric.source, card.days);
 
   return (
-    <span className={styles.card} title={`${card.key} ${card.title}`}>
+    <span className={styles.card} title={`${card.key} ${card.title}`} data-enter="rise">
       <span className={styles.cardTitle}>{card.title}</span>
       {days !== null && <span className={styles.cardDays}>{days}</span>}
     </span>

@@ -1,6 +1,6 @@
 import type { MetricSummary, MetricsView } from '@lpm/shared';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import { failuresToSay } from '../../logic/metrics/failure-notices.js';
@@ -9,8 +9,9 @@ import { useMetrics, useSetTabRange } from '../../logic/metrics/use-metrics.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
-import { Button, ButtonIcon, PlusIcon, useDisplay } from '../ui/index.js';
+import { Button, ButtonIcon, PlusIcon, useDisplay, useEnters } from '../ui/index.js';
 import { AddMetricDialog } from './AddMetricDialog.js';
+import { CountedNumber } from './CountedNumber.js';
 import { LayoutBlockDialog } from './LayoutBlockDialog.js';
 import { MetricDialog } from './MetricDialog.js';
 import { MetricGrid } from './MetricGrid.js';
@@ -69,10 +70,13 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
   const [opened, setOpened] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const screen = useRef<HTMLDivElement>(null);
   const slug = view.project.slug;
 
   useArrivingMetric(slug, setOpened);
   useFailureNotices(view.metrics);
+  // The heading's facts and switch, as the blocks under it land.
+  useEnters(screen, { self: false });
 
   // Looked up in the view rather than held, so the panel shows the figures the
   // tab was last refreshed with, and closes itself if the item is removed in
@@ -82,7 +86,7 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
 
   return (
     <ProjectShell project={view.project} active="metrics">
-      <div className={styles.screen}>
+      <div ref={screen} className={styles.screen}>
         <ScreenHeader
           title="Metrics"
           facts={
@@ -91,9 +95,13 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             // change it, and as a fact for everybody else.
             view.metrics.length > 0 && (
               <>
-                <span>{String(view.metrics.length)} tracked</span>
+                <span data-enter="slide">
+                  <CountedNumber text={String(view.metrics.length)} /> tracked
+                </span>
                 {!view.canManage && (
-                  <span>{offeredRange(view.range, view.readEveryMinutes).title}</span>
+                  <span data-enter="slide">
+                    {offeredRange(view.range, view.readEveryMinutes).title}
+                  </span>
                 )}
               </>
             )
@@ -101,7 +109,11 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
           actions={
             view.canManage && (
               <>
-                {view.metrics.length > 0 && <TabRange view={view} />}
+                {view.metrics.length > 0 && (
+                  <span className={styles.tabRange} data-enter="fade">
+                    <TabRange view={view} />
+                  </span>
+                )}
                 <Button
                   tone="go"
                   aria-label="Add metric"

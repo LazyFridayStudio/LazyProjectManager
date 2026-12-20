@@ -610,6 +610,24 @@ lengthened from its foot. On a screen too narrow for the layout it stays
 where its edge is still between two columns of a wrapped row, and is left out
 where the wrap broke the row it ran down.
 
+**The tab lands rather than appears.** Opened, its blocks come in from the
+top-left corner outwards, each rising into place and sharpening as it comes,
+and then their parts follow in each figure's colour: a band of light passes
+over the block, its number counts up to what it reads, its line draws from left
+to right and the dot at its end pops, and its change snaps in once the count
+has nearly done. A block further down waits until it is scrolled to, and its
+row lands then. A range picked in the header slides the switch's mark under it
+and draws every line again over the new range; an opened block's figures rise
+in one after another.
+
+**Once it has landed, it stays alive, quietly.** Today's dot at the end of
+every line breathes a soft glow in and out, each from a moment of its own, and
+nothing else on the tab moves by itself: no bar, line or divider lights up. A
+block under the pointer lifts, its dot's glow comes up and stays up while the
+pointer does, and its picture leans in, all of it going back as the pointer
+leaves. None of it waits on the server, a hidden tab does none of it, and
+somebody who has asked for less movement gets the tab as it is.
+
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
 > `modules/metrics/commands/add-overview.ts`, `modules/metrics/commands/arrange-metrics.ts`,

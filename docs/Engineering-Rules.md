@@ -368,6 +368,28 @@ so the two cannot come to disagree about what a button is or what it is called.
 - A closing thing stays on the page until it has finished leaving. A dialog is
   marked `data-closing` while it does, so nothing mistakes it for the one
   somebody is working in.
+- A screen that arrives with a flourish, the Metrics tab, marks its parts
+  rather than moving them: `data-enter="line"`, `"count"`, `"rise"` and the
+  rest. `enter` reads the marks inside a block and plays each part's steps from
+  one table in `motion.ts`, so every tile's line draws the same way and a part
+  inside a `rise` goes with it. `useStage` lands a screen's blocks in a wave as
+  each comes into view, and `waitToEnter` draws a block as it is before its
+  turn, so nothing is seen and then vanishes to come in. A counting number
+  stays React's text: the helper writes the figures in between into the same
+  text node and stops the moment React writes there.
+- Once a stage's blocks have landed it keeps them living, and only a little: a
+  part marked `data-idle="breathe"` (a line's live dot's glow) loops in and out
+  for as long as its block is in view, and comes up and holds while the pointer
+  is over its block; `zoom` leans a picture in while the pointer is there. A
+  part's rest state is unseen, so nothing of it shows until it plays. A step
+  can hand on to another (`next`) rather than settle, as a glow coming down goes
+  back to breathing.
+- Steps are named as a stylesheet names them (`clip-path`), and turned into the
+  name the browser animates (`clipPath`) when they play. Given the first, the
+  browser drops the property without a word.
+- A part hands back only what its own steps wrote. React places some of them
+  with inline styles of its own (a line's dot by `left`), and clearing
+  everything a movement might write would take those too.
 
 ### One name per tone
 
