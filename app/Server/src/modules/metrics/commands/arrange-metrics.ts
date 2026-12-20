@@ -10,15 +10,16 @@ import { authoriseWithinProject, loadProjectForWrite } from '../../projects/proj
 type Arrangement = z.output<typeof arrangeMetricsCommand.inputSchema>;
 
 /**
- * Lays out a project's Metrics tab: every block's place on the grid and how
+ * Lays out a project's Metrics tab: where every block sits on the grid and how
  * much of it the block covers.
  *
  * `metric.manage`, because the layout is the project's — everybody who opens
  * the tab reads it the way it was arranged — not each reader's own.
  *
- * The blocks listed take the first places, in the order listed; any the list
- * left out follow them in the order they had, so a block tracked in another tab
- * a moment before the drag is not lost or dropped on top of another. A block
+ * The blocks listed sit where they were put, and read across the grid row by
+ * row. Any the list left out are taken off it, to be laid at the foot of the
+ * tab after the rest in the order they had, so a block tracked in another tab
+ * a moment before the drag is neither lost nor laid on top of another. A block
  * that is not this project's refuses the whole arrangement.
  */
 export const arrangeMetricsHandler = defineCommandHandler({
@@ -75,11 +76,22 @@ async function arrange(request: {
 
   const listed = new Set(input.blocks.map((block) => block.metricId));
   const leftOut = blocks.filter((block) => !listed.has(block.id));
+  // Across each row, top to bottom: the order a reader, a screen reader, and a
+  // screen too narrow for the layout all take them in.
+  const readingOrder = [...input.blocks].sort(
+    (first, second) => first.row - second.row || first.column - second.column,
+  );
 
-  for (const [place, block] of input.blocks.entries()) {
+  for (const [place, block] of readingOrder.entries()) {
     await database
       .updateTable('metric')
-      .set({ place, width: block.width, height: block.height })
+      .set({
+        place,
+        width: block.width,
+        height: block.height,
+        gridColumn: block.column,
+        gridRow: block.row,
+      })
       .where('id', '=', block.metricId)
       .execute();
   }
@@ -87,7 +99,7 @@ async function arrange(request: {
   for (const [index, block] of leftOut.entries()) {
     await database
       .updateTable('metric')
-      .set({ place: input.blocks.length + index })
+      .set({ place: input.blocks.length + index, gridColumn: null, gridRow: null })
       .where('id', '=', block.id)
       .execute();
   }

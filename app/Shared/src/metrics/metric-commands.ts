@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
 import { defineCommand } from '../envelope/command-definition.js';
-import { blockHeightSchema, blockWidthSchema } from './metric-blocks.js';
+import {
+  blockColumnSchema,
+  blockHeightSchema,
+  blockRowSchema,
+  blocksOverlap,
+  blockWidthSchema,
+  MOST_GRID_COLUMNS,
+} from './metric-blocks.js';
 import {
   boardSourceSchema,
   metricReadIntervalSchema,
@@ -83,13 +90,14 @@ export const addWorkshopOverviewCommand = defineCommand(
 export const MOST_BLOCKS_ARRANGED = 500;
 
 /**
- * Lays out a project's Metrics tab: every block, in the order it reads, each
- * with how many columns and rows of the grid it covers.
+ * Lays out a project's Metrics tab: every block, where it sits on the grid and
+ * how many columns and rows it covers.
  *
  * The whole tab at once rather than one move, so a drag and a stretch are the
- * same command and what is saved is exactly what was on the screen. A block
- * left off the list keeps its place after the ones on it, so one tracked in
- * another tab a moment ago is not lost.
+ * same command and what is saved is exactly what was on the screen. Blocks may
+ * leave gaps between them but never cover each other. A block left off the
+ * list goes back to the foot of the tab, laid after the ones on it, so one
+ * tracked in another tab a moment ago is not lost.
  */
 export const arrangeMetricsCommand = defineCommand(
   'metrics.arrange',
@@ -97,17 +105,31 @@ export const arrangeMetricsCommand = defineCommand(
     projectId: z.string().uuid(),
     blocks: z
       .array(
-        z.object({
-          metricId: z.string().uuid(),
-          width: blockWidthSchema,
-          height: blockHeightSchema,
-        }),
+        z
+          .object({
+            metricId: z.string().uuid(),
+            column: blockColumnSchema,
+            row: blockRowSchema,
+            width: blockWidthSchema,
+            height: blockHeightSchema,
+          })
+          .refine((block) => block.column + block.width <= MOST_GRID_COLUMNS, {
+            message: 'Off the edge of the grid.',
+            path: ['column'],
+          }),
       )
       .min(1)
       .max(MOST_BLOCKS_ARRANGED)
       .refine(
         (blocks) => new Set(blocks.map((block) => block.metricId)).size === blocks.length,
         'Each block once.',
+      )
+      .refine(
+        (blocks) =>
+          blocks.every((block, index) =>
+            blocks.slice(index + 1).every((other) => !blocksOverlap(block, other)),
+          ),
+        'Two blocks cover the same cell.',
       ),
   }),
 );

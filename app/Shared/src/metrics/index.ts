@@ -53,14 +53,21 @@ export {
 } from './metric-history.js';
 
 export {
+  BLOCK_COLUMN,
   BLOCK_HEIGHT,
+  BLOCK_ROW,
   BLOCK_WIDTH,
   DEFAULT_BLOCK_SIZE,
+  MOST_GRID_COLUMNS,
   addUpFigures,
   addUpReadings,
   addUpSamples,
+  blockColumnSchema,
   blockHeightSchema,
+  blockRowSchema,
+  blocksOverlap,
   blockWidthSchema,
+  type BlockSpot,
 } from './metric-blocks.js';
 
 export {

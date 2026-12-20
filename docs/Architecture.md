@@ -256,8 +256,12 @@ about yesterday's.
   the tab and its history add up the project's items. Each item counts from
   its first reading backwards, so one tracked later is not drawn as growth.
 - The layout is the project's, the same for everybody: each `metric` has a
-  `place`, a `width` (1 to 4 columns) and a `height` (2 to 8 rows of the
-  grid), written by `metrics.arrange`. A new block goes at the end, 1 by 4.
+  cell (`grid_column`, `grid_row`), a `width` (1 to 4 columns) and a `height`
+  (2 to 8 rows of the grid), written by `metrics.arrange`, and a `place`, the
+  order it reads in. Blocks are put anywhere, gaps and all, and never overlap.
+  A new block has no cell until the tab is next arranged: the tab lays it
+  under the others, 1 by 4. A screen too narrow for the layout draws it as
+  near as fits and is not used to rearrange it.
 - Viewing is `metric.view`, anybody on the project; tracking, removing,
   arranging, the key and the interval are `metric.manage`, a lead's.
 

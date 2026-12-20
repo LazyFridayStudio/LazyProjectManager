@@ -1,69 +1,57 @@
 import {
-  closestCenter,
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  MeasuringStrategy,
   MouseSensor,
   TouchSensor,
+  useDraggable,
   useSensor,
   useSensors,
+  type Active,
   type Announcements,
-  type DragOverEvent,
-  type DragStartEvent,
+  type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  type SortingStrategy,
-} from '@dnd-kit/sortable';
 import type { MetricSummary, MetricsView } from '@lpm/shared';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import {
+  arrowStep,
   blocksOf,
+  bottomOf,
+  cellUnder,
   columnsAcross,
   GRID,
   isSameLayout,
-  moveBlock,
-  resizeBlock,
+  layOut,
+  moveTo,
+  resizeTo,
   sizeAfterKey,
   sizeAfterStretch,
-  spanAcross,
   type Block,
   type BlockSize,
+  type Cell,
+  type PlacedBlock,
 } from '../../logic/metrics/metric-grid.js';
 import { useArrangeMetrics } from '../../logic/metrics/use-metrics.js';
 import { useDisplay } from '../ui/index.js';
 import styles from './MetricsScreen.module.css';
 import { MetricTile } from './MetricTile.js';
 
-/**
- * The blocks move by being put in a new order, and the grid lays them out
- * again: blocks of different sizes cannot be slid aside by a transform, so
- * none is offered one.
- */
-const STAYS_PUT: SortingStrategy = () => null;
-
 /** Space picks a block up and puts it down: Enter is what opens it, as a click does. */
 const KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space'] };
 
-/** A block being stretched by its corner: which, and the size it is being pulled to. */
-interface Stretching {
-  readonly metricId: string;
-  readonly size: BlockSize;
-}
+type GridRef = React.RefObject<HTMLUListElement | null>;
 
 /**
- * The Metrics tab's blocks, on a grid of equal cells, as the project laid them
- * out.
+ * The Metrics tab's blocks, on a grid of equal cells, each where the project
+ * put it.
  *
  * For whoever may arrange it, a block is dragged to move it — the whole tile,
- * as a card is on the board — and stretched from its corner, a cell at a time.
- * Each change is saved for the whole project as soon as it is let go, and
- * shown at once rather than when the server has answered.
+ * as a card is on the board — and lands in the cell under it, gaps and all;
+ * whatever it lands on is pushed down out of its way. It is stretched from its
+ * corner, a cell at a time. Each change is saved for the whole project as soon
+ * as it is let go, and shown at once rather than when the server has answered.
  */
 export function MetricGrid({
   view,
@@ -74,74 +62,92 @@ export function MetricGrid({
 }): React.JSX.Element {
   const grid = useRef<HTMLUListElement>(null);
   const columns = useColumns(grid);
-  const arranging = useArranging(view);
+  const arranging = useArranging(view, columns);
   const byId = new Map(view.metrics.map((metric) => [metric.id, metric]));
+  // On a screen too narrow for the layout, it is drawn as near to it as fits
+  // and left alone: arranging it there would undo it for every wider screen.
+  const canArrange = view.canManage && arranging.isAsLaidOut;
+  const landing = (active: Active): Cell | null =>
+    cellOf({ active, grid: grid.current, columns, blocks: arranging.before });
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     // Held a moment before it lifts, so a finger on a block still scrolls the
     // tab: on a phone the blocks are most of it.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: KEYS,
-    }),
+    useSensor(KeyboardSensor, { coordinateGetter: cellByCell(grid, columns), keyboardCodes: KEYS }),
   );
   const carriedMetric = arranging.carried === null ? undefined : byId.get(arranging.carried);
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      // The blocks change places while one is carried, so where each one is
-      // has to be measured again as they do.
-      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-      accessibility={{ announcements: announcementsFor(byId), screenReaderInstructions }}
-      {...arranging.dragHandlers}
-    >
-      <SortableContext items={arranging.order} strategy={STAYS_PUT}>
-        {/* `display: grid` takes the list role off a `ul` in Chromium. */}
-        <ul
-          ref={grid}
-          className={styles.blocks}
-          role="list"
-          aria-label="Metrics"
-          style={{ '--columns': String(columns) } as React.CSSProperties}
-        >
-          {arranging.shown.map((block) => {
-            const metric = byId.get(block.metricId);
+    <>
+      {view.canManage && !arranging.isAsLaidOut && (
+        <p className={styles.arrangeHint}>Widen the window to arrange.</p>
+      )}
 
-            return metric === undefined ? null : (
-              <MetricBlock
-                key={block.metricId}
-                metric={metric}
-                block={block}
-                columns={columns}
-                canArrange={view.canManage}
-                isCarried={block.metricId === arranging.carried}
-                grid={grid}
-                onOpen={() => {
-                  onOpen(block.metricId);
-                }}
-                onStretch={(size) => {
-                  arranging.stretch(block.metricId, size);
-                }}
-                onStretched={(size) => {
-                  arranging.stretched(block.metricId, size);
-                }}
-              />
-            );
-          })}
-        </ul>
-      </SortableContext>
+      <DndContext
+        sensors={sensors}
+        accessibility={{
+          announcements: announcementsFor(byId, landing),
+          screenReaderInstructions,
+        }}
+        onDragStart={(event) => {
+          arranging.pickUp(String(event.active.id));
+        }}
+        onDragMove={(event) => {
+          const cell = landing(event.active);
 
-      <DragOverlay dropAnimation={null}>
-        {carriedMetric !== undefined && (
-          <div className={styles.carried}>
-            <MetricTile metric={carriedMetric} onOpen={() => undefined} />
-          </div>
-        )}
-      </DragOverlay>
-    </DndContext>
+          if (cell !== null) arranging.carry(cell);
+        }}
+        onDragEnd={arranging.putDown}
+        onDragCancel={arranging.putBack}
+      >
+        <div className={styles.frame}>
+          {arranging.isMoving && <Cells columns={columns} rows={bottomOf(arranging.shown)} />}
+
+          {/* `display: grid` takes the list role off a `ul` in Chromium. */}
+          <ul
+            ref={grid}
+            className={styles.blocks}
+            role="list"
+            aria-label="Metrics"
+            style={{ '--columns': String(columns) } as React.CSSProperties}
+          >
+            {arranging.shown.map((block) => {
+              const metric = byId.get(block.metricId);
+
+              return metric === undefined ? null : (
+                <MetricBlock
+                  key={block.metricId}
+                  metric={metric}
+                  block={block}
+                  columns={columns}
+                  canArrange={canArrange}
+                  isCarried={block.metricId === arranging.carried}
+                  grid={grid}
+                  onOpen={() => {
+                    onOpen(block.metricId);
+                  }}
+                  onStretch={(size) => {
+                    arranging.stretch(block.metricId, size);
+                  }}
+                  onStretched={(size) => {
+                    arranging.stretched(block.metricId, size);
+                  }}
+                />
+              );
+            })}
+          </ul>
+        </div>
+
+        <DragOverlay dropAnimation={null}>
+          {carriedMetric !== undefined && (
+            <div className={styles.carried}>
+              <MetricTile metric={carriedMetric} onOpen={() => undefined} />
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+    </>
   );
 }
 
@@ -150,35 +156,70 @@ const screenReaderInstructions = {
     'To move a block, press space, use the arrow keys, and press space again. Escape puts it back.',
 };
 
+/** The grid's empty cells, drawn under the blocks while one is moved, so it is plain where it can go. */
+function Cells({ columns, rows }: { columns: number; rows: number }): React.JSX.Element {
+  return (
+    <span
+      className={styles.cells}
+      style={{ '--columns': String(columns) } as React.CSSProperties}
+      aria-hidden
+    >
+      {Array.from({ length: columns * rows }, (_, index) => (
+        <span key={index} className={styles.cell} />
+      ))}
+    </span>
+  );
+}
+
+/** A block being moved or stretched: which, the tab as it was, and the tab as it would be. */
+interface Moving {
+  readonly metricId: string;
+  readonly start: readonly PlacedBlock[];
+  readonly shown: readonly PlacedBlock[];
+  /** Carried under the pointer, rather than stretched from its corner. */
+  readonly isCarried: boolean;
+}
+
 /**
- * The tab's layout while it is being arranged: what is shown, the block being
- * carried, and what a drag or a stretch does to it.
+ * The tab's layout while it is being arranged: what is drawn, the block being
+ * moved, and what a drag or a stretch does to it.
  */
-function useArranging(view: MetricsView) {
+function useArranging(view: MetricsView, columns: number) {
   const arrange = useArrangeMetrics();
   const { showError } = useDisplay();
   const saved = blocksOf(view.metrics);
-  /**
-   * The layout as last arranged here, until the server says the same. Kept
-   * through a drag, so the grid flows around the block being carried.
-   */
-  const [placed, setPlaced] = useState<readonly Block[] | null>(null);
-  const [carried, setCarried] = useState<string | null>(null);
-  const [stretching, setStretching] = useState<Stretching | null>(null);
-  const blocks = placed ?? saved;
+  /** The layout as last arranged here, until the server says the same. */
+  const [arranged, setArranged] = useState<readonly PlacedBlock[] | null>(null);
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const layout = layOut(arranged ?? saved, columns);
 
-  if (placed !== null && carried === null && !arrange.isPending && isSettled(placed, saved)) {
-    setPlaced(null);
+  if (arranged !== null && moving === null && !arrange.isPending && isSettled(arranged, saved)) {
+    setArranged(null);
   }
 
-  const save = (next: readonly Block[]): void => {
-    setPlaced(next);
+  const finish = (next: readonly PlacedBlock[]): void => {
+    setMoving(null);
+
+    if (isSameLayout(next, layout.blocks)) {
+      return;
+    }
+
+    setArranged(next);
     arrange.mutate(
-      { projectId: view.project.id, blocks: [...next] },
+      {
+        projectId: view.project.id,
+        blocks: next.map(({ metricId, column, row, width, height }) => ({
+          metricId,
+          column,
+          row,
+          width,
+          height,
+        })),
+      },
       {
         onError: (error) => {
           // Back to what the server last said, which is still the truth.
-          setPlaced(null);
+          setArranged(null);
           showError(describeFailure(error));
         },
       },
@@ -186,50 +227,43 @@ function useArranging(view: MetricsView) {
   };
 
   return {
-    carried,
-    order: blocks.map((block) => block.metricId),
-    shown: stretching === null ? blocks : resizeBlock(blocks, stretching.metricId, stretching.size),
+    shown: moving?.shown ?? layout.blocks,
+    /** The tab before the block now moving was touched: where the cell it lands in is worked out from. */
+    before: moving?.start ?? layout.blocks,
+    isAsLaidOut: layout.isAsLaidOut,
+    isMoving: moving !== null,
+    carried: moving?.isCarried === true ? moving.metricId : null,
+    pickUp: (metricId: string): void => {
+      setMoving({ metricId, start: layout.blocks, shown: layout.blocks, isCarried: true });
+    },
+    carry: (cell: Cell): void => {
+      setMoving((before) =>
+        before === null ? null : { ...before, shown: moveTo(before.start, before.metricId, cell) },
+      );
+    },
+    putDown: (): void => {
+      if (moving !== null) finish(moving.shown);
+    },
+    putBack: (): void => {
+      setMoving(null);
+    },
     stretch: (metricId: string, size: BlockSize | null): void => {
-      setStretching(size === null ? null : { metricId, size });
+      if (size === null) {
+        setMoving(null);
+        return;
+      }
+
+      const start = moving?.start ?? layout.blocks;
+
+      setMoving({
+        metricId,
+        start,
+        shown: resizeTo(start, { metricId, size }, columns),
+        isCarried: false,
+      });
     },
     stretched: (metricId: string, size: BlockSize): void => {
-      // Against the size it had before the pull, not the one drawn while it
-      // was pulled, which is the size it was let go at.
-      const before = blocks.find((block) => block.metricId === metricId);
-
-      setStretching(null);
-
-      if (before !== undefined && (size.width !== before.width || size.height !== before.height)) {
-        save(resizeBlock(blocks, metricId, size));
-      }
-    },
-    dragHandlers: {
-      onDragStart: (event: DragStartEvent): void => {
-        setCarried(String(event.active.id));
-        setPlaced(blocks);
-      },
-      onDragOver: (event: DragOverEvent): void => {
-        const { over } = event;
-
-        if (over !== null) {
-          setPlaced((before) =>
-            moveBlock(before ?? blocks, String(event.active.id), String(over.id)),
-          );
-        }
-      },
-      onDragEnd: (): void => {
-        setCarried(null);
-
-        if (placed !== null && !isSameLayout(placed, saved)) {
-          save(placed);
-        } else {
-          setPlaced(null);
-        }
-      },
-      onDragCancel: (): void => {
-        setCarried(null);
-        setPlaced(null);
-      },
+      finish(resizeTo(moving?.start ?? layout.blocks, { metricId, size }, columns));
     },
   };
 }
@@ -239,14 +273,62 @@ function useArranging(view: MetricsView) {
  * now, or the blocks are no longer the same ones — tracked or removed in
  * another tab — and what the server says is the newer truth.
  */
-function isSettled(placed: readonly Block[], saved: readonly Block[]): boolean {
+function isSettled(arranged: readonly Block[], saved: readonly Block[]): boolean {
   const ids = new Set(saved.map((block) => block.metricId));
 
   return (
-    isSameLayout(placed, saved) ||
-    placed.length !== saved.length ||
-    placed.some((block) => !ids.has(block.metricId))
+    isSameLayout(arranged, saved) ||
+    arranged.length !== saved.length ||
+    arranged.some((block) => !ids.has(block.metricId))
   );
+}
+
+/**
+ * The cell the block being carried would land in: where its copy under the
+ * pointer is, against the grid's top-left corner, rounded to the nearest.
+ */
+function cellOf(carrying: {
+  readonly active: Active;
+  readonly grid: HTMLUListElement | null;
+  readonly columns: number;
+  /** The tab as it was before the block was picked up. */
+  readonly blocks: readonly PlacedBlock[];
+}): Cell | null {
+  const { active, grid, columns, blocks } = carrying;
+  const carried = active.rect.current.translated;
+  const block = blocks.find((each) => each.metricId === String(active.id));
+
+  if (grid === null || carried === null || block === undefined) {
+    return null;
+  }
+
+  const corner = grid.getBoundingClientRect();
+
+  return cellUnder({
+    offset: { x: carried.left - corner.left, y: carried.top - corner.top },
+    step: stepOf(grid, columns),
+    width: block.width,
+    columns,
+    lastRow: bottomOf(blocks.filter((each) => each !== block)),
+  });
+}
+
+/** From the keyboard, a carried block moves a whole cell for each arrow pressed. */
+function cellByCell(grid: GridRef, columns: number): KeyboardCoordinateGetter {
+  return (event, { currentCoordinates }) => {
+    const step = arrowStep(event.code);
+
+    if (step === null || grid.current === null) {
+      return undefined;
+    }
+
+    const cell = stepOf(grid.current, columns);
+
+    return {
+      x: currentCoordinates.x + step.x * cell.across,
+      y: currentCoordinates.y + step.y * cell.down,
+    };
+  };
 }
 
 /** How many columns the grid has room for, measured as it is resized. */
@@ -285,13 +367,22 @@ function nameOf(metric: MetricSummary | undefined): string {
   return metric.scope === null ? metric.title : `${metric.title}, ${metric.scope}`;
 }
 
-function announcementsFor(byId: ReadonlyMap<string, MetricSummary>): Announcements {
+function announcementsFor(
+  byId: ReadonlyMap<string, MetricSummary>,
+  landing: (active: Active) => Cell | null,
+): Announcements {
   const name = (id: string | number): string => nameOf(byId.get(String(id)));
 
   return {
     onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
-    onDragOver: ({ active, over }) =>
-      over === null ? undefined : `${name(active.id)} is where ${name(over.id)} was.`,
+    onDragMove: ({ active }) => {
+      const cell = landing(active);
+
+      return cell === null
+        ? undefined
+        : `${name(active.id)}: column ${String(cell.column + 1)}, row ${String(cell.row + 1)}.`;
+    },
+    onDragOver: () => undefined,
     onDragEnd: ({ active }) => `${name(active.id)} put down.`,
     onDragCancel: ({ active }) => `${name(active.id)} put back where it was.`,
   };
@@ -299,18 +390,18 @@ function announcementsFor(byId: ReadonlyMap<string, MetricSummary>): Announcemen
 
 interface MetricBlockProps {
   readonly metric: MetricSummary;
-  readonly block: Block;
+  readonly block: PlacedBlock;
   readonly columns: number;
   readonly canArrange: boolean;
   readonly isCarried: boolean;
-  readonly grid: React.RefObject<HTMLUListElement | null>;
+  readonly grid: GridRef;
   readonly onOpen: () => void;
   /** The size it is being pulled to, or null when the pull was abandoned. */
   readonly onStretch: (size: BlockSize | null) => void;
   readonly onStretched: (size: BlockSize) => void;
 }
 
-/** One block: its tile, across as many cells as it covers, and its corner for whoever may stretch it. */
+/** One block: its tile, in the cells it covers, and its corner for whoever may stretch it. */
 function MetricBlock({
   metric,
   block,
@@ -322,22 +413,22 @@ function MetricBlock({
   onStretch,
   onStretched,
 }: MetricBlockProps): React.JSX.Element {
-  const sortable = useSortable({ id: metric.id, disabled: !canArrange });
+  const draggable = useDraggable({ id: metric.id, disabled: !canArrange });
 
   return (
     <li
-      ref={sortable.setNodeRef}
+      ref={draggable.setNodeRef}
       className={styles.block}
       data-carried={isCarried}
       style={{
-        gridColumn: `span ${String(spanAcross(block, columns))}`,
-        gridRow: `span ${String(block.height)}`,
+        gridColumn: `${String(block.column + 1)} / span ${String(block.width)}`,
+        gridRow: `${String(block.row + 1)} / span ${String(block.height)}`,
       }}
     >
       <MetricTile
         metric={metric}
         onOpen={onOpen}
-        dragProps={canArrange ? { ...sortable.attributes, ...sortable.listeners } : undefined}
+        dragProps={canArrange ? { ...draggable.attributes, ...draggable.listeners } : undefined}
       />
       {canArrange && (
         <StretchCorner
@@ -380,7 +471,7 @@ function StretchCorner({
       from: from.from,
       moved: { x: event.clientX - from.x, y: event.clientY - from.y },
       step: from.step,
-      columns,
+      room: columns - block.column,
     });
 
   return (

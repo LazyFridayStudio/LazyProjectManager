@@ -1,4 +1,4 @@
-import { BLOCK_HEIGHT, BLOCK_WIDTH, type MetricSummary } from '@lpm/shared';
+import { BLOCK_HEIGHT, BLOCK_WIDTH, blocksOverlap, type MetricSummary } from '@lpm/shared';
 
 /**
  * The Metrics tab's grid: columns at least this wide, as many as fit, and rows
@@ -10,16 +10,27 @@ import { BLOCK_HEIGHT, BLOCK_WIDTH, type MetricSummary } from '@lpm/shared';
  */
 export const GRID = { leastColumn: 240, row: 76, gap: 14 } as const;
 
-/** One block of the tab: which metric, and how many columns and rows it covers. */
-export interface Block {
-  readonly metricId: string;
+export interface BlockSize {
   readonly width: number;
   readonly height: number;
 }
 
-export interface BlockSize {
-  readonly width: number;
-  readonly height: number;
+/** A cell of the grid, counted from nought: where a block's top-left corner sits. */
+export interface Cell {
+  readonly column: number;
+  readonly row: number;
+}
+
+/** One block of the tab: which metric, how big, and where it was put, if it was. */
+export interface Block extends BlockSize {
+  readonly metricId: string;
+  readonly column: number | null;
+  readonly row: number | null;
+}
+
+/** A block where the tab draws it. */
+export interface PlacedBlock extends BlockSize, Cell {
+  readonly metricId: string;
 }
 
 /** The blocks, as the project laid them out. */
@@ -28,23 +39,9 @@ export function blocksOf(metrics: readonly MetricSummary[]): Block[] {
     metricId: metric.id,
     width: metric.width,
     height: metric.height,
+    column: metric.column,
+    row: metric.row,
   }));
-}
-
-/** Whether two layouts are the same blocks, in the same order, at the same sizes. */
-export function isSameLayout(first: readonly Block[], second: readonly Block[]): boolean {
-  return (
-    first.length === second.length &&
-    first.every((block, index) => {
-      const other = second[index];
-
-      return (
-        other?.metricId === block.metricId &&
-        other.width === block.width &&
-        other.height === block.height
-      );
-    })
-  );
 }
 
 /** How many columns fit across this many pixels: one at the least, on a phone. */
@@ -52,34 +49,210 @@ export function columnsAcross(pixels: number): number {
   return Math.max(1, Math.floor((pixels + GRID.gap) / (GRID.leastColumn + GRID.gap)));
 }
 
-/**
- * The columns a block spans on a grid this many columns wide.
- *
- * Never more than there are: a block stretched to four on a wide screen is the
- * whole width of a narrow one rather than a grid that runs off the edge.
- */
-export function spanAcross(block: BlockSize, columns: number): number {
-  return Math.min(block.width, columns);
+/** The tab as a grid of some width draws it. */
+export interface Layout {
+  readonly blocks: readonly PlacedBlock[];
+  /**
+   * Whether every block put somewhere is where it was put. False on a screen
+   * too narrow for the layout, which draws the blocks as near to it as it can,
+   * and on which it is not rearranged: saving that would undo the layout for
+   * every wider screen.
+   */
+  readonly isAsLaidOut: boolean;
 }
 
-/** A block moved to where another one is, every other block keeping its order. */
-export function moveBlock(blocks: readonly Block[], movedId: string, toId: string): Block[] {
-  const from = blocks.findIndex((block) => block.metricId === movedId);
-  const to = blocks.findIndex((block) => block.metricId === toId);
-  const moved = blocks[from];
+/**
+ * Where every block is drawn on a grid this many columns wide.
+ *
+ * A block that was put somewhere sits there, gaps and all. One not put
+ * anywhere yet — every block, on a tab nobody has arranged — is laid after
+ * them, in the first gap it fits, so the tab is never drawn with a hole where
+ * a new block could have gone.
+ *
+ * On a grid too narrow for the layout, each block is pulled in from the right
+ * edge and the ones it then lands on are pushed down, which on a phone is
+ * every block, one under another, in the order they read.
+ */
+export function layOut(blocks: readonly Block[], columns: number): Layout {
+  const put = blocks.filter(isPut);
+  const isAsLaidOut = put.every((block) => block.column + block.width <= columns);
+  const placed = isAsLaidOut ? put : fitted(put, columns);
+  const notYet = blocks.filter((block) => !isPut(block));
 
-  if (moved === undefined || to === -1 || from === to) {
-    return [...blocks];
+  return { blocks: inReadingOrder(packAfter(placed, notYet, columns)), isAsLaidOut };
+}
+
+function isPut(block: Block): block is Block & PlacedBlock {
+  return block.column !== null && block.row !== null;
+}
+
+function fitted(blocks: readonly PlacedBlock[], columns: number): PlacedBlock[] {
+  const settled: PlacedBlock[] = [];
+
+  for (const block of inReadingOrder(blocks)) {
+    const width = Math.min(block.width, columns);
+    const pulledIn = { ...block, width, column: Math.min(block.column, columns - width) };
+
+    settled.push(clearOf(pulledIn, settled));
   }
 
-  const without = blocks.filter((block) => block.metricId !== movedId);
-
-  return [...without.slice(0, to), moved, ...without.slice(to)];
+  return settled;
 }
 
-/** One block at a new size, the rest as they were. */
-export function resizeBlock(blocks: readonly Block[], metricId: string, size: BlockSize): Block[] {
-  return blocks.map((block) => (block.metricId === metricId ? { ...block, ...size } : block));
+/** Blocks laid after the ones already placed, each in the first gap it fits. */
+function packAfter(
+  placed: readonly PlacedBlock[],
+  blocks: readonly Block[],
+  columns: number,
+): PlacedBlock[] {
+  const laid = [...placed];
+  const firstRow = bottomOf(placed);
+
+  for (const block of blocks) {
+    laid.push(firstGap(block, { laid, firstRow, columns }));
+  }
+
+  return laid;
+}
+
+/** The first cell from this row on, across each row in turn, where the block covers nothing. */
+function firstGap(
+  block: Block,
+  grid: {
+    readonly laid: readonly PlacedBlock[];
+    readonly firstRow: number;
+    readonly columns: number;
+  },
+): PlacedBlock {
+  const width = Math.min(block.width, grid.columns);
+
+  // A row below every block is always clear, so this ends.
+  for (let row = grid.firstRow; ; row += 1) {
+    for (let column = 0; column + width <= grid.columns; column += 1) {
+      const here = { ...block, width, column, row };
+
+      if (!grid.laid.some((other) => blocksOverlap(here, other))) {
+        return here;
+      }
+    }
+  }
+}
+
+/** The row under the lowest block: where a grid of these ends. */
+export function bottomOf(blocks: readonly PlacedBlock[]): number {
+  return Math.max(0, ...blocks.map((block) => block.row + block.height));
+}
+
+/** Across each row, top to bottom: the order a reader and the keyboard take them in. */
+export function inReadingOrder<TBlock extends Cell>(blocks: readonly TBlock[]): TBlock[] {
+  return [...blocks].sort(
+    (first, second) => first.row - second.row || first.column - second.column,
+  );
+}
+
+/** A block moved down until it covers none of these. */
+function clearOf(block: PlacedBlock, others: readonly PlacedBlock[]): PlacedBlock {
+  let row = block.row;
+  let covered = others.filter((other) => blocksOverlap({ ...block, row }, other));
+
+  while (covered.length > 0) {
+    row = bottomOf(covered);
+    covered = others.filter((other) => blocksOverlap({ ...block, row }, other));
+  }
+
+  return { ...block, row };
+}
+
+/**
+ * The blocks with one held where it is, and every block it then covers pushed
+ * down out of its way, and any those land on pushed down in turn.
+ *
+ * Nothing is pulled up into the room a block leaves: a gap is kept as it was
+ * left, which is what lets a block be parked anywhere.
+ */
+function settledAround(blocks: readonly PlacedBlock[], heldId: string): PlacedBlock[] {
+  const held = blocks.filter((block) => block.metricId === heldId);
+  const settled = [...held];
+
+  for (const block of inReadingOrder(blocks.filter((each) => each.metricId !== heldId))) {
+    settled.push(clearOf(block, settled));
+  }
+
+  return inReadingOrder(settled);
+}
+
+/** A block put in another cell, the blocks it lands on pushed down out of its way. */
+export function moveTo(
+  blocks: readonly PlacedBlock[],
+  metricId: string,
+  cell: Cell,
+): PlacedBlock[] {
+  return settledAround(
+    blocks.map((block) => (block.metricId === metricId ? { ...block, ...cell } : block)),
+    metricId,
+  );
+}
+
+/**
+ * A block at a new size, never past the grid's right edge, the blocks it now
+ * covers pushed down out of its way.
+ */
+export function resizeTo(
+  blocks: readonly PlacedBlock[],
+  stretched: { readonly metricId: string; readonly size: BlockSize },
+  columns: number,
+): PlacedBlock[] {
+  const { metricId, size } = stretched;
+
+  return settledAround(
+    blocks.map((block) =>
+      block.metricId === metricId
+        ? { ...block, ...size, width: Math.max(1, Math.min(size.width, columns - block.column)) }
+        : block,
+    ),
+    metricId,
+  );
+}
+
+/**
+ * The cell a block carried this far from the grid's top-left corner would land
+ * in: the nearest, kept on the grid, and no lower than the row under every
+ * other block, so it is never dropped into a void.
+ *
+ * `step` is one cell and the gap after it, across and down.
+ */
+export function cellUnder(carried: {
+  readonly offset: { readonly x: number; readonly y: number };
+  readonly step: { readonly across: number; readonly down: number };
+  readonly width: number;
+  readonly columns: number;
+  readonly lastRow: number;
+}): Cell {
+  const { offset, step, width, columns, lastRow } = carried;
+
+  return {
+    column: Math.min(Math.max(0, Math.round(offset.x / step.across)), Math.max(0, columns - width)),
+    row: Math.min(Math.max(0, Math.round(offset.y / step.down)), lastRow),
+  };
+}
+
+/** Whether two layouts put the same blocks in the same cells at the same sizes. */
+export function isSameLayout(first: readonly Block[], second: readonly Block[]): boolean {
+  const others = new Map(second.map((block) => [block.metricId, block]));
+
+  return (
+    first.length === second.length &&
+    first.every((block) => {
+      const other = others.get(block.metricId);
+
+      return (
+        other?.column === block.column &&
+        other.row === block.row &&
+        other.width === block.width &&
+        other.height === block.height
+      );
+    })
+  );
 }
 
 /** A size kept inside what the grid allows. */
@@ -101,33 +274,35 @@ export function sizeAfterStretch(stretch: {
   readonly from: BlockSize;
   readonly moved: { readonly x: number; readonly y: number };
   readonly step: { readonly across: number; readonly down: number };
-  /** As many as the grid has now: a block cannot be stretched past its edge. */
-  readonly columns: number;
+  /** The columns from the block's left edge to the grid's right one: it stops there. */
+  readonly room: number;
 }): BlockSize {
-  const { from, moved, step, columns } = stretch;
-  const across = Math.round(moved.x / step.across);
+  const { from, moved, step, room } = stretch;
 
   return withinTheGrid({
-    // Not stretched across, it keeps the width it was given: four columns on a
-    // wide screen stays four, though a narrow one draws it as two.
-    width: across === 0 ? from.width : Math.min(spanAcross(from, columns) + across, columns),
+    width: Math.min(from.width + Math.round(moved.x / step.across), room),
     height: from.height + Math.round(moved.y / step.down),
   });
 }
 
-/** The keys that stretch a block from its corner, a cell at a time. */
-const KEY_STRETCH: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
+/** The arrow keys, and the cell each one steps to: what moves and stretches a block from the keyboard. */
+const ARROW_STEPS: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
   ArrowRight: { x: 1, y: 0 },
   ArrowLeft: { x: -1, y: 0 },
   ArrowDown: { x: 0, y: 1 },
   ArrowUp: { x: 0, y: -1 },
 };
 
+/** The cell an arrow key steps to, across and down, or null for any other key. */
+export function arrowStep(key: string): { readonly x: number; readonly y: number } | null {
+  return ARROW_STEPS[key] ?? null;
+}
+
 /** The size an arrow key on a block's corner makes it, or null for any other key. */
 export function sizeAfterKey(size: BlockSize, key: string): BlockSize | null {
-  const change = KEY_STRETCH[key];
+  const change = arrowStep(key);
 
-  if (change === undefined) {
+  if (change === null) {
     return null;
   }
 

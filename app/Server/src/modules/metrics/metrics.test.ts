@@ -1136,6 +1136,8 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
     async function layout() {
       return (await readTab()).metrics.map((metric) => ({
         id: metric.id,
+        column: metric.column,
+        row: metric.row,
         width: metric.width,
         height: metric.height,
       }));
@@ -1154,46 +1156,52 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       return { mainBar, core, overview };
     }
 
-    it('THEN every block keeps the place and the size it was given', async () => {
+    it('THEN every block sits where it was put, gaps and all, read across the rows', async () => {
       const { mainBar, core, overview } = await threeBlocks();
 
+      // Core parked under Main Bar, a row clear of it, rather than packed up
+      // into the first gap it fits.
       const response = await command('metrics.arrange', {
         projectId,
         blocks: [
-          { metricId: overview, width: 2, height: 4 },
-          { metricId: core, width: 1, height: 6 },
-          { metricId: mainBar, width: 1, height: 4 },
+          { metricId: core, column: 2, row: 5, width: 1, height: 3 },
+          { metricId: overview, column: 0, row: 0, width: 2, height: 4 },
+          { metricId: mainBar, column: 2, row: 0, width: 1, height: 4 },
         ],
       });
 
       expect(response.statusCode).toBe(200);
       expect(await layout()).toEqual([
-        { id: overview, width: 2, height: 4 },
-        { id: core, width: 1, height: 6 },
-        { id: mainBar, width: 1, height: 4 },
+        { id: overview, column: 0, row: 0, width: 2, height: 4 },
+        { id: mainBar, column: 2, row: 0, width: 1, height: 4 },
+        { id: core, column: 2, row: 5, width: 1, height: 3 },
       ]);
     });
 
-    it('THEN a block left off the list follows the ones on it, in the order it had', async () => {
+    it('THEN a block left off the list is taken off the grid, to be laid after the rest', async () => {
       const { mainBar, core, overview } = await threeBlocks();
 
       await command('metrics.arrange', {
         projectId,
-        blocks: [{ metricId: overview, width: 1, height: 4 }],
+        blocks: [{ metricId: overview, column: 1, row: 2, width: 1, height: 4 }],
       });
 
-      expect((await layout()).map((block) => block.id)).toEqual([overview, mainBar, core]);
+      expect(await layout()).toEqual([
+        { id: overview, column: 1, row: 2, width: 1, height: 4 },
+        { id: mainBar, column: null, row: null, width: 1, height: 4 },
+        { id: core, column: null, row: null, width: 1, height: 4 },
+      ]);
     });
 
-    it('THEN a block added afterwards goes at the end', async () => {
+    it('THEN a block added afterwards is put nowhere yet, after the rest', async () => {
       const { mainBar, core, overview } = await threeBlocks();
 
       await command('metrics.arrange', {
         projectId,
         blocks: [
-          { metricId: overview, width: 1, height: 4 },
-          { metricId: core, width: 1, height: 4 },
-          { metricId: mainBar, width: 1, height: 4 },
+          { metricId: overview, column: 0, row: 0, width: 1, height: 4 },
+          { metricId: core, column: 1, row: 0, width: 1, height: 4 },
+          { metricId: mainBar, column: 2, row: 0, width: 1, height: 4 },
         ],
       });
       await command('metrics.addBoardMeasure', {
@@ -1202,12 +1210,15 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
         boardId: null,
       });
 
-      expect((await readTab()).metrics.map((metric) => metric.source)).toEqual([
+      const metrics = (await readTab()).metrics;
+
+      expect(metrics.map((metric) => metric.source)).toEqual([
         'steamOverview',
         'steamWorkshop',
         'steamWorkshop',
         'boardOpenClosed',
       ]);
+      expect(metrics.at(-1)).toMatchObject({ column: null, row: null, width: 1, height: 4 });
     });
 
     it('THEN a block that is not this project’s refuses the whole arrangement', async () => {
@@ -1217,9 +1228,15 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       const response = await command('metrics.arrange', {
         projectId,
         blocks: [
-          { metricId: core, width: 2, height: 4 },
-          { metricId: '018f8888-0000-7000-8000-00000000dead', width: 1, height: 4 },
-          { metricId: mainBar, width: 1, height: 4 },
+          { metricId: core, column: 0, row: 0, width: 2, height: 4 },
+          {
+            metricId: '018f8888-0000-7000-8000-00000000dead',
+            column: 2,
+            row: 0,
+            width: 1,
+            height: 4,
+          },
+          { metricId: mainBar, column: 3, row: 0, width: 1, height: 4 },
         ],
       });
 
@@ -1227,22 +1244,29 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       expect(await layout()).toEqual(before);
     });
 
-    it('THEN a size off the grid, or a block listed twice, is refused on the field', async () => {
-      const { mainBar } = await threeBlocks();
+    it('THEN a size off the grid, a block over another, or a block listed twice is refused', async () => {
+      const { mainBar, core } = await threeBlocks();
+      const arrange = (blocks: readonly object[]) =>
+        command('metrics.arrange', { projectId, blocks });
 
-      const tooWide = await command('metrics.arrange', {
-        projectId,
-        blocks: [{ metricId: mainBar, width: 5, height: 4 }],
-      });
-      const twice = await command('metrics.arrange', {
-        projectId,
-        blocks: [
-          { metricId: mainBar, width: 1, height: 4 },
-          { metricId: mainBar, width: 2, height: 4 },
-        ],
-      });
+      const tooWide = await arrange([
+        { metricId: mainBar, column: 0, row: 0, width: 5, height: 4 },
+      ]);
+      const offTheEdge = await arrange([
+        { metricId: mainBar, column: 10, row: 0, width: 4, height: 4 },
+      ]);
+      const onTopOfAnother = await arrange([
+        { metricId: mainBar, column: 0, row: 0, width: 2, height: 4 },
+        { metricId: core, column: 1, row: 3, width: 1, height: 4 },
+      ]);
+      const twice = await arrange([
+        { metricId: mainBar, column: 0, row: 0, width: 1, height: 4 },
+        { metricId: mainBar, column: 1, row: 0, width: 2, height: 4 },
+      ]);
 
       expect(tooWide.statusCode).toBe(422);
+      expect(offTheEdge.statusCode).toBe(422);
+      expect(onTopOfAnother.statusCode).toBe(422);
       expect(twice.statusCode).toBe(422);
     });
 
@@ -1254,7 +1278,10 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
         (
           await command(
             'metrics.arrange',
-            { projectId, blocks: [{ metricId: mainBar, width: 2, height: 4 }] },
+            {
+              projectId,
+              blocks: [{ metricId: mainBar, column: 0, row: 0, width: 2, height: 4 }],
+            },
             member,
           )
         ).statusCode,

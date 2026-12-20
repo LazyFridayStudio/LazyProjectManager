@@ -171,6 +171,8 @@ async function loadSummaries(
       'failure',
       'width',
       'height',
+      'gridColumn',
+      'gridRow',
     ])
     .where('projectId', '=', request.projectId)
     // As the project laid the tab out. Two blocks can share a place when they
@@ -322,6 +324,8 @@ interface MetricRow {
   readonly failure: string | null;
   readonly width: number;
   readonly height: number;
+  readonly gridColumn: number | null;
+  readonly gridRow: number | null;
 }
 
 /** One tracked item as its tile draws it: its row, and the month of readings behind it. */
@@ -360,6 +364,8 @@ function toSummary(
     }),
     width: metric.width,
     height: metric.height,
+    column: metric.gridColumn,
+    row: metric.gridRow,
   };
 }
 

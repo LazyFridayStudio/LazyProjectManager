@@ -522,17 +522,24 @@ project, added with `metrics.addOverview` (`{ "projectId": "<id>" }`,
 together. Each item counts from its first reading backwards, so tracking another
 one is not drawn as growth. Steam is never asked about the overview itself.
 
-The tab is a grid, laid out once for the whole project. `metrics.list` gives the
-blocks in their order, each `width` columns (1 to 4) by `height` rows (2 to 8);
-a new one goes at the end, 1 by 4. `metrics.arrange` (`metric.manage`) sets the
-order and the sizes. A block left out keeps its size and follows the ones
-listed. An id not in the project is a 404, and the same id twice or a size out
-of range is a 422:
+The tab is a grid, laid out once for the whole project. Each block sits at a
+`column` and a `row`, counted from 0, and covers `width` columns (1 to 4) and
+`height` rows (2 to 8). Blocks can leave gaps between them but never overlap.
+`metrics.list` gives the blocks in reading order (across each row, top to
+bottom). A block that hasn't been placed yet, such as a new one, has `column`
+and `row` of `null`; the tab lays it under the placed blocks, in the first gap
+it fits, 1 by 4.
+
+`metrics.arrange` (`metric.manage`) sets every block's cell and size. A block
+left out loses its cell and is laid at the foot of the tab. An id not in the
+project is a 404. The same id twice, a size out of range, a block past column 12
+(`column + width` over 12), or two blocks covering the same cell is a 422:
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
   -d '{"commandId":"<a fresh uuid>","projectId":"<id>",
-       "blocks":[{"metricId":"<id>","width":2,"height":4},{"metricId":"<id>","width":1,"height":4}]}' \
+       "blocks":[{"metricId":"<id>","column":0,"row":0,"width":2,"height":4},
+                 {"metricId":"<id>","column":2,"row":5,"width":1,"height":4}]}' \
   "$LPM_URL/api/c/metrics.arrange"
 ```
 
@@ -544,7 +551,7 @@ curl -s -H "Authorization: Bearer $LPM_KEY" \
 #   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
 #               cards: [{ id, key, title, days }], trackedAt, readAt,
 #               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
-#               weekChange, monthChange, width, height }] }  — in the order laid out
+#               weekChange, monthChange, column, row, width, height }] }  — in reading order
 
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data'

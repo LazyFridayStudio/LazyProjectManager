@@ -2,7 +2,12 @@ import { z } from 'zod';
 
 import { defineQuery } from '../envelope/query-definition.js';
 import { projectSlugSchema } from '../projects/project-vocabulary.js';
-import { blockHeightSchema, blockWidthSchema } from './metric-blocks.js';
+import {
+  blockColumnSchema,
+  blockHeightSchema,
+  blockRowSchema,
+  blockWidthSchema,
+} from './metric-blocks.js';
 import { figureChangeSchema, metricReadingSchema, metricSampleSchema } from './metric-history.js';
 import { metricFiguresSchema, metricSourceSchema } from './metric-vocabulary.js';
 
@@ -81,6 +86,14 @@ export const metricSummarySchema = z.object({
   width: blockWidthSchema,
   /** And how many rows. */
   height: blockHeightSchema,
+  /**
+   * The column its block's left edge sits in, counted from nought, or null
+   * until the tab is arranged: a block not yet put anywhere is laid after the
+   * ones that were.
+   */
+  column: blockColumnSchema.nullable(),
+  /** And the row its top sits in. */
+  row: blockRowSchema.nullable(),
 });
 
 export type MetricSummary = z.infer<typeof metricSummarySchema>;

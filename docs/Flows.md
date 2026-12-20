@@ -562,10 +562,14 @@ asked: each figure on each day is the sum of every item's last reading at or
 before it, and an item with no reading yet counts its first one, so tracking
 another item moves the whole line rather than drawing a jump in it.
 
-**The tab is laid out once, for everybody.** Each block has a place and a size
-on the grid. Moving or stretching one sends the whole layout as
-`metrics.arrange`; the tab shows it at once, and keeps it until the list it
-asks for next says the same.
+**The tab is laid out once, for everybody.** Each block has a cell and a size
+on the grid. A block dragged lands in the cell under it, and any block it lands
+on is pushed down out of its way; nothing is pulled up into the room it left,
+so a gap stays where it was left. Moving or stretching one sends the whole
+layout as `metrics.arrange`; the tab shows it at once, and keeps it until the
+list it asks for next says the same. A block not yet given a cell is laid under
+the others in the first gap it fits, which is how a tab nobody has arranged is
+drawn.
 
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,

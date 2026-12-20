@@ -19,6 +19,41 @@ export const DEFAULT_BLOCK_SIZE = { width: 1, height: 4 } as const;
 export const blockWidthSchema = z.number().int().min(BLOCK_WIDTH.least).max(BLOCK_WIDTH.most);
 export const blockHeightSchema = z.number().int().min(BLOCK_HEIGHT.least).max(BLOCK_HEIGHT.most);
 
+/**
+ * The most columns a layout may use: more than the widest screen fits at the
+ * least a column may be, so a layout is never refused for being made on one.
+ */
+export const MOST_GRID_COLUMNS = 12;
+
+/**
+ * Where a block may sit, counted from nought: its left column, and its top
+ * row. A block is put anywhere on the grid, gaps and all, not packed up
+ * against the one before it.
+ */
+export const BLOCK_COLUMN = { least: 0, most: MOST_GRID_COLUMNS - 1 } as const;
+export const BLOCK_ROW = { least: 0, most: 999 } as const;
+
+export const blockColumnSchema = z.number().int().min(BLOCK_COLUMN.least).max(BLOCK_COLUMN.most);
+export const blockRowSchema = z.number().int().min(BLOCK_ROW.least).max(BLOCK_ROW.most);
+
+/** A block where it sits on the grid, and how much of it it covers. */
+export interface BlockSpot {
+  readonly column: number;
+  readonly row: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Whether two blocks cover a cell in common. */
+export function blocksOverlap(first: BlockSpot, second: BlockSpot): boolean {
+  return (
+    first.column < second.column + second.width &&
+    second.column < first.column + first.width &&
+    first.row < second.row + second.height &&
+    second.row < first.row + first.height
+  );
+}
+
 /** Every figure in any of these, added up. A figure none of them has is absent, not nought. */
 export function addUpFigures(every: readonly MetricFigures[]): MetricFigures {
   const total: MetricFigures = {};

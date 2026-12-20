@@ -74,6 +74,7 @@ import * as aMetricCanMeasureTheBoard from './0071-a-metric-can-measure-the-boar
 import * as aProjectChoosesHowOftenMetricsAreRead from './0072-a-project-chooses-how-often-metrics-are-read.js';
 import * as everyReadingIsKeptForAFewDays from './0073-every-reading-is-kept-for-a-few-days.js';
 import * as metricsSitOnAGrid from './0074-metrics-sit-on-a-grid.js';
+import * as aBlockSitsWhereItIsPut from './0075-a-block-sits-where-it-is-put.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -158,6 +159,7 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0072-a-project-chooses-how-often-metrics-are-read': aProjectChoosesHowOftenMetricsAreRead,
   '0073-every-reading-is-kept-for-a-few-days': everyReadingIsKeptForAFewDays,
   '0074-metrics-sit-on-a-grid': metricsSitOnAGrid,
+  '0075-a-block-sits-where-it-is-put': aBlockSitsWhereItIsPut,
 };
 
 export const migrationProvider: MigrationProvider = {

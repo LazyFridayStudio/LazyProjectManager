@@ -55,12 +55,22 @@ export interface MetricTable {
   nextReadAt: ColumnType<Date, Date | undefined, Date>;
   failedAt: Date | null;
   failure: string | null;
-  /** Where its block is on the tab: the blocks read across the grid in this order. */
+  /**
+   * The order its block reads in: across the grid where the tab was arranged,
+   * and the order the ones not yet put anywhere are laid in after them.
+   */
   place: ColumnType<number, number | undefined, number>;
   /** How many columns of the tab's grid its block covers, one to four. */
   width: ColumnType<number, number | undefined, number>;
   /** And how many rows, two to eight. */
   height: ColumnType<number, number | undefined, number>;
+  /**
+   * The column its block's left edge sits in, counted from nought, or null
+   * until the tab is arranged. Set with `gridRow`, or neither is.
+   */
+  gridColumn: ColumnType<number | null, number | null | undefined, number | null>;
+  /** The row its block's top sits in, counted from nought. */
+  gridRow: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 /** What an item read as on one day: the day's last reading. */
