@@ -1,6 +1,6 @@
 {
   "name": "@lpm/client",
-  "version": "0.102.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
