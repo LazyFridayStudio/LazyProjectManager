@@ -10,6 +10,7 @@ import {
 } from './metric-blocks.js';
 import { layoutBlockSchema } from './layout-blocks.js';
 import { figureChangeSchema, metricReadingSchema, metricSampleSchema } from './metric-history.js';
+import { metricRangeIdSchema } from './metric-ranges.js';
 import { metricFiguresSchema, metricSourceSchema } from './metric-vocabulary.js';
 
 /**
@@ -31,12 +32,19 @@ export const metricCardSchema = z.object({
 export type MetricCard = z.infer<typeof metricCardSchema>;
 
 /**
+ * One point of a tile's line: a day, `2026-12-19`, over a range of days, or a
+ * moment, ISO 8601, over one of minutes.
+ */
+export const tilePointSchema = z.object({ at: z.string(), value: z.number() });
+
+export type TilePoint = z.infer<typeof tilePointSchema>;
+
+/**
  * One tracked item, as its tile draws it.
  *
- * Its latest figures, and enough of its history to say how it is going: the
- * headline's last month as a line, and how far it moved in a week and in a
- * month. The whole history is `metrics.history`, asked for when the tile is
- * opened.
+ * Its latest figures, and enough of its history to say how it is going over
+ * the range its tile shows: the headline as a line, and how far it moved. The
+ * whole history is `metrics.history`, asked for when the tile is opened.
  */
 export const metricSummarySchema = z.object({
   id: z.string().uuid(),
@@ -77,12 +85,16 @@ export const metricSummarySchema = z.object({
   lastFailure: z.object({ at: z.string(), reason: z.string() }).nullable(),
   /** As of the last reading. A figure the source was not asked for is absent, not zero. */
   figures: metricFiguresSchema,
-  /** The headline figure over the last 30 days, a point a day, oldest first. */
-  trend: z.array(z.object({ day: z.string(), value: z.number() })),
-  /** How far the headline moved over 7 days, or null with nothing to measure against yet. */
-  weekChange: figureChangeSchema.nullable(),
-  /** And over 30 days. */
-  monthChange: figureChangeSchema.nullable(),
+  /**
+   * The range this tile was given, or null for the one the tab shows. What it
+   * is drawn over is `rangeShown` of whichever that is, which is the same
+   * range unless the project is read too seldom for it.
+   */
+  range: metricRangeIdSchema.nullable(),
+  /** The headline figure over the range shown, oldest first. */
+  line: z.array(tilePointSchema),
+  /** How far the headline moved over it, or null with nothing to measure against yet. */
+  change: figureChangeSchema.nullable(),
   /** How many columns of the tab's grid its block covers. */
   width: blockWidthSchema,
   /** And how many rows. */
@@ -115,6 +127,8 @@ export const metricsViewSchema = z.object({
   steamKey: z.object({ setAt: z.string(), setBy: z.string().nullable() }).nullable(),
   /** How often its metrics are read, in minutes: 30, 60, 720 or 1440. */
   readEveryMinutes: z.number().int().positive(),
+  /** The range every tile shows unless it was given its own: 30 days until the project chooses. */
+  range: metricRangeIdSchema,
   /** The project's boards in use, for choosing what a board measure covers. */
   boards: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /** In the order the project laid them out, as its blocks read across the grid. */

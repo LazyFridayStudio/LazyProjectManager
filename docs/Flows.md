@@ -521,7 +521,7 @@ sequenceDiagram
 **Readings are not events.** The audit trail reads every domain event, and an
 item read every half hour would put a line in it every half hour. So the tab asks
 again on its own clock, and only what a person does — track, stop, set or remove
-the key, choose the interval — is an event and a realtime invalidation.
+the key, choose the interval or a range — is an event and a realtime invalidation.
 
 **A day keeps its last word.** Readings are one per item per UTC day; a second
 reading the same day replaces the first. A day the worker was down is a day
@@ -533,6 +533,17 @@ than a range is not offered it, as it would hold one reading.
 **The change is said over what there is.** "+2,416 in 7 days" is the latest
 reading less the first one inside the window. An item tracked four days ago says
 "since" the day it started instead of claiming a week it has not got.
+
+**A card shows the range it is given.** The tab's header has the range every
+card is drawn over, from the last 30 minutes to all of it, kept for the project
+(`metrics.setTabRange`) and the last 30 days until a lead picks another. An
+opened block starts on its card's range; the pin beside its switch keeps the
+range picked there on the card (`metrics.setCardRange`), which then says it
+beside its change, and pressed again the card follows the tab's once more.
+`metrics.list` draws each card's line and change over its range: from a
+reading a day over days, from the samples over minutes. A range shorter than
+the project's interval is drawn over the shortest one that reaches as far, so a
+tab set to the last half hour and read hourly shows the last hour.
 
 **Asked once per project.** A key is per project, so every item of a project is
 one request to Steam (a hundred ids at a time), with that project's key or

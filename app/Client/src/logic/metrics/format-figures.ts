@@ -3,15 +3,6 @@ import type { FigureChange, MetricFigure, MetricSource } from '@lpm/shared';
 import { DATE_LOCALE } from '../../lib/display-locale.js';
 import type { FigureHue } from '../../tokens/metric-figure-colors.js';
 
-/**
- * What every tile's line and change are over: the thirty days the tab is sent.
- * The tab says so once, in its header, rather than beside every number.
- */
-export const TILE_DAYS = 30;
-
-/** The same window, as a change's tooltip says it: `Over 30 days`. */
-export const TILE_SPAN = `${String(TILE_DAYS)} days`;
-
 const WHOLE = new Intl.NumberFormat(DATE_LOCALE, { maximumFractionDigits: 0 });
 const COMPACT = new Intl.NumberFormat(DATE_LOCALE, {
   notation: 'compact',

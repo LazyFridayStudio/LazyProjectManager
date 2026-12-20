@@ -43,6 +43,7 @@ export {
   sampleSeriesOf,
   seriesOf,
   shiftDay,
+  tileLineOf,
   type ChangeRequest,
   type FigureChange,
   type FigurePoint,
@@ -50,6 +51,7 @@ export {
   type MetricSample,
   type MomentChangeRequest,
   type MomentPoint,
+  type TileLineRequest,
 } from './metric-history.js';
 
 export {
@@ -81,10 +83,23 @@ export {
   removeLayoutBlockCommand,
   removeMetricCommand,
   readMetricNowCommand,
+  setCardRangeCommand,
   setMetricReadIntervalCommand,
   setSteamKeyCommand,
+  setTabRangeCommand,
   trackMetricsCommand,
 } from './metric-commands.js';
+
+export {
+  DEFAULT_METRIC_RANGE,
+  METRIC_RANGE_IDS,
+  METRIC_RANGE_SPANS,
+  isRangeOffered,
+  metricRangeIdSchema,
+  rangeShown,
+  type MetricRangeId,
+  type MetricRangeSpan,
+} from './metric-ranges.js';
 
 export {
   LAYOUT_BLOCK_KINDS,
@@ -115,8 +130,10 @@ export {
   metricSummarySchema,
   metricsQuery,
   metricsViewSchema,
+  tilePointSchema,
   type MetricCard,
   type MetricHistoryView,
   type MetricSummary,
   type MetricsView,
+  type TilePoint,
 } from './metric-queries.js';

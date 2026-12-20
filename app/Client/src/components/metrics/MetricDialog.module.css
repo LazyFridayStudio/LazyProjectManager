@@ -126,9 +126,56 @@
   box-sizing: border-box;
 }
 
-.names > .segmented {
+/* The range switch, and beside it whatever keeps the range on the card. */
+.rangeRow {
+  display: flex;
+  align-items: center;
   align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
   margin-top: 6px;
+}
+
+.rangeRow > .segmented {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Round, as the switch beside it is, and lit the switch's grey while the card keeps the range. */
+.keep {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+  cursor: pointer;
+  transition:
+    background var(--motion-hint) var(--motion-ease),
+    color var(--motion-hint) var(--motion-ease);
+}
+
+.keep:hover {
+  color: var(--color-text);
+}
+
+.keep:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.keep:disabled {
+  cursor: progress;
+}
+
+.kept {
+  color: var(--color-text-strong);
+  background: var(--hover-tile);
 }
 
 .pickedHead > .segmented {

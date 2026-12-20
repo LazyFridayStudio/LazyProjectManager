@@ -1,19 +1,26 @@
 import {
   changeAcross,
   changeOver,
+  isRangeOffered,
   lastMinutesOf,
+  METRIC_RANGE_IDS,
+  METRIC_RANGE_SPANS,
+  rangeShown,
   sampleSeriesOf,
   seriesOf,
   shiftDay,
   type FigureChange,
   type FigurePoint,
   type MetricFigure,
+  type MetricRangeId,
+  type MetricRangeSpan,
   type MetricReading,
   type MetricSample,
+  type MetricsView,
+  type TilePoint,
 } from '@lpm/shared';
 
 interface RangeNames {
-  readonly id: string;
   /** On the switch: `30m`, `7d`. */
   readonly label: string;
   /** Under the pointer and to a screen reader: `Last 30 minutes`. */
@@ -22,66 +29,41 @@ interface RangeNames {
   readonly span: string;
 }
 
-/** A range drawn from every reading: the last half hour to the last day. */
-export interface MinuteRange extends RangeNames {
-  readonly kind: 'minutes';
-  readonly minutes: number;
-}
-
-/** A range drawn from a reading a day: a week and up, or all of it for null. */
-export interface DayRange extends RangeNames {
-  readonly kind: 'days';
-  readonly days: number | null;
-}
-
-export type MetricRange = MinuteRange | DayRange;
-
-/** Thirty days, as the tab's tiles are, so opening one carries on from what it showed. */
-const THIRTY_DAYS: DayRange = {
-  kind: 'days',
-  id: '30d',
-  label: '30d',
-  title: 'Last 30 days',
-  span: '30 days',
-  days: 30,
+const NAMES: Readonly<Record<MetricRangeId, RangeNames>> = {
+  '30m': { label: '30m', title: 'Last 30 minutes', span: '30 minutes' },
+  '1h': { label: '1h', title: 'Last hour', span: 'an hour' },
+  '12h': { label: '12h', title: 'Last 12 hours', span: '12 hours' },
+  '1d': { label: '1d', title: 'Last day', span: 'a day' },
+  '7d': { label: '7d', title: 'Last 7 days', span: '7 days' },
+  '30d': { label: '30d', title: 'Last 30 days', span: '30 days' },
+  '90d': { label: '90d', title: 'Last 90 days', span: '90 days' },
+  all: { label: 'All', title: 'All time', span: 'all time' },
 };
 
 /**
- * How far back an opened block looks, shortest first. One choice sets the
- * chart, every figure's line and every change on the panel, so the window is
- * said once, on the switch.
+ * How far back a block looks, with what it is called: minutes drawn from every
+ * reading, or days drawn from a reading a day.
  */
-export const METRIC_RANGES: readonly MetricRange[] = [
-  {
-    kind: 'minutes',
-    id: '30m',
-    label: '30m',
-    title: 'Last 30 minutes',
-    span: '30 minutes',
-    minutes: 30,
-  },
-  { kind: 'minutes', id: '1h', label: '1h', title: 'Last hour', span: 'an hour', minutes: 60 },
-  {
-    kind: 'minutes',
-    id: '12h',
-    label: '12h',
-    title: 'Last 12 hours',
-    span: '12 hours',
-    minutes: 720,
-  },
-  { kind: 'minutes', id: '1d', label: '1d', title: 'Last day', span: 'a day', minutes: 1440 },
-  { kind: 'days', id: '7d', label: '7d', title: 'Last 7 days', span: '7 days', days: 7 },
-  THIRTY_DAYS,
-  { kind: 'days', id: '90d', label: '90d', title: 'Last 90 days', span: '90 days', days: 90 },
-  { kind: 'days', id: 'all', label: 'All', title: 'All time', span: 'all time', days: null },
-];
+export type MetricRange = RangeNames & { readonly id: MetricRangeId } & MetricRangeSpan;
 
-/** What a block opens on. */
-export const DEFAULT_RANGE_ID = THIRTY_DAYS.id;
+/**
+ * Every range, shortest first. One choice sets a card's line and change, or on
+ * an opened block the chart, every figure's line and every change on the
+ * panel, so the window is said once, on the switch.
+ */
+export const METRIC_RANGES: readonly MetricRange[] = METRIC_RANGE_IDS.map(rangeOf);
 
-/** The range with this id among those offered, or thirty days when it is not one of them. */
-export function rangeById(ranges: readonly MetricRange[], id: string): MetricRange {
-  return ranges.find((range) => range.id === id) ?? THIRTY_DAYS;
+/** A range by its id, with what it is called and how far back it looks. */
+function rangeOf(id: MetricRangeId): MetricRange {
+  return { id, ...NAMES[id], ...METRIC_RANGE_SPANS[id] };
+}
+
+/**
+ * The range this one is drawn over for a project read this often: itself, or
+ * the shortest one offered that reaches as far, as the server draws the cards.
+ */
+export function offeredRange(id: MetricRangeId, readEveryMinutes: number): MetricRange {
+  return rangeOf(rangeShown(id, readEveryMinutes));
 }
 
 /**
@@ -92,9 +74,18 @@ export function rangeById(ranges: readonly MetricRange[], id: string): MetricRan
  * starts at the last day.
  */
 export function rangesFor(readEveryMinutes: number): readonly MetricRange[] {
-  return METRIC_RANGES.filter(
-    (range) => range.kind === 'days' || range.minutes >= readEveryMinutes,
-  );
+  return METRIC_RANGES.filter((range) => isRangeOffered(range.id, readEveryMinutes));
+}
+
+/**
+ * What a card on the tab is drawn over: its own range, or the tab's when it has
+ * none, as far as the project's readings reach.
+ */
+export function cardRangeOf(
+  cardRange: MetricRangeId | null,
+  tab: Pick<MetricsView, 'range' | 'readEveryMinutes'>,
+): MetricRange {
+  return offeredRange(cardRange ?? tab.range, tab.readEveryMinutes);
 }
 
 /** One value at one moment, as a chart places it. */
@@ -125,6 +116,14 @@ export function atLocalMidnight(day: string): Date {
 /** A day's point, placed at its local midnight. */
 export function dayPoint(point: FigurePoint): TimedPoint {
   return { at: atLocalMidnight(point.day), value: point.value };
+}
+
+/** A card's line as a chart places it: each day at its local midnight, each moment as it was. */
+export function linePoints(line: readonly TilePoint[], range: MetricRange): readonly TimedPoint[] {
+  return line.map((point) => ({
+    at: range.kind === 'days' ? atLocalMidnight(point.at) : new Date(point.at),
+    value: point.value,
+  }));
 }
 
 /** One figure's points over a range, oldest first, from the reading the range opens on. */

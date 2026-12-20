@@ -16,6 +16,7 @@ export {
   CloseIcon,
   DownloadIcon,
   PencilIcon,
+  PinIcon,
   PlusIcon,
   RefreshIcon,
   SaveIcon,

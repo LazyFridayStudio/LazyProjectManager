@@ -275,9 +275,15 @@ about yesterday's.
   it goes to the bin as part of the metric and comes back with it, possibly
   onto a cell taken since, so the tab pushes the later of two overlapping
   blocks down. A layout block on its own is deleted, not binned.
+- What a card is drawn over is the project's too: `project_metric_range` holds
+  the tab's range (no row is the last 30 days), and a `metric`'s `tile_range`
+  its own, null to follow the tab's. Both are one of eight ids, checked by the
+  table. `metrics.list` sends each card its headline's line and change over
+  that range, from the daily readings or, over minutes, the samples, so the
+  tab never asks for more history than its cards draw.
 - Viewing is `metric.view`, anybody on the project; tracking, removing,
-  arranging, reading a block again now, the key and the interval are
-  `metric.manage`, a lead's. Reading now goes through the worker's own
+  arranging, reading a block again now, the key, the interval and the ranges
+  are `metric.manage`, a lead's. Reading now goes through the worker's own
   `readBlocks`, outside any transaction, so it writes a reading or a failure
   exactly as a pass would.
 

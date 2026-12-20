@@ -1,11 +1,13 @@
-import type { MetricReading, MetricSample } from '@lpm/shared';
+import type { MetricRangeId, MetricReading, MetricSample } from '@lpm/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  cardRangeOf,
   changeIn,
   combine,
+  linePoints,
+  offeredRange,
   pointsIn,
-  rangeById,
   rangesFor,
   type FigureHistory,
   type MetricRange,
@@ -37,8 +39,8 @@ function halfHourly(count: number): MetricSample[] {
 
 const HISTORY: FigureHistory = { readings: daily(40), samples: halfHourly(10), today: TODAY };
 
-function range(id: string): MetricRange {
-  return rangeById(rangesFor(30), id);
+function range(id: MetricRangeId): MetricRange {
+  return offeredRange(id, 30);
 }
 
 describe('GIVEN how often a project is read', () => {
@@ -63,8 +65,38 @@ describe('GIVEN how often a project is read', () => {
   });
 
   describe('WHEN a range is asked for that is not offered', () => {
-    it('THEN it is thirty days, as the tiles on the tab are', () => {
-      expect(rangeById(rangesFor(1_440), '30m').id).toBe('30d');
+    it('THEN it is the shortest one offered that reaches as far, as the server draws the cards', () => {
+      expect(offeredRange('30m', 60).id).toBe('1h');
+      expect(offeredRange('12h', 1_440).id).toBe('1d');
+      expect(offeredRange('7d', 1_440).id).toBe('7d');
+    });
+  });
+});
+
+describe('GIVEN a card on a tab that shows a range', () => {
+  const tab = { range: '7d', readEveryMinutes: 30 } as const;
+
+  describe('WHEN the card has no range of its own', () => {
+    it("THEN it shows the tab's", () => {
+      expect(cardRangeOf(null, tab).id).toBe('7d');
+    });
+  });
+
+  describe('WHEN the card has its own', () => {
+    it("THEN its own beats the tab's, as far as the project's readings reach", () => {
+      expect(cardRangeOf('30m', tab).id).toBe('30m');
+      expect(cardRangeOf('30m', { ...tab, readEveryMinutes: 60 }).id).toBe('1h');
+    });
+  });
+
+  describe('WHEN its line is placed on a chart', () => {
+    it('THEN a day is its local midnight, and a moment is the moment it was read', () => {
+      const days = linePoints([{ at: '2026-12-19', value: 4 }], range('7d'));
+      const moments = linePoints([{ at: '2026-12-20T10:30:00.000Z', value: 5 }], range('1h'));
+
+      expect(days[0]?.at.getHours()).toBe(0);
+      expect(days[0]?.at.getDate()).toBe(19);
+      expect(moments[0]?.at.toISOString()).toBe('2026-12-20T10:30:00.000Z');
     });
   });
 });

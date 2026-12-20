@@ -579,12 +579,12 @@ curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: applicatio
 ```bash
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.list?slug=<project slug>" | jq '.data'
-# { project, canManage, steamKey: { setAt, setBy } | null, readEveryMinutes,
+# { project, canManage, steamKey: { setAt, setBy } | null, readEveryMinutes, range,
 #   boards: [{ id, name }],
 #   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
 #               cards: [{ id, key, title, days }], trackedAt, readAt,
-#               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
-#               weekChange, monthChange, column, row, width, height }],  — in reading order
+#               lastFailure: { at, reason } | null, figures, range, line: [{ at, value }],
+#               change, column, row, width, height }],  — in reading order
 #   layoutBlocks: [{ id, kind, text, goal: { metricId, figure, target } | null,
 #                    column, row, width, height }] }  — in reading order
 
@@ -607,11 +607,31 @@ block's `lastFailure` says the same.
 `figures` holds `subscribers`, `lifetimeSubscribers`, `favourites`,
 `lifetimeFavourites` and `visitors` for any item, and `likes`, `dislikes`,
 `comments` and `awards` only once the project has a Steam key. A figure that was
-never read is absent, not nought. `weekChange` and `monthChange` are
-`{ change, since, isWholeWindow }` — the latest reading less the first one in
-the window, with `isWholeWindow` false while the item has less history than
-that — or `null` with fewer than two days. `trend` is the headline figure's line
-for the last thirty days: subscribers for an item.
+never read is absent, not nought. `line` is the headline figure (subscribers for
+an item) over the range the block shows, oldest first: a point a day (`at` is
+`2026-12-19`) over days, or every reading (`at` is a moment) over minutes.
+`change` is `{ change, since, isWholeWindow }` over the same range — the latest
+reading less the one the range opens on, with `isWholeWindow` false while the
+item has less history than that — or `null` with nothing to measure against.
+
+The range a block shows is its own `range`, or the tab's `range` when its own
+is `null`. Either is one of `30m`, `1h`, `12h`, `1d`, `7d`, `30d` (what a tab
+that never chose shows), `90d` or `all`. A range shorter than `readEveryMinutes`
+is drawn over the shortest one at least as long, so a tab set to `30m` and read
+hourly shows the last hour. `metrics.setTabRange` (`metric.manage`) sets the
+tab's; `metrics.setCardRange` (`metric.manage`) sets one block's, and `null`
+makes it follow the tab's again. Any other range is a 422 on `range`, and
+either command on an archived project is a 422:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","range":"30m"}' \
+  "$LPM_URL/api/c/metrics.setTabRange"
+
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","metricId":"<id>","range":"all"}' \
+  "$LPM_URL/api/c/metrics.setCardRange"
+```
 
 A board measure's `figures` are worked out when it is asked for: `openCards`
 and `closedCards`, `cardsInProgress`, `daysInProgress` (the longest),

@@ -37,6 +37,7 @@ import type {
   MetricReadingTable,
   MetricSampleTable,
   MetricTable,
+  ProjectMetricRangeTable,
   ProjectMetricScheduleTable,
   ProjectSteamKeyTable,
 } from './metric-tables.js';
@@ -119,6 +120,7 @@ export interface DatabaseSchema {
   metricSample: MetricSampleTable;
   metricLayoutBlock: MetricLayoutBlockTable;
   projectMetricSchedule: ProjectMetricScheduleTable;
+  projectMetricRange: ProjectMetricRangeTable;
   projectSteamKey: ProjectSteamKeyTable;
   assetCategory: AssetCategoryTable;
   asset: AssetTable;

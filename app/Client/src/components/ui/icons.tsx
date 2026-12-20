@@ -172,6 +172,25 @@ export function RefreshIcon({ size = 16 }: { size?: number }): React.JSX.Element
 }
 
 /**
+ * A pushpin. What a control that keeps a choice on one thing, whatever the
+ * rest are set to, is marked with.
+ *
+ * Not one of the three the mark rule enforces. Upright, head across the top,
+ * the body widening to its collar and the needle under it, so it reads at
+ * twelve pixels where a pin on the slant is a smudge. Ink runs 2.4 to 13.6
+ * down, centred on its box like the others.
+ */
+export function PinIcon({ size = 16 }: { size?: number }): React.JSX.Element {
+  return (
+    <svg {...shared(size)}>
+      <path d="M5.4 2.4h5.2" />
+      <path d="M6.4 2.4v3.8L4.2 9.2h7.6L9.6 6.2V2.4" />
+      <path d="M8 9.2v4.4" />
+    </svg>
+  );
+}
+
+/**
  * How wide the triangle is drawn across the box, in the box's own units.
  *
  * It fills the box rather than sitting inside it. The mark this replaces was

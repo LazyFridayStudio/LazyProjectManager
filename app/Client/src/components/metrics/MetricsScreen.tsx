@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import { failuresToSay } from '../../logic/metrics/failure-notices.js';
-import { TILE_DAYS } from '../../logic/metrics/format-figures.js';
-import { useMetrics } from '../../logic/metrics/use-metrics.js';
+import { offeredRange, rangesFor } from '../../logic/metrics/metric-ranges.js';
+import { useMetrics, useSetTabRange } from '../../logic/metrics/use-metrics.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
@@ -15,6 +15,7 @@ import { LayoutBlockDialog } from './LayoutBlockDialog.js';
 import { MetricDialog } from './MetricDialog.js';
 import { MetricGrid } from './MetricGrid.js';
 import styles from './MetricsScreen.module.css';
+import { Segmented } from './Segmented.js';
 
 /**
  * How the project is going: its own board, and the things it has put out.
@@ -86,28 +87,34 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
           title="Metrics"
           facts={
             // The window every tile's line and change are over, said once here
-            // rather than beside each number.
+            // rather than beside each number: as the switch, for whoever may
+            // change it, and as a fact for everybody else.
             view.metrics.length > 0 && (
               <>
                 <span>{String(view.metrics.length)} tracked</span>
-                <span>Last {String(TILE_DAYS)} days</span>
+                {!view.canManage && (
+                  <span>{offeredRange(view.range, view.readEveryMinutes).title}</span>
+                )}
               </>
             )
           }
           actions={
             view.canManage && (
-              <Button
-                tone="go"
-                aria-label="Add metric"
-                title="Add metric"
-                onClick={() => {
-                  setIsAdding(true);
-                }}
-              >
-                <ButtonIcon>
-                  <PlusIcon size={14} />
-                </ButtonIcon>
-              </Button>
+              <>
+                {view.metrics.length > 0 && <TabRange view={view} />}
+                <Button
+                  tone="go"
+                  aria-label="Add metric"
+                  title="Add metric"
+                  onClick={() => {
+                    setIsAdding(true);
+                  }}
+                >
+                  <ButtonIcon>
+                    <PlusIcon size={14} />
+                  </ButtonIcon>
+                </Button>
+              </>
             )
           }
         />
@@ -148,6 +155,7 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             canManage={view.canManage}
             hasSteamKey={view.steamKey !== null}
             readEveryMinutes={view.readEveryMinutes}
+            tabRange={view.range}
             items={view.metrics.filter((metric) => metric.source === 'steamWorkshop')}
             onOpenMetric={setOpened}
             onClose={() => {
@@ -157,6 +165,40 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
         )}
       </div>
     </ProjectShell>
+  );
+}
+
+/**
+ * What every card on the tab is drawn over, unless it keeps its own: kept for
+ * the project, so it is the same for everybody, and offered only as far as the
+ * project's readings reach.
+ *
+ * Shows the range just picked while it is being kept, rather than jumping back
+ * to the old one until the tab is read again.
+ */
+function TabRange({ view }: { view: MetricsView }): React.JSX.Element {
+  const choose = useSetTabRange();
+  const { showWarning } = useDisplay();
+  const shown = offeredRange(view.range, view.readEveryMinutes).id;
+
+  return (
+    <Segmented
+      label="What the cards show"
+      options={rangesFor(view.readEveryMinutes)}
+      value={choose.isPending ? choose.variables.range : shown}
+      onChange={(range) => {
+        if (range === shown) return;
+
+        choose.mutate(
+          { projectId: view.project.id, range },
+          {
+            onError: (error) => {
+              showWarning(describeFailure(error));
+            },
+          },
+        );
+      }}
+    />
   );
 }
 
