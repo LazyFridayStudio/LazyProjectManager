@@ -1,7 +1,7 @@
 /*
- * A figure's mark, on a square of its family's hue. Audience figures are warm,
- * reception figures cool; the hue is set once here and everything inside the
- * square reads it.
+ * A figure's mark, on a square of its family's hue. Audience and work figures
+ * take the accent, reception figures the second hue; the hue is set once here
+ * and everything inside the square reads it.
  */
 .mark {
   --family: var(--color-accent);
@@ -18,6 +18,11 @@
 
 .mark[data-family='reception'] {
   --family: var(--color-secondary);
+}
+
+/* Something on the board that wants looking at: a blocked card, a late one. */
+.mark[data-alert='true'] {
+  --family: var(--color-warn);
 }
 
 .mark[data-size='small'] {

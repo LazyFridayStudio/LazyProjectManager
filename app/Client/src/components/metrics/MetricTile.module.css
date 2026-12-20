@@ -206,50 +206,48 @@
   color: var(--color-text-muted);
 }
 
-.approval {
+/* A share over a bar split the same way: how liked an item is, how much work is done. */
+.split {
+  --done: var(--color-secondary);
+
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.approvalHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+.split[data-tone='work'] {
+  --done: var(--color-accent);
+}
+
+.splitHead {
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
 }
 
-.approvalShare {
+.splitShare {
   font-family: var(--font-heading);
   font-weight: 600;
   color: var(--color-text-strong);
 }
 
-.approvalVotes {
-  font-size: var(--font-size-micro);
-  color: var(--color-text-faint);
-}
-
-/* Up and down, with a sliver of the tile between them so the split is plain. */
-.approvalBar {
+/* The two parts, with a sliver of the tile between them so the split is plain. */
+.splitBar {
   display: flex;
   gap: 2px;
   height: 6px;
 }
 
-.approvalUp,
-.approvalDown {
+.splitDone,
+.splitLeft {
   flex-basis: 0;
   border-radius: 3px;
 }
 
-.approvalUp {
-  background: var(--color-secondary);
+.splitDone {
+  background: var(--done);
 }
 
-.approvalDown {
+.splitLeft {
   background: var(--color-text-dim);
 }
 
@@ -260,4 +258,87 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/*
+ * A measure of the board: no picture, so it is shorter than an item's tile,
+ * and its name sits at the top beside its mark.
+ */
+.boardTile {
+  gap: 10px;
+  padding: 14px;
+}
+
+.boardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.boardNames {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.boardTitle {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text-strong);
+}
+
+.boardScope {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boardValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+
+/* The change is held to the right, so the number and its word read on their own. */
+.boardUnit {
+  margin-right: auto;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.boardTile .line {
+  height: 36px;
+}
+
+/* The card the number is about, on one line: its key, its title, its days. */
+.card {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-hairline);
+  font-size: var(--font-size-small);
+}
+
+.cardTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.cardDays {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-muted);
 }

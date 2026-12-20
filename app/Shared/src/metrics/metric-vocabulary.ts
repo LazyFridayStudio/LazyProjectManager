@@ -1,14 +1,33 @@
 import { z } from 'zod';
 
 /**
- * Where a metric's numbers come from.
+ * What a project can measure off its own board.
  *
- * One today, and a list rather than a constant because a second is the obvious
- * next step: a repository's stars, or a number somebody types in from a store
- * with no API. Each source has its own figures, so a new one is a new entry here
- * and in `FIGURES_BY_SOURCE` rather than a new table.
+ * Each is read from the cards rather than asked of anybody, so it needs no key
+ * and is never out of date: the tab works it out whenever it is asked, and the
+ * hourly pass keeps a day's last value for its line.
  */
-export const METRIC_SOURCES = ['steamWorkshop'] as const;
+export const BOARD_SOURCES = [
+  'boardOpenClosed',
+  'boardInProgress',
+  'boardLongestInProgress',
+  'boardClosedThisWeek',
+  'boardBlocked',
+  'boardOverdue',
+] as const;
+
+export type BoardSource = (typeof BOARD_SOURCES)[number];
+
+export const boardSourceSchema = z.enum(BOARD_SOURCES);
+
+/**
+ * What a metric measures, and where its numbers come from.
+ *
+ * A Workshop item is asked of Steam; the rest are read off the project's own
+ * board. Each has its own figures, so a new one is a new entry here and in
+ * `FIGURES_BY_SOURCE` rather than a new table.
+ */
+export const METRIC_SOURCES = ['steamWorkshop', ...BOARD_SOURCES] as const;
 
 export type MetricSource = (typeof METRIC_SOURCES)[number];
 
@@ -16,11 +35,27 @@ export const metricSourceSchema = z.enum(METRIC_SOURCES);
 
 const SOURCE_LABELS: Readonly<Record<MetricSource, string>> = {
   steamWorkshop: 'Steam Workshop',
+  boardOpenClosed: 'Open vs closed',
+  boardInProgress: 'In progress',
+  boardLongestInProgress: 'Longest in progress',
+  boardClosedThisWeek: 'Closed this week',
+  boardBlocked: 'Blocked',
+  boardOverdue: 'Overdue',
 };
 
 export function describeMetricSource(source: MetricSource): string {
   return SOURCE_LABELS[source];
 }
+
+export function isBoardSource(source: MetricSource): source is BoardSource {
+  return (BOARD_SOURCES as readonly string[]).includes(source);
+}
+
+/**
+ * What a board measure says its scope is, as `external_id` keeps it: one
+ * board's id, or this word for every board in the project.
+ */
+export const EVERY_BOARD = 'all';
 
 /**
  * Everything a metric can count, across every source.
@@ -39,6 +74,13 @@ export const METRIC_FIGURES = [
   'dislikes',
   'comments',
   'awards',
+  'openCards',
+  'closedCards',
+  'cardsInProgress',
+  'daysInProgress',
+  'closedThisWeek',
+  'blockedCards',
+  'overdueCards',
 ] as const;
 
 export type MetricFigure = (typeof METRIC_FIGURES)[number];
@@ -74,6 +116,13 @@ const FIGURE_LABELS: Readonly<Record<MetricFigure, string>> = {
   dislikes: 'Dislikes',
   comments: 'Comments',
   awards: 'Awards',
+  openCards: 'Open',
+  closedCards: 'Closed',
+  cardsInProgress: 'In progress',
+  daysInProgress: 'Days in progress',
+  closedThisWeek: 'Closed this week',
+  blockedCards: 'Blocked',
+  overdueCards: 'Overdue',
 };
 
 export function describeMetricFigure(figure: MetricFigure): string {
@@ -98,6 +147,12 @@ const FIGURES_BY_SOURCE: Readonly<Record<MetricSource, readonly MetricFigure[]>>
     'comments',
     'awards',
   ],
+  boardOpenClosed: ['openCards', 'closedCards'],
+  boardInProgress: ['cardsInProgress'],
+  boardLongestInProgress: ['daysInProgress'],
+  boardClosedThisWeek: ['closedThisWeek'],
+  boardBlocked: ['blockedCards'],
+  boardOverdue: ['overdueCards'],
 };
 
 export function figuresOf(source: MetricSource): readonly MetricFigure[] {

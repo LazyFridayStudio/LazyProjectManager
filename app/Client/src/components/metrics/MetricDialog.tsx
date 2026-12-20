@@ -1,10 +1,10 @@
 import {
   changeOver,
   describeMetricFigure,
-  describeMetricSource,
   figureNeedsSteamKey,
   figuresOf,
   headlineFigureOf,
+  isBoardSource,
   readingDayOf,
   seriesOf,
   shiftDay,
@@ -13,13 +13,19 @@ import {
   type MetricReading,
   type MetricSummary,
 } from '@lpm/shared';
+import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
-import { familyOf, formatFigure } from '../../logic/metrics/format-figures.js';
+import {
+  describeCardDays,
+  familyOf,
+  formatFigure,
+  needsLookingAt,
+} from '../../logic/metrics/format-figures.js';
 import { useMetricHistory, useRemoveMetric } from '../../logic/metrics/use-metrics.js';
-import { formatInstantDate, formatTimeAgo } from '../../logic/projects/format-project-values.js';
+import { formatTimeAgo } from '../../logic/projects/format-project-values.js';
 import { FigureChart } from '../charts/FigureLine.js';
 import { Sparkline } from '../charts/Sparkline.js';
 import {
@@ -52,9 +58,11 @@ const LINE_DAYS = 30;
 const FAMILY_LINE = {
   audience: 'var(--color-accent)',
   reception: 'var(--color-secondary)',
+  work: 'var(--color-accent)',
 } as const;
 
 export interface MetricDialogProps {
+  readonly slug: string;
   readonly metric: MetricSummary;
   readonly canManage: boolean;
   readonly hasSteamKey: boolean;
@@ -62,13 +70,15 @@ export interface MetricDialogProps {
 }
 
 /**
- * A tracked item, opened: the figure picked, big, with its chart, and every
- * other figure under it as a tile that picks it instead.
+ * A block, opened: the figure picked, big, with its chart, every other figure
+ * under it as a tile that picks it instead, and — for a measure of the board —
+ * the cards behind the number, each a link to itself.
  *
  * Its whole history is asked for here and nowhere else — the tab only ever
  * needs a month of one figure per tile.
  */
 export function MetricDialog({
+  slug,
   metric,
   canManage,
   hasSteamKey,
@@ -79,15 +89,16 @@ export function MetricDialog({
   return (
     <dialog {...dialog.dialogProps} className={styles.dialog} aria-label={metric.title}>
       <div className={styles.body}>
-        <Heading metric={metric} canManage={canManage} onClose={dialog.close} />
+        <Heading slug={slug} metric={metric} canManage={canManage} onClose={dialog.close} />
 
         {metric.lastFailure !== null && (
           <p className={styles.failure} role="status">
-            Not read since {formatTimeAgo(metric.lastFailure.at)}: {metric.lastFailure.reason}
+            {metric.lastFailure.reason}
           </p>
         )}
 
         <History metric={metric} hasSteamKey={hasSteamKey} />
+        <Cards slug={slug} metric={metric} />
       </div>
     </dialog>
   );
@@ -95,16 +106,18 @@ export function MetricDialog({
 
 /**
  * The picture, the name, where it lives, and the two things done to the panel
- * itself: taking the item off the tab, and closing.
+ * itself: taking the block off the tab, and closing.
  *
  * Side by side in the corner, as an opened asset has them, with the red one
  * first so the close button is always in the same place.
  */
 function Heading({
+  slug,
   metric,
   canManage,
   onClose,
 }: {
+  slug: string;
   metric: MetricSummary;
   canManage: boolean;
   onClose: () => void;
@@ -123,13 +136,12 @@ function Heading({
       <div className={styles.names}>
         <h2 className={styles.title}>{metric.title}</h2>
         <span className={styles.facts}>
-          <span>{describeMetricSource(metric.source)}</span>
-          <span>tracked since {formatInstantDate(metric.trackedAt)}</span>
-          {metric.readAt !== null && <span>read {formatTimeAgo(metric.readAt)}</span>}
+          {metric.scope !== null && <span>{metric.scope}</span>}
+          {!isBoardSource(metric.source) && metric.readAt !== null && (
+            <span>Read {formatTimeAgo(metric.readAt)}</span>
+          )}
         </span>
-        <a className={styles.onward} href={metric.url} target="_blank" rel="noreferrer noopener">
-          Open on Steam ↗
-        </a>
+        <Onward slug={slug} metric={metric} />
       </div>
 
       <div className={styles.headActions}>
@@ -145,11 +157,36 @@ function Heading({
 }
 
 /**
+ * Where the block's numbers come from, to go and look: the item on Steam, or
+ * the board a measure is of.
+ */
+function Onward({ slug, metric }: { slug: string; metric: MetricSummary }): React.JSX.Element {
+  if (metric.url !== null) {
+    return (
+      <a className={styles.onward} href={metric.url} target="_blank" rel="noreferrer noopener">
+        Open on Steam ↗
+      </a>
+    );
+  }
+
+  return (
+    <Link
+      className={styles.onward}
+      to="/p/$slug/tasks"
+      params={{ slug }}
+      search={metric.boardId === null ? {} : { board: metric.boardId }}
+    >
+      Open board
+    </Link>
+  );
+}
+
+/**
  * Taking it off the tab, for whoever may.
  *
  * Red, because it takes something away, and a bin because that is where it
  * goes. Asked first, and the question says the readings go with it and wait in
- * the bin: the history is the one part nobody can get back from Steam.
+ * the bin: the history is the one part nobody can get back.
  */
 function StopTracking({
   metric,
@@ -170,9 +207,8 @@ function StopTracking({
       onClick={() => {
         void (async () => {
           const said = await display.askToConfirm({
-            question: `Stop tracking ${metric.title}?`,
-            consequence:
-              'It comes off the Metrics tab with every reading it has. It waits in the bin for a week, and putting it back brings the history with it.',
+            question: `Stop tracking ${metric.scope === null ? metric.title : `${metric.title} (${metric.scope})`}?`,
+            consequence: 'It goes to the bin with its history, for a week.',
             confirmLabel: 'Stop tracking',
           });
 
@@ -238,6 +274,7 @@ function Figures({
   const shown = figuresOf(metric.source).filter(
     (figure) => !waitsForAKey(figure, metric.figures[figure], hasSteamKey),
   );
+  const alert = needsLookingAt(metric.figures);
 
   return (
     <>
@@ -246,32 +283,36 @@ function Figures({
         readings={readings}
         figure={picked}
         value={metric.figures[picked]}
+        alert={alert}
         range={range}
         today={today}
         onRange={setRange}
       />
 
-      <div className={styles.figures} role="group" aria-label="Figures">
-        {shown.map((figure) => (
-          <FigureButton
-            key={figure}
-            figure={figure}
-            value={metric.figures[figure]}
-            change={changeOver({ readings, figure, days: 7, today })}
-            line={lastDaysOf(seriesOf(readings, figure), LINE_DAYS, today)}
-            isPicked={figure === picked}
-            onPick={() => {
-              setPicked(figure);
-              // Below the chart it changes, so on a short screen the chart may
-              // be scrolled away: bring it back to show what was picked.
-              picture.current?.scrollIntoView({
-                block: 'nearest',
-                behavior: prefersLessMotion() ? 'auto' : 'smooth',
-              });
-            }}
-          />
-        ))}
-      </div>
+      {/* One figure is the one above: a tile repeating it would be the same number twice. */}
+      {shown.length > 1 && (
+        <div className={styles.figures} role="group" aria-label="Figures">
+          {shown.map((figure) => (
+            <FigureButton
+              key={figure}
+              figure={figure}
+              value={metric.figures[figure]}
+              change={changeOver({ readings, figure, days: 7, today })}
+              line={lastDaysOf(seriesOf(readings, figure), LINE_DAYS, today)}
+              isPicked={figure === picked}
+              onPick={() => {
+                setPicked(figure);
+                // Below the chart it changes, so on a short screen the chart may
+                // be scrolled away: bring it back to show what was picked.
+                picture.current?.scrollIntoView({
+                  block: 'nearest',
+                  behavior: prefersLessMotion() ? 'auto' : 'smooth',
+                });
+              }}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -279,24 +320,16 @@ function Figures({
 /**
  * Why there is no line yet, in a few words.
  *
- * A first day is the usual reason: Steam keeps no history, so the line starts
- * the day tracking did. A range with one day in it, of a longer history, is
- * the other — an item Steam would not answer for a month.
+ * A first day is the usual reason: the line starts the day tracking did, and
+ * grows a point a day. A range with one day in it, of a longer history, is the
+ * other — an item Steam would not answer for a month.
  */
-function describeWaiting(
-  points: readonly FigurePoint[],
-  series: readonly FigurePoint[],
-  label: string,
-): string {
+function describeWaiting(series: readonly FigurePoint[]): string {
   if (series.length === 0) {
-    return `Nothing read for ${label.toLowerCase()} yet`;
+    return 'No readings yet';
   }
 
-  if (series.length === 1) {
-    return 'Day 1 of tracking — the line grows a point a day';
-  }
-
-  return points.length === 0 ? 'Not read in this range' : 'Read once in this range';
+  return series.length === 1 ? 'Day 1' : 'Not enough readings in this range';
 }
 
 /** The points of a series inside the last `days` days, or all of them for none. */
@@ -373,6 +406,7 @@ function PickedFigure({
   readings,
   figure,
   value,
+  alert,
   range,
   today,
   onRange,
@@ -381,6 +415,7 @@ function PickedFigure({
   readings: readonly MetricReading[];
   figure: MetricFigure;
   value: number | undefined;
+  alert: boolean;
   range: RangeId;
   today: string;
   onRange: (range: RangeId) => void;
@@ -401,7 +436,7 @@ function PickedFigure({
       aria-label={`${label} over time`}
     >
       <div className={styles.pickedHead}>
-        <FigureMark figure={figure} size="large" />
+        <FigureMark figure={figure} size="large" alert={alert} />
         <div className={styles.pickedFigure}>
           <h3 className={styles.pickedLabel}>{label}</h3>
           <span className={styles.pickedValue}>{formatFigure(value)}</span>
@@ -441,9 +476,55 @@ function PickedFigure({
       ) : (
         <div className={styles.waiting}>
           <Sparkline points={points} className={styles.waitingLine} />
-          <p className={styles.waitingNote}>{describeWaiting(points, series, label)}</p>
+          <p className={styles.waitingNote}>{describeWaiting(series)}</p>
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The cards behind a board measure's number, the one it is about first, each
+ * a link that opens it on the board.
+ *
+ * Nothing for a measure that is only a count, nor for a reader who may not
+ * open cards: the server sends none.
+ */
+function Cards({
+  slug,
+  metric,
+}: {
+  slug: string;
+  metric: MetricSummary;
+}): React.JSX.Element | null {
+  if (metric.cards.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul className={styles.cards} aria-label="Cards">
+      {metric.cards.map((card) => {
+        const days = describeCardDays(metric.source, card.days);
+
+        return (
+          <li key={card.id}>
+            <Link
+              className={styles.cardLink}
+              to="/p/$slug/tasks"
+              params={{ slug }}
+              search={
+                metric.boardId === null
+                  ? { card: card.id }
+                  : { card: card.id, board: metric.boardId }
+              }
+            >
+              <span className={styles.cardKey}>{card.key}</span>
+              <span className={styles.cardTitle}>{card.title}</span>
+              {days !== null && <span className={styles.cardDays}>{days}</span>}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

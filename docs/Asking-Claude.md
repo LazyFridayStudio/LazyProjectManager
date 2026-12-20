@@ -480,9 +480,24 @@ thread yourself to say a card is done: finishing the card is what says it.
 
 ## Metrics: how what a project put out there is doing
 
-A project's Metrics tab tracks its Steam Workshop items. Each is read from
-Steam every hour, and one reading a day is kept, so the history starts the day
-an item is tracked: Steam keeps none.
+A project's Metrics tab measures its own board and tracks its Steam Workshop
+items. One reading a day is kept for each, so the history starts the day it is
+added: Steam keeps none, and the board's past is not worked out backwards.
+
+A board measure is added with **`metric.manage`** — leads and owners. `measure`
+is one of `boardOpenClosed`, `boardInProgress`, `boardLongestInProgress`,
+`boardClosedThisWeek`, `boardBlocked` or `boardOverdue`, and `boardId` is one
+board or `null` for every board in the project:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","measure":"boardLongestInProgress","boardId":null}' \
+  "$LPM_URL/api/c/metrics.addBoardMeasure"
+```
+
+The same measure of the same board twice is the first one again. A board not in
+the project, or archived, is a 404. In progress means past the board's first
+list and not closed; its days count from when the card last left that list.
 
 Tracking takes links or ids, up to fifty at a time, and is
 **`metric.manage`** — leads and owners:
@@ -502,7 +517,9 @@ not a link or an id is a 422 on `items.<n>`. An item already tracked is skipped.
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.list?slug=<project slug>" | jq '.data'
 # { project, canManage, steamKey: { setAt, setBy } | null,
-#   metrics: [{ id, source, externalId, title, pictureUrl, url, trackedAt, readAt,
+#   boards: [{ id, name }],
+#   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
+#               cards: [{ id, key, title, days }], trackedAt, readAt,
 #               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
 #               weekChange, monthChange }] }
 
@@ -519,8 +536,16 @@ curl -s -H "Authorization: Bearer $LPM_KEY" \
 never read is absent, not nought. `weekChange` and `monthChange` are
 `{ change, since, isWholeWindow }` — the latest reading less the first one in
 the window, with `isWholeWindow` false while the item has less history than
-that — or `null` with fewer than two days. `trend` is the subscribers line for
-the last thirty days.
+that — or `null` with fewer than two days. `trend` is the headline figure's line
+for the last thirty days: subscribers for an item.
+
+A board measure's `figures` are worked out when it is asked for: `openCards`
+and `closedCards`, `cardsInProgress`, `daysInProgress` (the longest),
+`closedThisWeek`, `blockedCards` or `overdueCards`. Its `url` is `null`,
+`scope` is the board's name or `All boards`, and `cards` names up to five cards
+behind the number, the one it is about first, with `days` in progress, late or
+since closing (`null` for blocked). `cards` is empty for a reader without
+`card.view`.
 
 The key is a Steam Web API key from steamcommunity.com/dev/apikey, set with
 `metrics.setSteamKey` (`"key": null` removes it). Steam is asked about it first,

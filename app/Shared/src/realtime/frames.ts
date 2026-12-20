@@ -132,8 +132,9 @@ export function getScopesForEvent(eventName: string): readonly InvalidationScope
 
   if (eventName.startsWith('board.card') || eventName.startsWith('board.subtask')) {
     // A card's chip is on the board, its detail is in its own cache, and the
-    // sidebar counts the open ones; a move or a rename shows in all three.
-    return ['board', 'card', 'projects'];
+    // sidebar counts the open ones; a move or a rename shows in all three. The
+    // Metrics tab measures the board, so a card closed is a count changed there.
+    return ['board', 'card', 'projects', 'metrics'];
   }
 
   if (
@@ -153,7 +154,8 @@ export function getScopesForEvent(eventName: string): readonly InvalidationScope
   if (eventName.startsWith('board.board')) {
     // The picker is on the board, and an open card's panel names every board it
     // could be sent to; a rename or a removal is wrong in both until refetched.
-    return ['board', 'card'];
+    // A board measure says the board's name, and stops when it is archived.
+    return ['board', 'card', 'metrics'];
   }
 
   return ['board'];

@@ -6,6 +6,24 @@ import { figureChangeSchema, metricReadingSchema } from './metric-history.js';
 import { metricFiguresSchema, metricSourceSchema } from './metric-vocabulary.js';
 
 /**
+ * A card behind a board measure's number: the one that has been in progress
+ * longest, one that is blocked, one that is late.
+ */
+export const metricCardSchema = z.object({
+  id: z.string().uuid(),
+  /** `SLTM-BUG-12`. */
+  key: z.string(),
+  title: z.string(),
+  /**
+   * Whole days: in progress, late, or since it closed, whichever the measure
+   * is about. Null for a measure that has no days to say, as blocked has not.
+   */
+  days: z.number().int().nonnegative().nullable(),
+});
+
+export type MetricCard = z.infer<typeof metricCardSchema>;
+
+/**
  * One tracked item, as its tile draws it.
  *
  * Its latest figures, and enough of its history to say how it is going: the
@@ -22,8 +40,21 @@ export const metricSummarySchema = z.object({
   title: z.string(),
   /** Its preview picture, when the source has one. */
   pictureUrl: z.string().nullable(),
-  /** Where a person opens it. */
-  url: z.string(),
+  /** Where a person opens it outside this app. Null for a board measure, which lives here. */
+  url: z.string().nullable(),
+  /**
+   * The board a board measure covers, or null for every board, or for an item
+   * that is not about the board at all.
+   */
+  boardId: z.string().uuid().nullable(),
+  /** What a board measure covers, as `Main board` or `All boards`. Null for anything else. */
+  scope: z.string().nullable(),
+  /**
+   * The cards behind a board measure's number, at most five, the one it is
+   * about first. Empty for a measure that is only a count, and for a reader
+   * who may not open cards.
+   */
+  cards: z.array(metricCardSchema),
   trackedAt: z.string(),
   /** Null until it has been read once, which tracking does straight away. */
   readAt: z.string().nullable(),
@@ -60,6 +91,8 @@ export const metricsViewSchema = z.object({
    * sends it back to anybody.
    */
   steamKey: z.object({ setAt: z.string(), setBy: z.string().nullable() }).nullable(),
+  /** The project's boards in use, for choosing what a board measure covers. */
+  boards: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /** In the order they were tracked. The screen sorts them as its reader asks. */
   metrics: z.array(metricSummarySchema),
 });

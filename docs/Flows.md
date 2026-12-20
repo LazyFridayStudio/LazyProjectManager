@@ -544,7 +544,14 @@ address it travels in is never written to an error or a log.
 every reading it had, because those are the one part nobody can ask Steam for
 again. Put back, it is read on the next pass and its line carries on.
 
+**A board measure is read off the cards.** It is a metric like an item, so it
+has the same tile, line and bin, but nothing outside is asked: `metrics.list`
+works it out from the board every time, and the worker's pass keeps the day's
+last value as its reading. A board archived under one stops being measured and
+says so on its tile; its history stays.
+
 > `modules/metrics/commands/track-metrics.ts`,
+> `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
 > `modules/metrics/commands/set-steam-key.ts`,
 > `modules/metrics/reading/read-due-metrics.ts`,
 > `modules/metrics/record-reading.ts`, `modules/metrics/steam-client.ts`,

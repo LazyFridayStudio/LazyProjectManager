@@ -1,7 +1,9 @@
 import { sql, type Database } from '@lpm/database';
+import { describeMetricSource, isBoardSource, metricSourceSchema } from '@lpm/shared';
 
 import { DomainError } from '../../../domain/index.js';
 import type { FetchLike } from '../../scm/forge/github-app.js';
+import { measureBoard } from '../board/measure-board.js';
 import { loadSteamKey } from '../metric-access.js';
 import { recordFailure, recordReading } from '../record-reading.js';
 import { askSteamAboutItems, SteamUnavailableError } from '../steam-client.js';
@@ -30,12 +32,14 @@ export interface MetricReadingPass {
 interface ClaimedMetric {
   readonly id: string;
   readonly projectId: string;
+  readonly source: string;
   readonly externalId: string;
 }
 
 /**
- * Reads every item whose clock has come round, one request to Steam per
- * project, and answers how many items it dealt with.
+ * Reads every item whose clock has come round, and answers how many it dealt
+ * with: Workshop items in one request to Steam per project, and the board's
+ * measures off the board itself.
  *
  * Asked on every pass and almost always answers nothing: what is due is a
  * `where` clause, and an item read within the hour is not selected.
@@ -47,7 +51,16 @@ export async function readDueMetrics(pass: MetricReadingPass): Promise<number> {
   const claimed = await claimDueMetrics(pass.database, pass.now);
 
   for (const [projectId, metrics] of byProject(claimed)) {
-    await readProject(pass, { projectId, metrics });
+    const workshop = metrics.filter((metric) => metric.source === 'steamWorkshop');
+
+    if (workshop.length > 0) {
+      await readProject(pass, { projectId, metrics: workshop });
+    }
+
+    await measureProject(pass, {
+      projectId,
+      metrics: metrics.filter((metric) => metric.source !== 'steamWorkshop'),
+    });
   }
 
   return claimed.length;
@@ -77,7 +90,7 @@ async function claimDueMetrics(database: Database, now: Date): Promise<ClaimedMe
       limit ${MOST_ITEMS_A_PASS}
       for update of metric skip locked
     )
-    returning id, project_id, external_id
+    returning id, project_id, source, external_id
   `.execute(database);
 
   return claimed.rows;
@@ -126,6 +139,57 @@ async function readProject(
       at: pass.now,
     });
     pass.onProjectError?.(project.projectId, error);
+  }
+}
+
+/**
+ * Measures each of a project's board measures and keeps the day's value.
+ *
+ * One at a time and each on its own: a board that was archived is written
+ * down on the measures that covered it, and does not stop the rest.
+ */
+async function measureProject(
+  pass: MetricReadingPass,
+  project: { readonly projectId: string; readonly metrics: readonly ClaimedMetric[] },
+): Promise<void> {
+  for (const metric of project.metrics) {
+    const source = metricSourceSchema.safeParse(metric.source);
+
+    if (!source.success || !isBoardSource(source.data)) {
+      continue;
+    }
+
+    try {
+      const measured = await measureBoard(pass.database, {
+        projectId: project.projectId,
+        source: source.data,
+        scope: metric.externalId,
+        now: pass.now,
+      });
+
+      await (measured === null
+        ? recordFailure(pass.database, {
+            metricIds: [metric.id],
+            reason: 'Its board was archived.',
+            at: pass.now,
+          })
+        : recordReading(pass.database, {
+            metricId: metric.id,
+            item: {
+              title: describeMetricSource(source.data),
+              pictureUrl: null,
+              figures: measured.figures,
+            },
+            at: pass.now,
+          }));
+    } catch (error) {
+      await recordFailure(pass.database, {
+        metricIds: [metric.id],
+        reason: describeFailure(error),
+        at: pass.now,
+      });
+      pass.onProjectError?.(project.projectId, error);
+    }
   }
 }
 

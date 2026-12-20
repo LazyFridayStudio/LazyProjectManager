@@ -209,9 +209,10 @@ posts and Slack threads it answers (`card_post`), and a rule can reply there.
 
 ## Metrics
 
-One way, inwards. A project's Metrics tab tracks what it has put out there —
-Steam Workshop items for now — and keeps the history Steam does not: Steam
-shows today's subscribers and nothing about yesterday's.
+One way, inwards. A project's Metrics tab shows how the project is going: its
+own board, measured, and what it has put out there — Steam Workshop items — with
+the history Steam does not keep: Steam shows today's subscribers and nothing
+about yesterday's.
 
 - An item is a `metric` row: the source, the item's id there, and the last
   figures read. Every reading is also kept as a `metric_reading`, one per item
@@ -235,6 +236,16 @@ shows today's subscribers and nothing about yesterday's.
   it does not know is refused by name rather than becoming a tile that never
   fills in. Stopping bins the item with every reading, because the history is
   the part nobody can ask Steam for twice.
+- A board measure is a `metric` too, so it has the same tile, history and bin:
+  open against closed, in progress, longest in progress, closed this week,
+  blocked, overdue. Its `external_id` is the board it covers, or `all`. It is
+  worked out from the cards whenever the tab asks, so it is never an hour old,
+  and the worker's hourly pass keeps the day's last value for its line. In
+  progress is anything past a board's first list and not closed; how long is
+  read from when the card last left that list, which `board.cardMoved` events
+  already say.
+- The cards behind a board measure — the five it is mostly about — go only to a
+  reader with `card.view`.
 - Viewing is `metric.view`, anybody on the project; tracking, removing and the
   key are `metric.manage`, a lead's.
 

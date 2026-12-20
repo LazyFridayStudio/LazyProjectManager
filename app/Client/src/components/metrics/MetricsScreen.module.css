@@ -26,6 +26,16 @@
   list-style: none;
 }
 
+/* The board's measures: smaller than an item's tile, so more of them to a row. */
+.boardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* The tile fills its cell, so a row of them stands level. */
 .cell {
   display: grid;
@@ -45,7 +55,7 @@
 }
 
 /*
- * The dialog that starts tracking. No padding on the element itself: the
+ * The dialog that adds a block. No padding on the element itself: the
  * backdrop is part of it, and `useModalDialog` decides a click landed on the
  * backdrop by asking whether the dialog was the thing pressed.
  */
@@ -77,6 +87,129 @@
 .dialogHeading {
   margin: 0;
   font-size: var(--font-size-h2);
+}
+
+/* The heading, and which kind of block is being added, on one line while they fit. */
+.dialogTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* Board or Workshop, as one control in two parts rather than two buttons. */
+.kinds {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.kind {
+  padding: 3px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+  transition:
+    background var(--motion-hint) var(--motion-ease),
+    color var(--motion-hint) var(--motion-ease);
+}
+
+.kind:hover {
+  color: var(--color-text);
+}
+
+.kind:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.kindPicked {
+  color: var(--color-text-strong);
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The six measures, two to a row, each a box to tick. */
+.measures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.measuresLegend {
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.measure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-hint) var(--motion-ease),
+    background var(--motion-hint) var(--motion-ease);
+}
+
+.measure:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-divider));
+}
+
+.measure:has(.measureBox:checked:enabled) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+}
+
+.measure:has(.measureBox:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.measure:has(.measureBox:disabled):hover {
+  border-color: var(--color-divider);
+}
+
+.measureName {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-strong);
+}
+
+.measureAdded {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.measureBox {
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-accent);
 }
 
 .dialogActions {

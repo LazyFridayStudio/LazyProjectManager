@@ -1,4 +1,5 @@
 import {
+  addBoardMeasureCommand,
   metricHistoryQuery,
   metricsQuery,
   removeMetricCommand,
@@ -86,6 +87,10 @@ function useMetricCommand<TDefinition extends CommandDefinition>(
 
 export function useTrackMetrics(): MetricMutation<typeof trackMetricsCommand> {
   return useMetricCommand(trackMetricsCommand);
+}
+
+export function useAddBoardMeasure(): MetricMutation<typeof addBoardMeasureCommand> {
+  return useMetricCommand(addBoardMeasureCommand);
 }
 
 export function useRemoveMetric(): MetricMutation<typeof removeMetricCommand> {

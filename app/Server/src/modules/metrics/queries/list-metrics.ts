@@ -1,12 +1,17 @@
 import type { Database } from '@lpm/database';
 import {
   changeOver,
+  describeMetricSource,
+  EVERY_BOARD,
   headlineFigureOf,
+  isBoardSource,
   metricsQuery,
   readingDayOf,
   seriesOf,
   shiftDay,
   workshopItemUrl,
+  type BoardSource,
+  type MetricFigures,
   type MetricReading,
   type MetricSource,
   type MetricSummary,
@@ -23,6 +28,7 @@ import {
   loadProjectLevel,
   mayDo,
 } from '../../projects/project-access.js';
+import { measureBoard } from '../board/measure-board.js';
 import { readFigures } from '../stored-figures.js';
 
 /** The longest window a tile says anything about: its line, and its "30 days". */
@@ -67,7 +73,8 @@ export const listMetricsHandler = defineQueryHandler({
     // this says whether they read this project's.
     assertProjectPermission({ actor, role, action: 'metric.view', projectLevel });
 
-    const today = readingDayOf(new Date());
+    const now = new Date();
+    const boards = await loadBoards(context.database, project.id);
 
     return {
       project: {
@@ -80,7 +87,15 @@ export const listMetricsHandler = defineQueryHandler({
         project.archivedAt === null &&
         mayDo({ actor, role, action: 'metric.manage', projectLevel }),
       steamKey: await loadSteamKeyStamp(context.database, project.id),
-      metrics: await loadSummaries(context.database, { projectId: project.id, today }),
+      boards,
+      metrics: await loadSummaries(context.database, {
+        projectId: project.id,
+        today: readingDayOf(now),
+        now,
+        boardNames: new Map(boards.map((board) => [board.id, board.name])),
+        // A measure names its cards only to somebody who could open them.
+        showCards: mayDo({ actor, role, action: 'card.view', projectLevel }),
+      }),
     };
   },
 });
@@ -101,9 +116,29 @@ async function loadSteamKeyStamp(
     : { setAt: row.setAt.toISOString(), setBy: row.displayName ?? null };
 }
 
+/** The project's boards in use, in the order its picker shows them. */
+async function loadBoards(database: Database, projectId: string): Promise<MetricsView['boards']> {
+  return database
+    .selectFrom('board')
+    .select(['id', 'name'])
+    .where('projectId', '=', projectId)
+    .where('archivedAt', 'is', null)
+    .orderBy('position')
+    .orderBy('id')
+    .execute();
+}
+
+interface SummaryRequest {
+  readonly projectId: string;
+  readonly today: string;
+  readonly now: Date;
+  readonly boardNames: ReadonlyMap<string, string>;
+  readonly showCards: boolean;
+}
+
 async function loadSummaries(
   database: Database,
-  request: { readonly projectId: string; readonly today: string },
+  request: SummaryRequest,
 ): Promise<MetricSummary[]> {
   const metrics = await database
     .selectFrom('metric')
@@ -137,7 +172,80 @@ async function loadSummaries(
     since: shiftDay(request.today, -TILE_WINDOW_DAYS),
   });
 
-  return metrics.map((metric) => toSummary(metric, readings.get(metric.id) ?? [], request.today));
+  const summaries: MetricSummary[] = [];
+
+  for (const metric of metrics) {
+    const history = readings.get(metric.id) ?? [];
+    const { source } = metric;
+
+    summaries.push(
+      isBoardSource(source)
+        ? await boardSummary(database, { metric, source, history, request })
+        : toSummary(metric, history, request.today),
+    );
+  }
+
+  return summaries;
+}
+
+/**
+ * A board measure as its tile draws it: measured now rather than as of the
+ * hour, with today's point on its line taken from the same measuring.
+ *
+ * The board is this app's own, so there is no reason for its numbers to be
+ * an hour old — a card closed a minute ago is a minute off the count.
+ */
+async function boardSummary(
+  database: Database,
+  board: {
+    readonly metric: MetricRow;
+    readonly source: BoardSource;
+    readonly history: readonly MetricReading[];
+    readonly request: SummaryRequest;
+  },
+): Promise<MetricSummary> {
+  const { metric, source, request } = board;
+  const live = await measureBoard(database, {
+    projectId: request.projectId,
+    source,
+    scope: metric.externalId,
+    now: request.now,
+  });
+  const summary = toSummary(
+    {
+      ...metric,
+      title: describeMetricSource(source),
+      ...(live === null
+        ? {}
+        : { figures: live.figures, readAt: request.now, failedAt: null, failure: null }),
+    },
+    live === null ? board.history : withToday(board.history, live.figures, request.today),
+    request.today,
+  );
+
+  return {
+    ...summary,
+    url: null,
+    boardId: metric.externalId === EVERY_BOARD ? null : metric.externalId,
+    scope:
+      metric.externalId === EVERY_BOARD
+        ? 'All boards'
+        : (request.boardNames.get(metric.externalId) ?? 'Archived board'),
+    cards: live !== null && request.showCards ? [...live.cards] : [],
+    lastFailure:
+      live === null
+        ? { at: request.now.toISOString(), reason: 'Its board was archived.' }
+        : summary.lastFailure,
+  };
+}
+
+/** The readings with today's replaced by what was just measured. */
+function withToday(
+  history: readonly MetricReading[],
+  figures: MetricFigures,
+  today: string,
+): MetricReading[] {
+  return [...history.filter((reading) => reading.day !== today), { day: today, figures }];
 }
 
 /** The columns of a tracked item that its tile is drawn from. */
@@ -169,6 +277,9 @@ function toSummary(
     title: metric.title,
     pictureUrl: metric.pictureUrl,
     url: workshopItemUrl(metric.externalId),
+    boardId: null,
+    scope: null,
+    cards: [],
     trackedAt: metric.createdAt.toISOString(),
     readAt: metric.readAt?.toISOString() ?? null,
     // Recorded and cleared together, so either being set says there is one.

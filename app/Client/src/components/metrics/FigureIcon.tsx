@@ -6,22 +6,31 @@ import styles from './FigureIcon.module.css';
 const MARK_ICON_SIZE = { small: 13, normal: 16, large: 20 } as const;
 
 /**
- * A figure's mark on a tinted square, in the hue of its family: warm for who
- * has the item, cool for what they make of it.
+ * A figure's mark on a tinted square, in the hue of its family: the accent for
+ * who has the item and for the board's work, the second hue for what people
+ * make of an item.
  *
  * The square is what makes a column of numbers scannable at a glance — the eye
- * finds the star before it reads "Favourites" — and the two hues sort them
- * without a ninth colour anybody has to learn.
+ * finds the star before it reads "Favourites" — and the hues sort them without
+ * a colour per figure anybody has to learn. A board count that wants looking
+ * at — anything blocked, anything late — turns the warning hue instead.
  */
 export function FigureMark({
   figure,
   size = 'normal',
+  alert = false,
 }: {
   figure: MetricFigure;
   size?: keyof typeof MARK_ICON_SIZE;
+  alert?: boolean;
 }): React.JSX.Element {
   return (
-    <span className={styles.mark} data-family={familyOf(figure)} data-size={size}>
+    <span
+      className={styles.mark}
+      data-family={familyOf(figure)}
+      data-size={size}
+      data-alert={alert ? 'true' : undefined}
+    >
       <FigureIcon figure={figure} size={MARK_ICON_SIZE[size]} />
     </span>
   );
@@ -78,6 +87,16 @@ const THUMB = (
   </>
 );
 
+/** A page of a calendar, which a week closed and a date missed both start from. */
+const CALENDAR = (
+  <>
+    <rect x="2.6" y="3.4" width="10.8" height="10.2" rx="1.6" />
+    <path d="M2.6 6.6h10.8" />
+    <path d="M5.4 2v2.6" />
+    <path d="M10.6 2v2.6" />
+  </>
+);
+
 const MARKS: Readonly<Record<MetricFigure, React.JSX.Element>> = {
   // A person and a plus: somebody who has it now.
   subscribers: (
@@ -121,6 +140,50 @@ const MARKS: Readonly<Record<MetricFigure, React.JSX.Element>> = {
     <>
       <circle cx="8" cy="10.2" r="3.3" />
       <path d="M5.9 7.6 4.4 2.4h2.6L8 5.1l1-2.7h2.6l-1.5 5.2" />
+    </>
+  ),
+  // A ring with nothing in it yet: work still to finish.
+  openCards: <circle cx="8" cy="8" r="5.8" />,
+  // The same ring, ticked.
+  closedCards: (
+    <>
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M5.4 8.2 7.2 10l3.4-3.8" />
+    </>
+  ),
+  // The ring, playing: under way.
+  cardsInProgress: (
+    <>
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M6.8 5.7v4.6L10.3 8z" />
+    </>
+  ),
+  daysInProgress: (
+    <>
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M8 4.8V8l2.2 1.5" />
+    </>
+  ),
+  // A week on the calendar, ticked.
+  closedThisWeek: (
+    <>
+      {CALENDAR}
+      <path d="M5.8 10.2 7.3 11.6l2.9-2.9" />
+    </>
+  ),
+  // No way through.
+  blockedCards: (
+    <>
+      <path d="M5.6 2.2h4.8l3.4 3.4v4.8l-3.4 3.4H5.6l-3.4-3.4V5.6z" />
+      <path d="M5.4 8h5.2" />
+    </>
+  ),
+  // The calendar, with a warning on it.
+  overdueCards: (
+    <>
+      {CALENDAR}
+      <path d="M8 8.4v2.1" />
+      <path d="M8 12.3h.01" />
     </>
   ),
 };

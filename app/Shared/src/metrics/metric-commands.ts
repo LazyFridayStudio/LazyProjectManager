@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineCommand } from '../envelope/command-definition.js';
-import { readWorkshopItemId, steamKeySchema } from './metric-vocabulary.js';
+import { boardSourceSchema, readWorkshopItemId, steamKeySchema } from './metric-vocabulary.js';
 
 /** The most items one paste can track: a studio's whole Workshop page, with room to spare. */
 export const MOST_ITEMS_TRACKED_AT_ONCE = 50;
@@ -42,6 +42,24 @@ export const trackMetricsCommand = defineCommand(
         }
       }
     }),
+);
+
+/**
+ * Puts a measure of the project's own board on its Metrics tab: open against
+ * closed, what is in progress and for how long, what closed this week, what is
+ * blocked or late.
+ *
+ * Over one board, or every board in the project with `boardId: null`. The
+ * same measure of the same board is only added once; asking again answers the
+ * one already there.
+ */
+export const addBoardMeasureCommand = defineCommand(
+  'metrics.addBoardMeasure',
+  z.object({
+    projectId: z.string().uuid(),
+    measure: boardSourceSchema,
+    boardId: z.string().uuid().nullable(),
+  }),
 );
 
 /**

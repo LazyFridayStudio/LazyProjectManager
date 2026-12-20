@@ -1,7 +1,6 @@
-import type { FigureChange, MetricFigure } from '@lpm/shared';
+import type { FigureChange, MetricFigure, MetricFigures, MetricSource } from '@lpm/shared';
 
 import { DATE_LOCALE } from '../../lib/display-locale.js';
-import { formatCalendarDate } from '../projects/format-project-values.js';
 
 const WHOLE = new Intl.NumberFormat(DATE_LOCALE, { maximumFractionDigits: 0 });
 const COMPACT = new Intl.NumberFormat(DATE_LOCALE, {
@@ -56,17 +55,23 @@ export function directionOf(change: number): 'up' | 'down' | 'flat' {
  */
 export function toneOfChange(change: number, figure: MetricFigure): 'good' | 'bad' | 'flat' {
   const direction = directionOf(change);
+  const risingIsGood = RISING_IS_GOOD[figure];
 
-  if (direction === 'flat') {
+  if (direction === 'flat' || risingIsGood === null) {
     return 'flat';
   }
 
   const isRise = direction === 'up';
 
-  return isRise === RISING_IS_GOOD[figure] ? 'good' : 'bad';
+  return isRise === risingIsGood ? 'good' : 'bad';
 }
 
-const RISING_IS_GOOD: Readonly<Record<MetricFigure, boolean>> = {
+/**
+ * Whether a figure going up is good news. Null for one that is neither: more
+ * open cards is a busy week as often as a bad one, and nobody should be told
+ * off in red for taking work on.
+ */
+const RISING_IS_GOOD: Readonly<Record<MetricFigure, boolean | null>> = {
   subscribers: true,
   lifetimeSubscribers: true,
   favourites: true,
@@ -76,17 +81,31 @@ const RISING_IS_GOOD: Readonly<Record<MetricFigure, boolean>> = {
   dislikes: false,
   comments: true,
   awards: true,
+  openCards: null,
+  closedCards: true,
+  cardsInProgress: null,
+  daysInProgress: false,
+  closedThisWeek: true,
+  blockedCards: false,
+  overdueCards: false,
 };
+
+/** The families a figure can belong to, each the colour its mark is tinted. */
+export type FigureFamily = 'audience' | 'reception' | 'work';
 
 /**
  * The family a figure belongs to, which is the colour its mark is tinted.
  *
- * Two, not nine: a tile per figure each in its own hue is a box of crayons, and
- * the question the colour answers is only "is this about who has it, or about
- * what they think of it".
+ * Three, not sixteen: a tile per figure each in its own hue is a box of
+ * crayons, and the question the colour answers is only "who has it, what do
+ * they think of it, or how is the work going".
  */
-export function familyOf(figure: MetricFigure): 'audience' | 'reception' {
-  return AUDIENCE.has(figure) ? 'audience' : 'reception';
+export function familyOf(figure: MetricFigure): FigureFamily {
+  if (AUDIENCE.has(figure)) {
+    return 'audience';
+  }
+
+  return WORK.has(figure) ? 'work' : 'reception';
 }
 
 const AUDIENCE: ReadonlySet<MetricFigure> = new Set([
@@ -95,15 +114,88 @@ const AUDIENCE: ReadonlySet<MetricFigure> = new Set([
   'visitors',
 ]);
 
+const WORK: ReadonlySet<MetricFigure> = new Set([
+  'openCards',
+  'closedCards',
+  'cardsInProgress',
+  'daysInProgress',
+  'closedThisWeek',
+  'blockedCards',
+  'overdueCards',
+]);
+
+const SHORT_DAY = new Intl.DateTimeFormat(DATE_LOCALE, {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
 /**
- * What a window's change is measured over, said honestly.
+ * What a window's change is measured over, as short as it can be said honestly.
  *
- * `7 days` when there is a week of history, and `since 17 Dec 2026` while
- * there is less — a change that quietly means three days under a label saying
- * seven is the one number on the tile somebody would act on wrongly.
+ * `7d` when there is a week of history, and `since 17 Dec` while there is less
+ * — a change that quietly means three days under a label saying seven is the
+ * one number somebody would act on wrongly.
  */
 export function describeWindow(change: FigureChange, days: number): string {
-  return change.isWholeWindow
-    ? `${String(days)} days`
-    : `since ${formatCalendarDate(change.since)}`;
+  if (change.isWholeWindow) {
+    return `${String(days)}d`;
+  }
+
+  const [year, month, day] = change.since.split('-').map(Number);
+
+  if (year === undefined || month === undefined || day === undefined) {
+    return `since ${change.since}`;
+  }
+
+  return `since ${SHORT_DAY.format(new Date(Date.UTC(year, month - 1, day)))}`;
+}
+
+/**
+ * Whether a measure has found something that wants looking at: a card that is
+ * blocked, or one that is late. Drawn in the warning hue, beside its name, so
+ * the colour is never the only way to tell.
+ */
+export function needsLookingAt(figures: MetricFigures): boolean {
+  return (figures.blockedCards ?? 0) > 0 || (figures.overdueCards ?? 0) > 0;
+}
+
+/**
+ * A card's days, as the chip beside it says them, which depends on what the
+ * measure counts them from: `9d` in progress, `3d late`, `2d ago` closed.
+ * Null for a measure with no days to say.
+ */
+export function describeCardDays(source: MetricSource, days: number | null): string | null {
+  if (days === null) {
+    return null;
+  }
+
+  if (source === 'boardOverdue') {
+    return `${String(days)}d late`;
+  }
+
+  if (days === 0) {
+    return 'today';
+  }
+
+  return source === 'boardClosedThisWeek' ? `${String(days)}d ago` : `${String(days)}d`;
+}
+
+/**
+ * The word after a board measure's number: `12 open`, `9 days`, `3 cards`.
+ *
+ * The measure's name is already over it, so this only says what is counted.
+ */
+export function describeBoardUnit(source: MetricSource, value: number | undefined): string {
+  if (source === 'boardOpenClosed') {
+    return 'open';
+  }
+
+  const one = value === 1;
+
+  if (source === 'boardLongestInProgress') {
+    return one ? 'day' : 'days';
+  }
+
+  return one ? 'card' : 'cards';
 }

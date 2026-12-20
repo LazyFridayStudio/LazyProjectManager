@@ -1,4 +1,4 @@
-import type { MetricsView } from '@lpm/shared';
+import { isBoardSource, type MetricSummary, type MetricsView } from '@lpm/shared';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
@@ -7,6 +7,7 @@ import {
   describeMetricOrder,
   isMetricOrder,
   METRIC_ORDERS,
+  sortBoardMeasures,
   sortMetrics,
   type MetricOrder,
 } from '../../logic/metrics/metric-order.js';
@@ -15,18 +16,19 @@ import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { Button, ButtonIcon, PlusIcon, Select } from '../ui/index.js';
+import { AddMetricDialog } from './AddMetricDialog.js';
 import { MetricDialog } from './MetricDialog.js';
 import { MetricTile } from './MetricTile.js';
-import { TrackDialog } from './TrackDialog.js';
 import styles from './MetricsScreen.module.css';
 
 /**
- * How the things a project has put out there are doing.
+ * How the project is going: its own board, and the things it has put out.
  *
- * Workshop items for now: a tile each, biggest first, with the number it is
- * summed up by and the shape of its month. Pressing one opens everything Steam
- * says about it and the history this app has kept, which is the part nobody
- * else has — Steam shows today's figures and nothing about yesterday's.
+ * Measures of the board first, small, in a fixed order — open against closed,
+ * what is in progress and for how long, what closed this week, what is stuck
+ * or late. Then the Workshop items, a tile each with its picture, biggest
+ * first. Pressing any of them opens its history, which is the part nobody
+ * else keeps.
  */
 export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
   const metrics = useMetrics(slug);
@@ -49,8 +51,13 @@ export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
 function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
   const [order, setOrder] = useState<MetricOrder>('headline');
   const [opened, setOpened] = useState<string | null>(null);
-  const [isTracking, setIsTracking] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const slug = view.project.slug;
+  const board = sortBoardMeasures(view.metrics.filter((metric) => isBoardSource(metric.source)));
+  const items = view.metrics.filter((metric) => !isBoardSource(metric.source));
+  const open = (metric: MetricSummary) => () => {
+    setOpened(metric.id);
+  };
 
   useArrivingMetric(slug, setOpened);
 
@@ -64,10 +71,10 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
       <div className={styles.screen}>
         <ScreenHeader
           title="Metrics"
-          facts={<span>{countTracked(view.metrics.length)}</span>}
+          facts={view.metrics.length > 0 && <span>{String(view.metrics.length)} tracked</span>}
           actions={
             <>
-              {view.metrics.length > 1 && (
+              {items.length > 1 && (
                 <Select
                   label="Order"
                   hideLabel
@@ -84,10 +91,10 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
               {view.canManage && (
                 <Button
                   tone="go"
-                  aria-label="Track Workshop items"
-                  title="Track Workshop items"
+                  aria-label="Add metric"
+                  title="Add metric"
                   onClick={() => {
-                    setIsTracking(true);
+                    setIsAdding(true);
                   }}
                 >
                   <ButtonIcon>
@@ -100,29 +107,34 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
         />
 
         <div className={styles.body}>
-          {view.metrics.length === 0 ? (
-            <Empty canManage={view.canManage} />
-          ) : (
-            <ul className={styles.grid} aria-label="Tracked items">
-              {sortMetrics(view.metrics, order).map((metric) => (
+          {view.metrics.length === 0 && <p className={styles.empty}>Nothing tracked yet.</p>}
+
+          {board.length > 0 && (
+            <ul className={styles.boardGrid} aria-label="Board">
+              {board.map((metric) => (
                 <li key={metric.id} className={styles.cell}>
-                  <MetricTile
-                    metric={metric}
-                    onOpen={() => {
-                      setOpened(metric.id);
-                    }}
-                  />
+                  <MetricTile metric={metric} onOpen={open(metric)} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {items.length > 0 && (
+            <ul className={styles.grid} aria-label="Workshop items">
+              {sortMetrics(items, order).map((metric) => (
+                <li key={metric.id} className={styles.cell}>
+                  <MetricTile metric={metric} onOpen={open(metric)} />
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        {isTracking && (
-          <TrackDialog
-            projectId={view.project.id}
+        {isAdding && (
+          <AddMetricDialog
+            view={view}
             onDone={() => {
-              setIsTracking(false);
+              setIsAdding(false);
             }}
           />
         )}
@@ -130,6 +142,7 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
         {openedMetric !== undefined && (
           <MetricDialog
             key={openedMetric.id}
+            slug={slug}
             metric={openedMetric}
             canManage={view.canManage}
             hasSteamKey={view.steamKey !== null}
@@ -140,20 +153,6 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
         )}
       </div>
     </ProjectShell>
-  );
-}
-
-function countTracked(count: number): string {
-  return count === 1 ? '1 item tracked' : `${String(count)} items tracked`;
-}
-
-function Empty({ canManage }: { canManage: boolean }): React.JSX.Element {
-  return (
-    <p className={styles.empty}>
-      {canManage
-        ? 'Nothing tracked yet. Press + and paste the Steam Workshop links of what this project has put out — each one is read every hour from then on, and the history starts the day it is added.'
-        : 'Nothing tracked yet. A lead on the project can add its Steam Workshop items here.'}
-    </p>
   );
 }
 

@@ -70,6 +70,7 @@ import * as anAssetCanBeCommentedOn from './0067-an-asset-can-be-commented-on.js
 import * as aProjectNamesItsOwnCardTypes from './0068-a-project-names-its-own-card-types.js';
 import * as aProjectTellsWebhooksAboutItsCards from './0069-a-project-tells-webhooks-about-its-cards.js';
 import * as aProjectTracksMetrics from './0070-a-project-tracks-metrics.js';
+import * as aMetricCanMeasureTheBoard from './0071-a-metric-can-measure-the-board.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -150,6 +151,7 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0068-a-project-names-its-own-card-types': aProjectNamesItsOwnCardTypes,
   '0069-a-project-tells-webhooks-about-its-cards': aProjectTellsWebhooksAboutItsCards,
   '0070-a-project-tracks-metrics': aProjectTracksMetrics,
+  '0071-a-metric-can-measure-the-board': aMetricCanMeasureTheBoard,
 };
 
 export const migrationProvider: MigrationProvider = {

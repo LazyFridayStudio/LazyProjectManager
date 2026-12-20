@@ -1,3 +1,4 @@
+import { sql } from '@lpm/database';
 import { createTestDatabase, seedInstall, type TestDatabase } from '@lpm/database/testing';
 import {
   readingDayOf,
@@ -708,6 +709,212 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
 
       expect((await readTab()).canManage).toBe(false);
       expect((await command('metrics.remove', { metricId })).statusCode).toBe(422);
+    });
+  });
+
+  describe('WHEN a lead adds measures of the project board', () => {
+    const DAY = 86_400_000;
+
+    /** The main board's lists, first to last: Backlog, In progress, Ready for review, Done. */
+    async function lists() {
+      return testDatabase.database
+        .selectFrom('list')
+        .innerJoin('board', 'board.id', 'list.boardId')
+        .select(['list.id', 'list.name', 'board.id as boardId', 'board.name as boardName'])
+        .where('board.projectId', '=', projectId)
+        .orderBy('list.position')
+        .execute();
+    }
+
+    async function makeCard(listId: string, title: string): Promise<string> {
+      return (await command('board.createCard', { projectId, listId, title })).json<{
+        id: string;
+      }>().id;
+    }
+
+    async function keyOf(cardId: string): Promise<string> {
+      return (
+        await testDatabase.database
+          .selectFrom('card')
+          .select('cardKey')
+          .where('id', '=', cardId)
+          .executeTakeFirstOrThrow()
+      ).cardKey;
+    }
+
+    async function measure(measureName: string, boardId: string | null = null) {
+      return command('metrics.addBoardMeasure', { projectId, measure: measureName, boardId });
+    }
+
+    async function tileOf(source: string) {
+      const tile = (await readTab()).metrics.find((metric) => metric.source === source);
+
+      if (tile === undefined) {
+        throw new Error(`${source} is not on the tab.`);
+      }
+
+      return tile;
+    }
+
+    /**
+     * Four cards: one waiting in the backlog, one taken out of it nine days ago
+     * and now blocked, one made straight into In progress three days ago and
+     * due yesterday, and one finished today.
+     */
+    async function aBoardWithWorkOnIt() {
+      const [backlog, inProgress, , done] = await lists();
+
+      if (backlog === undefined || inProgress === undefined || done === undefined) {
+        throw new Error('The project has no board.');
+      }
+
+      const waiting = await makeCard(backlog.id, 'Paint the gulls');
+      const stuck = await makeCard(backlog.id, 'Fix the tide tables');
+      const late = await makeCard(inProgress.id, 'Rig the ferry');
+      const finished = await makeCard(backlog.id, 'Name the inn');
+      const now = Date.now();
+
+      await command('board.moveCard', { cardId: stuck, toListId: inProgress.id });
+      await command('board.moveCard', { cardId: finished, toListId: done.id });
+      // By hand, because nothing in the product back-dates a move or a card.
+      await sql`
+        update domain_event set occurred_at = ${new Date(now - 9 * DAY).toISOString()}::timestamptz
+        where aggregate_id = ${stuck} and name = 'board.cardMoved'
+      `.execute(testDatabase.database);
+      await testDatabase.database
+        .updateTable('card')
+        .set({ blocked: true })
+        .where('id', '=', stuck)
+        .execute();
+      await sql`
+        update card
+        set created_at = ${new Date(now - 3 * DAY).toISOString()}::timestamptz,
+            due_on = ${shiftDay(readingDayOf(new Date(now)), -1)}::date
+        where id = ${late}
+      `.execute(testDatabase.database);
+
+      return { waiting, stuck, late, finished, board: backlog, done };
+    }
+
+    it('THEN open against closed counts every card that is not a legend', async () => {
+      await aBoardWithWorkOnIt();
+
+      const added = await measure('boardOpenClosed');
+      const tile = await tileOf('boardOpenClosed');
+
+      expect(added.statusCode).toBe(200);
+      expect(tile.figures).toEqual({ openCards: 3, closedCards: 1 });
+      expect(tile.title).toBe('Open vs closed');
+      expect(tile.scope).toBe('All boards');
+      expect(tile.url).toBeNull();
+      expect(tile.cards).toEqual([]);
+    });
+
+    it('THEN the longest in progress is the card that left the first list longest ago', async () => {
+      const { stuck, late } = await aBoardWithWorkOnIt();
+
+      await measure('boardLongestInProgress');
+      await measure('boardInProgress');
+      const longest = await tileOf('boardLongestInProgress');
+
+      expect(longest.figures).toEqual({ daysInProgress: 9 });
+      // The waiting card is not started, and the finished one is not open.
+      expect(longest.cards).toEqual([
+        { id: stuck, key: await keyOf(stuck), title: 'Fix the tide tables', days: 9 },
+        // Never in the backlog, so its clock started when it was made.
+        { id: late, key: await keyOf(late), title: 'Rig the ferry', days: 3 },
+      ]);
+      expect((await tileOf('boardInProgress')).figures).toEqual({ cardsInProgress: 2 });
+    });
+
+    it('THEN closed this week, blocked and overdue each count and name their cards', async () => {
+      const { stuck, late, finished } = await aBoardWithWorkOnIt();
+
+      await measure('boardClosedThisWeek');
+      await measure('boardBlocked');
+      await measure('boardOverdue');
+
+      const closed = await tileOf('boardClosedThisWeek');
+      const blocked = await tileOf('boardBlocked');
+      const overdue = await tileOf('boardOverdue');
+
+      expect(closed.figures).toEqual({ closedThisWeek: 1 });
+      expect(closed.cards.map((card) => [card.id, card.days])).toEqual([[finished, 0]]);
+      expect(blocked.figures).toEqual({ blockedCards: 1 });
+      expect(blocked.cards.map((card) => [card.id, card.days])).toEqual([[stuck, null]]);
+      expect(overdue.figures).toEqual({ overdueCards: 1 });
+      expect(overdue.cards.map((card) => [card.id, card.days])).toEqual([[late, 1]]);
+    });
+
+    it('THEN the tab measures the board as it is now, not as of the hour', async () => {
+      const { waiting, done } = await aBoardWithWorkOnIt();
+
+      await measure('boardOpenClosed');
+      await command('board.moveCard', { cardId: waiting, toListId: done.id });
+
+      const tile = await tileOf('boardOpenClosed');
+
+      expect(tile.figures).toEqual({ openCards: 2, closedCards: 2 });
+      // And today's point on its line says the same.
+      expect(tile.trend.at(-1)?.value).toBe(2);
+    });
+
+    it('THEN it keeps a reading a day, as a Workshop item does', async () => {
+      await aBoardWithWorkOnIt();
+      await measure('boardOpenClosed');
+
+      const metricId = (await tileOf('boardOpenClosed')).id;
+      const tomorrow = new Date(Date.now() + DAY + 60_000);
+
+      expect(await readAt(tomorrow)).toBe(1);
+      expect((await readingsOf(metricId)).map((reading) => reading.figures)).toEqual([
+        { openCards: 3, closedCards: 1 },
+        { openCards: 3, closedCards: 1 },
+      ]);
+      // Steam is never asked about the board.
+      expect(calls).toEqual([]);
+    });
+
+    it('THEN one board can be measured on its own, and each measure of it is kept once', async () => {
+      const { board } = await aBoardWithWorkOnIt();
+
+      const first = await measure('boardBlocked', board.boardId);
+      const again = await measure('boardBlocked', board.boardId);
+      const tab = await readTab();
+
+      expect(again.json<{ id: string }>().id).toBe(first.json<{ id: string }>().id);
+      expect(tab.metrics).toHaveLength(1);
+      expect(tab.metrics[0]?.scope).toBe(board.boardName);
+      expect(tab.metrics[0]?.boardId).toBe(board.boardId);
+      expect(tab.boards).toEqual([{ id: board.boardId, name: board.boardName }]);
+    });
+
+    it('THEN a board that is not this project’s is not found', async () => {
+      const refused = await measure('boardBlocked', '018f8888-0000-7000-8000-00000000dead');
+
+      expect(refused.statusCode).toBe(404);
+      expect((await readTab()).metrics).toEqual([]);
+    });
+
+    it('THEN somebody on the project who is not a lead may read one but not add one', async () => {
+      const { stuck } = await aBoardWithWorkOnIt();
+
+      await measure('boardBlocked');
+      const member = await addPerson('mira@northwind.test', 'member');
+      const tile = (await readTab(member)).metrics[0];
+
+      expect(
+        (
+          await command(
+            'metrics.addBoardMeasure',
+            { projectId, measure: 'boardOverdue', boardId: null },
+            member,
+          )
+        ).statusCode,
+      ).toBe(403);
+      expect(tile?.figures).toEqual({ blockedCards: 1 });
+      // A member opens cards, so the card behind the number is named for them.
+      expect(tile?.cards.map((card) => card.id)).toEqual([stuck]);
     });
   });
 });

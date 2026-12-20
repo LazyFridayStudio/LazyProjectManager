@@ -1,16 +1,19 @@
-import type { MetricSummary } from '@lpm/shared';
+import type { MetricSource, MetricSummary } from '@lpm/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  describeBoardUnit,
+  describeCardDays,
   describeWindow,
   directionOf,
   familyOf,
   formatChange,
   formatCompact,
   formatFigure,
+  needsLookingAt,
   toneOfChange,
 } from './format-figures.js';
-import { isMetricOrder, sortMetrics } from './metric-order.js';
+import { isMetricOrder, sortBoardMeasures, sortMetrics } from './metric-order.js';
 
 function metric(
   title: string,
@@ -24,6 +27,9 @@ function metric(
     title,
     pictureUrl: null,
     url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1',
+    boardId: null,
+    scope: null,
+    cards: [],
     trackedAt: '2026-12-01T00:00:00.000Z',
     readAt: null,
     lastFailure: null,
@@ -123,6 +129,18 @@ describe('GIVEN a figure and how it moved', () => {
       expect(toneOfChange(0, 'likes')).toBe('flat');
     });
 
+    it('THEN on the board, closing is good and getting stuck is not', () => {
+      expect(toneOfChange(3, 'closedThisWeek')).toBe('good');
+      expect(toneOfChange(2, 'blockedCards')).toBe('bad');
+      expect(toneOfChange(-2, 'overdueCards')).toBe('good');
+      expect(toneOfChange(4, 'daysInProgress')).toBe('bad');
+    });
+
+    it('THEN more open work is neither, so taking work on is never drawn in red', () => {
+      expect(toneOfChange(5, 'openCards')).toBe('flat');
+      expect(toneOfChange(-5, 'cardsInProgress')).toBe('flat');
+    });
+
     it('THEN a small figure is written compactly, and the headline is not', () => {
       expect(formatCompact(15_281)).toBe('15.3K');
       expect(formatCompact(310)).toBe('310');
@@ -137,16 +155,79 @@ describe('GIVEN a figure and how it moved', () => {
       expect(familyOf('favourites')).toBe('reception');
       expect(familyOf('dislikes')).toBe('reception');
     });
+
+    it('THEN a count off the board is work', () => {
+      expect(familyOf('openCards')).toBe('work');
+      expect(familyOf('daysInProgress')).toBe('work');
+    });
   });
 
   describe('WHEN its window is described', () => {
-    it('THEN a whole week says seven days, and a short one says since when', () => {
-      expect(describeWindow({ change: 1, since: '2026-12-13', isWholeWindow: true }, 7)).toBe(
-        '7 days',
-      );
+    it('THEN a whole week says so in two letters, and a short one says since when', () => {
+      expect(describeWindow({ change: 1, since: '2026-12-13', isWholeWindow: true }, 7)).toBe('7d');
       expect(describeWindow({ change: 1, since: '2026-12-17', isWholeWindow: false }, 7)).toBe(
-        'since 17 Dec 2026',
+        'since 17 Dec',
       );
+    });
+  });
+});
+
+function boardMeasure(source: MetricSource, scope: string, boardId: string | null): MetricSummary {
+  return {
+    ...metric(source, undefined, null),
+    source,
+    title: source,
+    url: null,
+    boardId,
+    scope,
+  };
+}
+
+describe('GIVEN the measures of a project board', () => {
+  describe('WHEN they are laid out', () => {
+    it('THEN they keep the order the measures are listed in, every board before one board', () => {
+      const laidOut = sortBoardMeasures([
+        boardMeasure('boardOverdue', 'All boards', null),
+        boardMeasure('boardOpenClosed', 'QOL sprint', '018f8888-0000-7000-8000-000000000002'),
+        boardMeasure('boardOpenClosed', 'Main board', '018f8888-0000-7000-8000-000000000001'),
+        boardMeasure('boardOpenClosed', 'All boards', null),
+      ]);
+
+      expect(laidOut.map((each) => `${each.source} ${each.scope ?? ''}`)).toEqual([
+        'boardOpenClosed All boards',
+        'boardOpenClosed Main board',
+        'boardOpenClosed QOL sprint',
+        'boardOverdue All boards',
+      ]);
+    });
+  });
+
+  describe('WHEN a number is written out', () => {
+    it('THEN the word after it says what is counted', () => {
+      expect(describeBoardUnit('boardOpenClosed', 12)).toBe('open');
+      expect(describeBoardUnit('boardLongestInProgress', 9)).toBe('days');
+      expect(describeBoardUnit('boardLongestInProgress', 1)).toBe('day');
+      expect(describeBoardUnit('boardBlocked', 1)).toBe('card');
+      expect(describeBoardUnit('boardOverdue', 3)).toBe('cards');
+    });
+  });
+
+  describe('WHEN a card behind the number says its days', () => {
+    it('THEN they read as the measure counts them', () => {
+      expect(describeCardDays('boardLongestInProgress', 9)).toBe('9d');
+      expect(describeCardDays('boardInProgress', 0)).toBe('today');
+      expect(describeCardDays('boardOverdue', 3)).toBe('3d late');
+      expect(describeCardDays('boardClosedThisWeek', 2)).toBe('2d ago');
+      expect(describeCardDays('boardBlocked', null)).toBeNull();
+    });
+  });
+
+  describe('WHEN something is blocked or late', () => {
+    it('THEN it wants looking at, and nothing else does', () => {
+      expect(needsLookingAt({ blockedCards: 2 })).toBe(true);
+      expect(needsLookingAt({ overdueCards: 1 })).toBe(true);
+      expect(needsLookingAt({ blockedCards: 0 })).toBe(false);
+      expect(needsLookingAt({ daysInProgress: 40 })).toBe(false);
     });
   });
 });

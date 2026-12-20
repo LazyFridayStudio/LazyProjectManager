@@ -1,5 +1,7 @@
 export { trackMetricsHandler } from './commands/track-metrics.js';
 
+export { addBoardMeasureHandler } from './commands/add-board-measure.js';
+
 export { removeMetricHandler } from './commands/remove-metric.js';
 
 export { setSteamKeyHandler } from './commands/set-steam-key.js';

@@ -12,7 +12,14 @@ type CreatedAt = ColumnType<Date, Date | undefined, never>;
 /** `2026-12-20`: `date` columns come back as text, never as a `Date`. */
 type CalendarDate = string;
 
-export type MetricSourceColumn = 'steamWorkshop';
+export type MetricSourceColumn =
+  | 'steamWorkshop'
+  | 'boardOpenClosed'
+  | 'boardInProgress'
+  | 'boardLongestInProgress'
+  | 'boardClosedThisWeek'
+  | 'boardBlocked'
+  | 'boardOverdue';
 
 /**
  * The numbers one reading found, keyed by figure.
@@ -29,7 +36,10 @@ export interface MetricTable {
   accountId: string;
   projectId: string;
   source: MetricSourceColumn;
-  /** Its id where it lives: a Workshop item's `publishedfileid`. */
+  /**
+   * Its id where it lives: a Workshop item's `publishedfileid`, or for a board
+   * measure the board it covers, or `all` for every board.
+   */
   externalId: string;
   /** What the source called it at the last reading. */
   title: string;

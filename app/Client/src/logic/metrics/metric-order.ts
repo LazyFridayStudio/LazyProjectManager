@@ -1,4 +1,4 @@
-import { headlineFigureOf, type MetricSummary } from '@lpm/shared';
+import { BOARD_SOURCES, headlineFigureOf, type MetricSummary } from '@lpm/shared';
 
 /**
  * The orders the Metrics tab can be read in.
@@ -60,4 +60,23 @@ function headlineOf(metric: MetricSummary): number | undefined {
 
 function weekGrowthOf(metric: MetricSummary): number | undefined {
   return metric.weekChange?.change;
+}
+
+/**
+ * The board's measures, always in the same order: the measure, as the list of
+ * them reads, then every board before any one board, then the boards by name.
+ *
+ * Not sortable, as the items are: there are six of them at most per board, and
+ * a block that stays where it was put is one somebody finds without reading.
+ */
+export function sortBoardMeasures(metrics: readonly MetricSummary[]): MetricSummary[] {
+  const place = (metric: MetricSummary): number =>
+    (BOARD_SOURCES as readonly string[]).indexOf(metric.source);
+
+  return [...metrics].sort(
+    (first, second) =>
+      place(first) - place(second) ||
+      Number(first.boardId !== null) - Number(second.boardId !== null) ||
+      (first.scope ?? '').localeCompare(second.scope ?? '', undefined, { sensitivity: 'base' }),
+  );
 }

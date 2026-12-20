@@ -169,7 +169,8 @@ src/
     webhooks/         A project's webhooks and their rules, and `deliveries/`:
                       the messages a card change owes them
     metrics/          What a project tracks on its Metrics tab, the Steam key,
-                      and `reading/`: the hourly read of everything due
+                      `board/`: the measures read off the cards, and
+                      `reading/`: the hourly read of everything due
     …                 teams, permissions, milestones, releases, docs, work,
                       notifications, audit, recovery, system
   outbox/             Draining domain events to their consumers
