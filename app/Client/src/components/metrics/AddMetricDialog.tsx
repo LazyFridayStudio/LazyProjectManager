@@ -30,6 +30,7 @@ import {
   firstGoalDraft,
   goalOf,
   GoalFields,
+  hasWords,
   LayoutTextField,
   type GoalDraft,
 } from './LayoutBlockFields.js';
@@ -41,6 +42,7 @@ type Choice = BoardSource | 'items' | 'steamOverview' | LayoutBlockKind;
 
 const LAYOUT_NOTES: Readonly<Record<LayoutBlockKind, string>> = {
   divider: 'A dashed line across',
+  verticalDivider: 'A line between columns',
   heading: 'A section title',
   note: 'A few words',
   goal: 'A figure against a target',
@@ -368,7 +370,7 @@ function Details({
   catalogue: Catalogue;
 }): React.JSX.Element | null {
   const { picked, goal } = catalogue;
-  const kinds = LAYOUT_BLOCK_KINDS.filter((kind) => picked.has(kind));
+  const kinds = LAYOUT_BLOCK_KINDS.filter((kind) => picked.has(kind) && hasWords(kind));
 
   if (!picked.has('items') && kinds.length === 0) {
     return null;

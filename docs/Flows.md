@@ -539,6 +539,17 @@ one request to Steam (a hundred ids at a time), with that project's key or
 without. A project Steam refuses is written on its own items and does not stop
 the ones behind it.
 
+**A failure is said in the corner.** A block whose last reading failed keeps a
+small amber mark, with the reason on hover. The reason itself is said as a
+warning in the bottom-right corner, once when the tab shows it and once when
+the block is opened, so the figures never move to make room for it.
+
+**A lead can read one now.** The refresh beside the bin on an opened block asks
+Steam there and then, rather than waiting for the project's interval. The
+overview's refresh asks about every item it adds up; a board measure's counts
+it again. If Steam doesn't answer, that is said in the corner and written on
+the block, as after any pass.
+
 **The key decides what is asked, and is never said.** With one, the keyed
 endpoint adds likes, dislikes, comments and awards. Setting or removing it makes
 every item due at once, so the tab shows the difference within a pass. It is
@@ -581,13 +592,18 @@ fresh as the tile beside it; a figure to keep down, like blocked cards, is met
 at its target or under. Pressing one opens it to change for a lead, and opens
 the block a goal aims at for anybody else.
 
+**A vertical divider runs between columns.** It is drawn in the gap between two
+columns rather than in a cell, so the blocks either side keep their full width
+and nothing pushes it. It is dragged from one column edge to another and
+lengthened from its foot. A screen too narrow for the layout leaves it out.
+
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
 > `modules/metrics/commands/add-overview.ts`, `modules/metrics/commands/arrange-metrics.ts`,
 > `modules/metrics/commands/add-layout-block.ts`, `@lpm/shared` `metrics/layout-blocks.ts`,
 > `@lpm/shared` `metrics/metric-blocks.ts`,
 > `modules/metrics/commands/set-steam-key.ts`,
-> `modules/metrics/reading/read-due-metrics.ts`,
+> `modules/metrics/reading/read-due-metrics.ts`, `modules/metrics/commands/read-metric-now.ts`,
 > `modules/metrics/record-reading.ts`, `modules/metrics/steam-client.ts`,
 > `domain/metrics/workshop-answer.ts`, `@lpm/shared` `metrics/metric-history.ts`,
 > `worker/run-outbox-loop.ts`

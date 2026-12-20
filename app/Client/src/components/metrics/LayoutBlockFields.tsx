@@ -43,17 +43,23 @@ function nameOf(metric: MetricSummary): string {
   return metric.scope === null ? metric.title : `${metric.title} (${metric.scope})`;
 }
 
-/** What each kind's words are called, and whether it must have them. */
+/** What each kind's words are called, and whether it must have them; null for a kind that says nothing. */
 const TEXT_FIELDS: Readonly<
-  Record<LayoutBlockKind, { readonly label: string; readonly hint?: string }>
+  Record<LayoutBlockKind, { readonly label: string; readonly hint?: string } | null>
 > = {
   divider: { label: 'Divider label', hint: 'Optional. Shown at the start of the line.' },
+  verticalDivider: null,
   heading: { label: 'Heading' },
   note: { label: 'Note' },
   goal: { label: 'Goal name', hint: 'Optional. Named after its figure if left blank.' },
 };
 
-/** The words a layout block says: a line for most, a box for a note. */
+/** Whether a kind of block says anything: all but a vertical divider, which is only a line. */
+export function hasWords(kind: LayoutBlockKind): boolean {
+  return TEXT_FIELDS[kind] !== null;
+}
+
+/** The words a layout block says: a line for most, a box for a note, and nothing for a kind that says none. */
 export function LayoutTextField({
   kind,
   value,
@@ -62,9 +68,15 @@ export function LayoutTextField({
   kind: LayoutBlockKind;
   value: string;
   onChange: (text: string) => void;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const boxId = useId();
-  const { label, hint } = TEXT_FIELDS[kind];
+  const field = TEXT_FIELDS[kind];
+
+  if (field === null) {
+    return null;
+  }
+
+  const { label, hint } = field;
 
   if (kind !== 'note') {
     return (

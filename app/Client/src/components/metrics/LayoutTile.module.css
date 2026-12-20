@@ -71,6 +71,25 @@
   border-top: 2px dashed var(--color-divider);
 }
 
+/* A dashed line down the middle of the gap between two columns. */
+.verticalDivider {
+  justify-content: center;
+}
+
+.pressable.verticalDivider:hover {
+  border-color: transparent;
+}
+
+.verticalLine {
+  height: 100%;
+  border-left: 2px dashed var(--color-divider);
+  transition: border-color var(--motion-hint) var(--motion-ease);
+}
+
+.pressable.verticalDivider:hover > .verticalLine {
+  border-left-color: color-mix(in srgb, var(--color-accent) 60%, var(--color-divider));
+}
+
 /* A section's title, at the foot of its block, so it sits on what it heads. */
 .heading {
   align-items: flex-end;

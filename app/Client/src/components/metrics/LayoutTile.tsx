@@ -21,7 +21,7 @@ export interface LayoutTileProps {
 
 /**
  * A block that lays the Metrics tab out rather than measuring anything: a
- * dashed divider, a heading, a note, or a goal with its bar.
+ * dashed divider, across or down, a heading, a note, or a goal with its bar.
  *
  * A button for whoever can press it, as a tile is, and dragged the same way;
  * for anybody else a divider, a heading and a note are only what they say.
@@ -30,6 +30,8 @@ export function LayoutTile(props: LayoutTileProps): React.JSX.Element {
   switch (props.block.kind) {
     case 'divider':
       return <DividerTile {...props} />;
+    case 'verticalDivider':
+      return <VerticalDividerTile {...props} />;
     case 'heading':
       return <HeadingTile {...props} />;
     case 'note':
@@ -99,6 +101,20 @@ function DividerTile(props: LayoutTileProps): React.JSX.Element {
       <span
         className={styles.dividerLine}
         role={props.onPress === null ? 'separator' : undefined}
+        aria-hidden={props.onPress === null ? undefined : true}
+      />
+    </Shell>
+  );
+}
+
+/** A dashed line down the middle of the gap it runs in, between two columns. */
+function VerticalDividerTile(props: LayoutTileProps): React.JSX.Element {
+  return (
+    <Shell props={props} className={styles.verticalDivider}>
+      <span
+        className={styles.verticalLine}
+        role={props.onPress === null ? 'separator' : undefined}
+        aria-orientation={props.onPress === null ? 'vertical' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
       />
     </Shell>

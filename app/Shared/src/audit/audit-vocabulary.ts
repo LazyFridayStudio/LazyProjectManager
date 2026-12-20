@@ -127,6 +127,7 @@ const PHRASE_BY_EVENT: Readonly<Record<string, string>> = {
   'webhooks.ruleRemoved': "Removed a webhook's rule",
   'metrics.tracked': 'Started tracking on the Metrics tab',
   'metrics.removed': 'Stopped tracking on the Metrics tab',
+  'metrics.readNow': 'Read a block on the Metrics tab again',
   'metrics.steamKeySet': "Set the project's Steam key",
   'metrics.steamKeyRemoved': "Removed the project's Steam key",
   'metrics.readIntervalSet': 'Changed how often the Metrics tab is read',

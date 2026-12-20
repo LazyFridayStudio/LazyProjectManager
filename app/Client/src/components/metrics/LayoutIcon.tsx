@@ -60,6 +60,8 @@ function LayoutIcon({ kind, size }: { kind: LayoutMarkKind; size: number }): Rea
 const PATHS: Readonly<Record<LayoutMarkKind, React.JSX.Element>> = {
   // A dashed line across.
   divider: <path d="M1.5 8h2.5M6.75 8h2.5M12 8h2.5" />,
+  // A dashed line down.
+  verticalDivider: <path d="M8 1.5v2.5M8 6.75v2.5M8 12v2.5" />,
   // A capital H.
   heading: <path d="M4 3v10M12 3v10M4 8h8" />,
   // A page with lines on it.

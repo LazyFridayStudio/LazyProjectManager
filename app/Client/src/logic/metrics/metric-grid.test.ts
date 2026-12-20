@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blocksOf,
   cellUnder,
+  edgeUnder,
   columnsAcross,
   isSameLayout,
   layOut,
@@ -18,6 +19,7 @@ import {
 const notYetPut = (blockId: string, width = 1, height = 4): Block => ({
   blockId,
   limits: METRIC_BLOCK_LIMITS,
+  isBetween: false,
   width,
   height,
   column: null,
@@ -28,10 +30,11 @@ const notYetPut = (blockId: string, width = 1, height = 4): Block => ({
 const put = (
   blockId: string,
   cell: { column: number; row: number },
-  shape: { width?: number; height?: number; limits?: BlockLimits } = {},
+  shape: { width?: number; height?: number; limits?: BlockLimits; isBetween?: boolean } = {},
 ): PlacedBlock => ({
   blockId,
   limits: METRIC_BLOCK_LIMITS,
+  isBetween: false,
   width: 1,
   height: 4,
   ...shape,
@@ -271,18 +274,20 @@ describe('GIVEN a tab with dividers, headings, notes and goals among its measure
   };
 
   describe('WHEN its blocks are read', () => {
-    it('THEN each is held to the sizes its kind may be', () => {
+    it('THEN each is held to the sizes its kind may be, and a vertical divider runs between cells', () => {
       const blocks = blocksOf({
         metrics: [],
         layoutBlocks: [
           { ...laid, kind: 'divider' },
           { ...laid, id: 'aim', kind: 'goal', column: null, row: null },
+          { ...laid, id: 'line', kind: 'verticalDivider', width: 1, height: 6, column: 2 },
         ],
       });
 
-      expect(blocks.map((block) => [block.blockId, block.limits])).toEqual([
-        ['board', LAYOUT_BLOCK_LIMITS.divider],
-        ['aim', LAYOUT_BLOCK_LIMITS.goal],
+      expect(blocks.map((block) => [block.blockId, block.limits, block.isBetween])).toEqual([
+        ['board', LAYOUT_BLOCK_LIMITS.divider, false],
+        ['aim', LAYOUT_BLOCK_LIMITS.goal, false],
+        ['line', LAYOUT_BLOCK_LIMITS.verticalDivider, true],
       ]);
     });
   });
@@ -300,6 +305,85 @@ describe('GIVEN a tab with dividers, headings, notes and goals among its measure
 
       expect(spots(layout.blocks)).toEqual(['main@0,0', 'restored@1,2', 'divider@0,6']);
       expect(layout.isAsLaidOut).toBe(true);
+    });
+  });
+});
+
+describe('GIVEN a vertical divider down the edge between two columns', () => {
+  const line = (cell: { column: number; row: number }, height = 8) =>
+    put('line', cell, { height, limits: LAYOUT_BLOCK_LIMITS.verticalDivider, isBetween: true });
+  const TAB = [
+    put('overview', { column: 0, row: 0 }),
+    put('main', { column: 1, row: 0 }),
+    line({ column: 1, row: 0 }),
+  ];
+
+  describe('WHEN the tab is laid out', () => {
+    it('THEN it stays on its edge beside the block there, which stays in its cell', () => {
+      const layout = layOut(TAB, 3);
+
+      expect(spots(layout.blocks)).toEqual(['overview@0,0', 'main@1,0', 'line@1,0']);
+      expect(layout.isAsLaidOut).toBe(true);
+    });
+  });
+
+  describe('WHEN a block is moved onto its edge, or it is moved over blocks', () => {
+    it('THEN neither pushes the other', () => {
+      const laid = layOut(TAB, 3).blocks;
+
+      expect(spots(moveTo(laid, 'overview', { column: 1, row: 2 }))).toEqual([
+        'line@1,0',
+        'overview@1,2',
+        'main@1,6',
+      ]);
+      expect(spots(moveTo(laid, 'line', { column: 2, row: 0 }))).toEqual([
+        'overview@0,0',
+        'main@1,0',
+        'line@2,0',
+      ]);
+    });
+  });
+
+  describe('WHEN one was added and not put anywhere yet', () => {
+    it('THEN it runs down the first edge at the foot of the tab', () => {
+      const added = { ...notYetPut('line', 1, 4), isBetween: true };
+
+      expect(spots(layOut([...TAB.slice(0, 2), added], 3).blocks)).toEqual([
+        'overview@0,0',
+        'main@1,0',
+        'line@1,4',
+      ]);
+    });
+  });
+
+  describe('WHEN the tab is drawn on a grid too narrow for it, or one column wide', () => {
+    it('THEN it is left out, there being no edge of its to run down', () => {
+      const wide = [...TAB, line({ column: 3, row: 0 }, 4)].map((block, index) =>
+        index === 3 ? { ...block, blockId: 'far' } : block,
+      );
+
+      expect(spots(layOut(wide, 3).blocks)).toEqual(['overview@0,0', 'main@1,0']);
+      expect(spots(layOut([{ ...notYetPut('line', 1, 4), isBetween: true }], 1).blocks)).toEqual(
+        [],
+      );
+    });
+  });
+
+  describe('WHEN it is carried and let go', () => {
+    const step = { across: 254, down: 90 };
+
+    it('THEN it lands on the nearest edge inside the grid, never the grid’s own', () => {
+      // The gap before column 2 starts at 494.
+      expect(edgeUnder({ offset: { x: 480, y: 95 }, step, columns: 4, lastRow: 9 })).toEqual({
+        column: 2,
+        row: 1,
+      });
+      expect(edgeUnder({ offset: { x: -300, y: 0 }, step, columns: 4, lastRow: 9 })).toMatchObject({
+        column: 1,
+      });
+      expect(edgeUnder({ offset: { x: 5_000, y: 0 }, step, columns: 4, lastRow: 9 })).toMatchObject(
+        { column: 3 },
+      );
     });
   });
 });

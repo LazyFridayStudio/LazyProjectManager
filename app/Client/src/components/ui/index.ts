@@ -17,6 +17,7 @@ export {
   DownloadIcon,
   PencilIcon,
   PlusIcon,
+  RefreshIcon,
   SaveIcon,
   TrashIcon,
 } from './icons.js';

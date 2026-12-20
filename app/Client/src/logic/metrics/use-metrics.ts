@@ -6,6 +6,7 @@ import {
   editLayoutBlockCommand,
   metricHistoryQuery,
   metricsQuery,
+  readMetricNowCommand,
   removeLayoutBlockCommand,
   removeMetricCommand,
   setMetricReadIntervalCommand,
@@ -122,6 +123,11 @@ export function useArrangeMetrics(): MetricMutation<typeof arrangeMetricsCommand
 
 export function useRemoveMetric(): MetricMutation<typeof removeMetricCommand> {
   return useMetricCommand(removeMetricCommand);
+}
+
+/** Reads a block again now: the refresh on an opened block. */
+export function useReadMetricNow(): MetricMutation<typeof readMetricNowCommand> {
+  return useMetricCommand(readMetricNowCommand);
 }
 
 export function useSetSteamKey(): MetricMutation<typeof setSteamKeyCommand> {

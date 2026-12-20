@@ -11,16 +11,23 @@ import {
   type Announcements,
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
-import type { LayoutBlock, MetricSummary, MetricsView } from '@lpm/shared';
+import {
+  isBetweenColumns,
+  type LayoutBlock,
+  type MetricSummary,
+  type MetricsView,
+} from '@lpm/shared';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
+import { joinClassNames } from '../../lib/join-class-names.js';
 import {
   arrowStep,
   blocksOf,
   bottomOf,
   cellUnder,
   columnsAcross,
+  edgeUnder,
   GRID,
   isSameLayout,
   layOut,
@@ -51,6 +58,11 @@ type Piece =
   | { readonly kind: 'metric'; readonly metric: MetricSummary }
   | { readonly kind: 'layout'; readonly block: LayoutBlock };
 
+/** Whether a piece is a vertical divider: a line down the gap between columns. */
+function isLine(piece: Piece | undefined): boolean {
+  return piece?.kind === 'layout' && isBetweenColumns(piece.block.kind);
+}
+
 function piecesOf(view: MetricsView): ReadonlyMap<string, Piece> {
   return new Map<string, Piece>([
     ...view.metrics.map((metric): [string, Piece] => [metric.id, { kind: 'metric', metric }]),
@@ -69,6 +81,9 @@ function piecesOf(view: MetricsView): ReadonlyMap<string, Piece> {
  * stretched from its corner, a cell at a time, as far as its kind may be. Each
  * change is saved for the whole project as soon as it is let go, and shown at
  * once rather than when the server has answered.
+ *
+ * A vertical divider is drawn in the gap between two columns rather than in a
+ * cell, and is dragged from one column edge to another.
  */
 export function MetricGrid({
   view,
@@ -167,7 +182,11 @@ export function MetricGrid({
         </div>
 
         <DragOverlay dropAnimation={null}>
-          {carried !== undefined && <div className={styles.carried}>{tileOf(carried)}</div>}
+          {carried !== undefined && (
+            <div className={joinClassNames(styles.carried, isLine(carried) && styles.carriedLine)}>
+              {tileOf(carried)}
+            </div>
+          )}
         </DragOverlay>
       </DndContext>
     </>
@@ -353,7 +372,8 @@ function isSettled(arranged: readonly Block[], saved: readonly Block[]): boolean
 
 /**
  * The cell the block being carried would land in: where its copy under the
- * pointer is, against the grid's top-left corner, rounded to the nearest.
+ * pointer is, against the grid's top-left corner, rounded to the nearest. A
+ * vertical divider lands on the nearest column edge instead.
  */
 function cellOf(carrying: {
   readonly active: Active;
@@ -371,14 +391,13 @@ function cellOf(carrying: {
   }
 
   const corner = grid.getBoundingClientRect();
+  const offset = { x: carried.left - corner.left, y: carried.top - corner.top };
+  const step = stepOf(grid, columns);
+  const lastRow = bottomOf(blocks.filter((each) => each !== block));
 
-  return cellUnder({
-    offset: { x: carried.left - corner.left, y: carried.top - corner.top },
-    step: stepOf(grid, columns),
-    width: block.width,
-    columns,
-    lastRow: bottomOf(blocks.filter((each) => each !== block)),
-  });
+  return block.isBetween
+    ? edgeUnder({ offset, step, columns, lastRow })
+    : cellUnder({ offset, step, width: block.width, columns, lastRow });
 }
 
 /** From the keyboard, a carried block moves a whole cell for each arrow pressed. */
@@ -448,6 +467,11 @@ function announcementsFor(
   landing: (active: Active) => Cell | null,
 ): Announcements {
   const name = (id: string | number): string => nameOf(byId.get(String(id)), byId);
+  // A vertical divider's column is the one whose left edge it runs down.
+  const across = (id: string | number, cell: Cell): string =>
+    isLine(byId.get(String(id)))
+      ? `between columns ${String(cell.column)} and ${String(cell.column + 1)}`
+      : `column ${String(cell.column + 1)}`;
 
   return {
     onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
@@ -456,7 +480,7 @@ function announcementsFor(
 
       return cell === null
         ? undefined
-        : `${name(active.id)}: column ${String(cell.column + 1)}, row ${String(cell.row + 1)}.`;
+        : `${name(active.id)}: ${across(active.id, cell)}, row ${String(cell.row + 1)}.`;
     },
     onDragOver: () => undefined,
     onDragEnd: ({ active }) => `${name(active.id)} put down.`,
@@ -479,7 +503,11 @@ interface MetricBlockProps {
   readonly onStretched: (size: BlockSize) => void;
 }
 
-/** One block: its tile, in the cells it covers, and its corner for whoever may stretch it. */
+/**
+ * One block: its tile, in the cells it covers, and its corner for whoever may
+ * stretch it. A vertical divider is drawn in the gap after the column to its
+ * left, covering none of that column's cell.
+ */
 function MetricBlock({
   name,
   block,
@@ -496,10 +524,12 @@ function MetricBlock({
   return (
     <li
       ref={draggable.setNodeRef}
-      className={styles.block}
+      className={joinClassNames(styles.block, block.isBetween && styles.between)}
       data-carried={isCarried}
       style={{
-        gridColumn: `${String(block.column + 1)} / span ${String(block.width)}`,
+        gridColumn: block.isBetween
+          ? `${String(block.column)} / span 1`
+          : `${String(block.column + 1)} / span ${String(block.width)}`,
         gridRow: `${String(block.row + 1)} / span ${String(block.height)}`,
       }}
     >
@@ -553,8 +583,16 @@ function StretchCorner({
     <button
       type="button"
       className={styles.stretch}
-      aria-label={`Resize ${name}, ${String(block.width)} by ${String(block.height)}`}
-      title="Drag to resize, or use the arrow keys"
+      aria-label={
+        block.isBetween
+          ? `Lengthen ${name}, ${String(block.height)} rows`
+          : `Resize ${name}, ${String(block.width)} by ${String(block.height)}`
+      }
+      title={
+        block.isBetween
+          ? 'Drag to lengthen, or use the arrow keys'
+          : 'Drag to resize, or use the arrow keys'
+      }
       onPointerDown={(event) => {
         if (event.button !== 0 || grid.current === null) return;
 
@@ -592,7 +630,12 @@ function StretchCorner({
       }}
     >
       <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
-        <path d="M9 3 3 9M9 6 6 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <path
+          d={block.isBetween ? 'M2.5 4h5M2.5 7h5' : 'M9 3 3 9M9 6 6 9'}
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
       </svg>
     </button>
   );

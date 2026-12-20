@@ -1,17 +1,14 @@
 import { z } from 'zod';
 
 import { defineCommand } from '../envelope/command-definition.js';
-import {
-  blockColumnSchema,
-  blockRowSchema,
-  blocksOverlap,
-  MOST_GRID_COLUMNS,
-} from './metric-blocks.js';
+import { blockColumnSchema, blockRowSchema, MOST_GRID_COLUMNS } from './metric-blocks.js';
 import {
   goalSchema,
+  isBetweenColumns,
   LAYOUT_BLOCK_MOST,
   layoutBlockKindSchema,
   layoutTextSchema,
+  NO_WORDS_BETWEEN,
 } from './layout-blocks.js';
 import {
   boardSourceSchema,
@@ -98,7 +95,8 @@ export const MOST_BLOCKS_ARRANGED = 500;
  * or a goal. It starts at its kind's size, or as wide as asked, and is laid
  * under the blocks already placed until somebody moves it.
  *
- * A goal says what it aims at; no other kind does. A heading says something.
+ * A goal says what it aims at; no other kind does. A heading says something,
+ * and a vertical divider nothing.
  */
 export const addLayoutBlockCommand = defineCommand(
   'metrics.addLayoutBlock',
@@ -116,6 +114,10 @@ export const addLayoutBlockCommand = defineCommand(
     })
     .refine((block) => block.kind !== 'heading' || block.text !== '', {
       message: 'Write the heading.',
+      path: ['text'],
+    })
+    .refine((block) => !isBetweenColumns(block.kind) || block.text === '', {
+      message: NO_WORDS_BETWEEN,
       path: ['text'],
     }),
 );
@@ -146,7 +148,9 @@ export const removeLayoutBlockCommand = defineCommand(
  *
  * The whole tab at once rather than one move, so a drag and a stretch are the
  * same command and what is saved is exactly what was on the screen. Blocks may
- * leave gaps between them but never cover each other. A block left off the
+ * leave gaps between them but never cover each other — which only the server
+ * can tell, as only it knows which blocks are vertical dividers, covering no
+ * cell at all. A block left off the
  * list goes back to the foot of the tab, laid after the ones on it, so one
  * tracked in another tab a moment ago is not lost.
  */
@@ -174,13 +178,6 @@ export const arrangeMetricsCommand = defineCommand(
       .refine(
         (blocks) => new Set(blocks.map((block) => block.blockId)).size === blocks.length,
         'Each block once.',
-      )
-      .refine(
-        (blocks) =>
-          blocks.every((block, index) =>
-            blocks.slice(index + 1).every((other) => !blocksOverlap(block, other)),
-          ),
-        'Two blocks cover the same cell.',
       ),
   }),
 );
@@ -192,6 +189,19 @@ export const arrangeMetricsCommand = defineCommand(
  */
 export const removeMetricCommand = defineCommand(
   'metrics.remove',
+  z.object({ metricId: z.string().uuid() }),
+);
+
+/**
+ * Reads a block again now, rather than when its project's clock next comes
+ * round: a Workshop item asks Steam about itself, the overview asks about every
+ * item it adds up, and a measure of the board is counted again.
+ *
+ * Refused with Steam's own words when Steam would not answer; the block then
+ * says so too, as it would after the worker's pass.
+ */
+export const readMetricNowCommand = defineCommand(
+  'metrics.readNow',
   z.object({ metricId: z.string().uuid() }),
 );
 

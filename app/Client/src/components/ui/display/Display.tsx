@@ -201,8 +201,12 @@ function DisplayHost({ shown, onDismiss }: DisplayHostProps): React.JSX.Element 
     <div
       className={joinClassNames(
         styles.host,
-        // Inside a dialog the messages go to the top, off its buttons.
-        container.tagName === 'DIALOG' && styles.hostInDialog,
+        // Inside a dialog the messages go to the top, off its buttons — unless
+        // its buttons are at the top, as an opened block's are, when the
+        // corner they always sit in is out of their way already.
+        container.tagName === 'DIALOG' &&
+          container.dataset.actions !== 'top' &&
+          styles.hostInDialog,
       )}
     >
       {shown.map((message) => (

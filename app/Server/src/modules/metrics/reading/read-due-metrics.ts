@@ -29,12 +29,15 @@ export interface MetricReadingPass {
   readonly onProjectError?: (projectId: string, error: unknown) => void;
 }
 
-interface ClaimedMetric {
+/** A block to read: which, whose, and what it measures. */
+export interface MetricToRead {
   readonly id: string;
   readonly projectId: string;
   readonly source: string;
   readonly externalId: string;
 }
+
+type ClaimedMetric = MetricToRead;
 
 /**
  * Reads every item whose clock has come round, and answers how many it dealt
@@ -51,19 +54,35 @@ export async function readDueMetrics(pass: MetricReadingPass): Promise<number> {
   const claimed = await claimDueMetrics(pass.database, pass.now);
 
   for (const [projectId, metrics] of byProject(claimed)) {
-    const workshop = metrics.filter((metric) => metric.source === 'steamWorkshop');
-
-    if (workshop.length > 0) {
-      await readProject(pass, { projectId, metrics: workshop });
-    }
-
-    await measureProject(pass, {
-      projectId,
-      metrics: metrics.filter((metric) => metric.source !== 'steamWorkshop'),
-    });
+    await readBlocks(pass, { projectId, metrics });
   }
 
   return claimed.length;
+}
+
+/**
+ * Reads some of one project's blocks, whatever their clocks say, and writes
+ * each down: a reading, or why there was none.
+ *
+ * What a pass does with what it claimed, and what a lead's refresh does with
+ * the block it was pressed on: the same request to Steam, written down the same
+ * way, so a refresh that fails says so on the tile just as a pass would.
+ */
+export async function readBlocks(
+  pass: MetricReadingPass,
+  project: { readonly projectId: string; readonly metrics: readonly MetricToRead[] },
+): Promise<void> {
+  const { projectId, metrics } = project;
+  const workshop = metrics.filter((metric) => metric.source === 'steamWorkshop');
+
+  if (workshop.length > 0) {
+    await readProject(pass, { projectId, metrics: workshop });
+  }
+
+  await measureProject(pass, {
+    projectId,
+    metrics: metrics.filter((metric) => metric.source !== 'steamWorkshop'),
+  });
 }
 
 /**

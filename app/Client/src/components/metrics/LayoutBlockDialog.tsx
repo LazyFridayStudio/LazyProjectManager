@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { describeFailure } from '../../api/failure-messages.js';
 import { useEditLayoutBlock, useRemoveLayoutBlock } from '../../logic/metrics/use-metrics.js';
 import { Button, ButtonIcon, TrashIcon, useDisplay, useModalDialog } from '../ui/index.js';
-import { goalOf, GoalFields, LayoutTextField, type GoalDraft } from './LayoutBlockFields.js';
+import {
+  goalOf,
+  GoalFields,
+  hasWords,
+  LayoutTextField,
+  type GoalDraft,
+} from './LayoutBlockFields.js';
 import { LayoutMark } from './LayoutIcon.js';
 import styles from './MetricsScreen.module.css';
 
@@ -17,7 +23,8 @@ export interface LayoutBlockDialogProps {
 
 /**
  * Changes what a divider, heading, note or goal says, and what a goal aims at,
- * or takes it off the tab.
+ * or takes it off the tab. A vertical divider says nothing, so it is only taken
+ * off.
  *
  * Its size and its place are not here: those are changed on the tab itself, by
  * dragging it and stretching it, as every other block's are.
@@ -49,33 +56,46 @@ export function LayoutBlockDialog({
           <RemoveLayoutBlock block={block} name={kind} onRemoved={dialog.close} />
         </div>
 
-        <form
-          className={styles.dialogForm}
-          onSubmit={(event) => {
-            event.preventDefault();
-            edit.mutate(
-              { blockId: block.id, text, ...(goal === null ? {} : { goal }) },
-              {
-                onSuccess: dialog.close,
-                onError: (error) => {
-                  showError(describeFailure(error));
-                },
-              },
-            );
-          }}
-        >
-          {draft !== null && <GoalFields metrics={metrics} draft={draft} onChange={setDraft} />}
-          <LayoutTextField kind={block.kind} value={text} onChange={setText} />
+        {!hasWords(block.kind) && (
+          <>
+            <p className={styles.dialogNote}>
+              Drag it to another column edge, or lengthen it from its foot.
+            </p>
+            <div className={styles.dialogActions}>
+              <Button onClick={dialog.close}>Close</Button>
+            </div>
+          </>
+        )}
 
-          <div className={styles.dialogActions}>
-            <Button tone="stop" onClick={dialog.close}>
-              Cancel
-            </Button>
-            <Button tone="go" type="submit" busy={edit.isPending} disabled={!isReady}>
-              Save
-            </Button>
-          </div>
-        </form>
+        {hasWords(block.kind) && (
+          <form
+            className={styles.dialogForm}
+            onSubmit={(event) => {
+              event.preventDefault();
+              edit.mutate(
+                { blockId: block.id, text, ...(goal === null ? {} : { goal }) },
+                {
+                  onSuccess: dialog.close,
+                  onError: (error) => {
+                    showError(describeFailure(error));
+                  },
+                },
+              );
+            }}
+          >
+            {draft !== null && <GoalFields metrics={metrics} draft={draft} onChange={setDraft} />}
+            <LayoutTextField kind={block.kind} value={text} onChange={setText} />
+
+            <div className={styles.dialogActions}>
+              <Button tone="stop" onClick={dialog.close}>
+                Cancel
+              </Button>
+              <Button tone="go" type="submit" busy={edit.isPending} disabled={!isReady}>
+                Save
+              </Button>
+            </div>
+          </form>
+        )}
       </div>
     </dialog>
   );

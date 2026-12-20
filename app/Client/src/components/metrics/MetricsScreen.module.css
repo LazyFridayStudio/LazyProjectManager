@@ -64,6 +64,16 @@
   min-height: 0;
 }
 
+/*
+ * A vertical divider: in the gap after the column it is placed in, so it
+ * covers none of that column and the blocks either side keep their width.
+ */
+.between {
+  justify-self: end;
+  width: 14px;
+  margin-right: -14px;
+}
+
 /* Where the block being carried will land: its outline, until it is put down. */
 .block[data-carried='true'] > :first-child {
   opacity: 0.3;
@@ -117,6 +127,15 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* A vertical divider is only lengthened: from the foot of its line, inside the gap. */
+.between > .stretch {
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 18px;
+  cursor: ns-resize;
+}
+
 @media (hover: none) {
   .stretch {
     opacity: 1;
@@ -131,6 +150,11 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-lg);
   cursor: grabbing;
+}
+
+/* A carried line casts no shadow: there is no panel for it to lift. */
+.carriedLine {
+  box-shadow: none;
 }
 
 .empty {
@@ -205,6 +229,13 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 2px;
+}
+
+/* What is done to a block that has nothing to change in the dialog. */
+.dialogNote {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
 }
 
 /* A field's look, for a box: the UI kit's Field is a single line. */

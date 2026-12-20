@@ -7,6 +7,7 @@
  * one gives the line the room, a wide one shows more figures.
  */
 .tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -287,13 +288,19 @@
   border-radius: 3px;
 }
 
+/* A failed reading: a small mark in the top corner, over the picture if there is one. */
 .failure {
-  font-size: var(--font-size-micro);
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-panel) 85%, transparent);
   color: var(--color-warn);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
 }
 
 /*

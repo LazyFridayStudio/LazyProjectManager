@@ -1,4 +1,9 @@
-import { createCommandSuccess, editLayoutBlockCommand, type CommandSuccess } from '@lpm/shared';
+import {
+  createCommandSuccess,
+  editLayoutBlockCommand,
+  NO_WORDS_BETWEEN,
+  type CommandSuccess,
+} from '@lpm/shared';
 import type { z } from 'zod';
 
 import { defineCommandHandler } from '../../../cqrs/command-registry.js';
@@ -112,5 +117,9 @@ function assertFitsTheKind(kind: string, input: Edit): void {
 
   if (kind === 'heading' && input.text === '') {
     throw new InvariantViolatedError('Write the heading.', { text: 'Write the heading.' });
+  }
+
+  if (kind === 'verticalDivider' && input.text !== '') {
+    throw new InvariantViolatedError(NO_WORDS_BETWEEN, { text: NO_WORDS_BETWEEN });
   }
 }

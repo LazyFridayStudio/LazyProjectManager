@@ -1,5 +1,6 @@
 import {
   blocksOverlap,
+  isBetweenColumns,
   LAYOUT_BLOCK_LIMITS,
   METRIC_BLOCK_LIMITS,
   type BlockLimits,
@@ -34,6 +35,11 @@ export interface Cell {
 export interface Block extends BlockSize {
   readonly blockId: string;
   readonly limits: BlockLimits;
+  /**
+   * A vertical divider: it runs down the gap at its column's left edge and
+   * covers no cell, so it pushes nothing and nothing pushes it.
+   */
+  readonly isBetween: boolean;
   readonly column: number | null;
   readonly row: number | null;
 }
@@ -42,6 +48,7 @@ export interface Block extends BlockSize {
 export interface PlacedBlock extends BlockSize, Cell {
   readonly blockId: string;
   readonly limits: BlockLimits;
+  readonly isBetween: boolean;
 }
 
 /**
@@ -56,9 +63,11 @@ export function blocksOf(view: Pick<MetricsView, 'metrics' | 'layoutBlocks'>): B
       readonly row: number | null;
     } & BlockSize,
     limits: BlockLimits,
+    isBetween = false,
   ): Block => ({
     blockId: block.id,
     limits,
+    isBetween,
     width: block.width,
     height: block.height,
     column: block.column,
@@ -67,7 +76,9 @@ export function blocksOf(view: Pick<MetricsView, 'metrics' | 'layoutBlocks'>): B
 
   return [
     ...view.metrics.map((metric) => toBlock(metric, METRIC_BLOCK_LIMITS)),
-    ...view.layoutBlocks.map((block) => toBlock(block, LAYOUT_BLOCK_LIMITS[block.kind])),
+    ...view.layoutBlocks.map((block) =>
+      toBlock(block, LAYOUT_BLOCK_LIMITS[block.kind], isBetweenColumns(block.kind)),
+    ),
   ];
 }
 
@@ -100,18 +111,38 @@ export interface Layout {
  * another has gone since — are drawn with the later one pushed down, in the
  * order they read, so nothing is ever drawn on top of anything.
  *
+ * A vertical divider stays on the column edge it was put on, beside whatever
+ * is there. One not put anywhere yet runs down the first edge at the foot of
+ * the tab, to be dragged where it is wanted.
+ *
  * On a grid too narrow for the layout, each block is pulled in from the right
  * edge and the ones it then lands on are pushed down, which on a phone is
- * every block, one under another, in the order they read.
+ * every block, one under another, in the order they read. Vertical dividers
+ * are left out there: the columns they ran between are not.
  */
 export function layOut(blocks: readonly Block[], columns: number): Layout {
   const put = blocks.filter(isPut);
   const isAsLaidOut = put.every((block) => block.column + block.width <= columns);
   // Pulling in moves nothing on a grid wide enough; settling still does.
-  const placed = fitted(put, columns);
+  const placed = fitted(
+    put.filter((block) => !block.isBetween),
+    columns,
+  );
   const notYet = blocks.filter((block) => !isPut(block));
+  const laid = packAfter(
+    placed,
+    notYet.filter((block) => !block.isBetween),
+    columns,
+  );
+  const hasEdges = isAsLaidOut && columns > 1;
+  const lines = hasEdges ? put.filter((block) => block.isBetween) : [];
+  const newLines = hasEdges
+    ? notYet
+        .filter((block) => block.isBetween)
+        .map((block) => ({ ...block, column: 1, row: bottomOf(placed) }))
+    : [];
 
-  return { blocks: inReadingOrder(packAfter(placed, notYet, columns)), isAsLaidOut };
+  return { blocks: inReadingOrder([...laid, ...lines, ...newLines]), isAsLaidOut };
 }
 
 function isPut(block: Block): block is Block & PlacedBlock {
@@ -207,7 +238,14 @@ function settledAround(blocks: readonly PlacedBlock[], heldId: string): PlacedBl
   const settled = [...held];
 
   for (const block of inReadingOrder(blocks.filter((each) => each.blockId !== heldId))) {
-    settled.push(clearOf(block, settled));
+    settled.push(
+      block.isBetween
+        ? block
+        : clearOf(
+            block,
+            settled.filter((other) => !other.isBetween),
+          ),
+    );
   }
 
   return inReadingOrder(settled);
@@ -260,6 +298,30 @@ export function cellUnder(carried: {
 
   return {
     column: Math.min(Math.max(0, Math.round(offset.x / step.across)), Math.max(0, columns - width)),
+    row: Math.min(Math.max(0, Math.round(offset.y / step.down)), lastRow),
+  };
+}
+
+/**
+ * The column edge a vertical divider carried this far would land on: the
+ * nearest one inside the grid, never its own outer edges, and no lower than the
+ * row under every other block.
+ *
+ * `offset` is where the carried line's own left side is: the gap before the
+ * column it lands at.
+ */
+export function edgeUnder(carried: {
+  readonly offset: { readonly x: number; readonly y: number };
+  readonly step: { readonly across: number; readonly down: number };
+  readonly columns: number;
+  readonly lastRow: number;
+}): Cell {
+  const { offset, step, columns, lastRow } = carried;
+  // The gap before column n starts a gap short of n steps across.
+  const edge = Math.round((offset.x + GRID.gap) / step.across);
+
+  return {
+    column: Math.min(Math.max(1, edge), Math.max(1, columns - 1)),
     row: Math.min(Math.max(0, Math.round(offset.y / step.down)), lastRow),
   };
 }

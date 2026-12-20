@@ -8,6 +8,7 @@ export { addWorkshopOverviewHandler } from './commands/add-overview.js';
 export { arrangeMetricsHandler } from './commands/arrange-metrics.js';
 
 export { removeMetricHandler } from './commands/remove-metric.js';
+export { readMetricNowHandler } from './commands/read-metric-now.js';
 
 export { setMetricReadIntervalHandler } from './commands/set-read-interval.js';
 export { setSteamKeyHandler } from './commands/set-steam-key.js';

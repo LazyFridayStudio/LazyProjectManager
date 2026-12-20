@@ -265,12 +265,18 @@ about yesterday's.
 - Dividers, headings, notes and goals are `metric_layout_block` rows, on the
   same grid with the same cell, size and `place`, and each kind held to its
   own sizes (a divider one row, up to twelve wide). They measure nothing. A
+  vertical divider is the one block that covers no cell: one column wide and
+  up to forty rows long, its `grid_column` is the column edge it runs down
+  (never 0), and only the server's overlap check knows to leave it out. A
   goal names a `metric_id`, a figure and a target, and cascades with its metric:
   it goes to the bin as part of the metric and comes back with it, possibly
   onto a cell taken since, so the tab pushes the later of two overlapping
   blocks down. A layout block on its own is deleted, not binned.
 - Viewing is `metric.view`, anybody on the project; tracking, removing,
-  arranging, the key and the interval are `metric.manage`, a lead's.
+  arranging, reading a block again now, the key and the interval are
+  `metric.manage`, a lead's. Reading now goes through the worker's own
+  `readBlocks`, outside any transaction, so it writes a reading or a failure
+  exactly as a pass would.
 
 ## Decisions taken, and what would reopen them
 

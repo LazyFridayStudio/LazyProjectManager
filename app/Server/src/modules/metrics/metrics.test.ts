@@ -507,6 +507,61 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
     });
   });
 
+  describe('WHEN a lead asks for one to be read again now', () => {
+    const readNow = (metricId: string, cookie?: string) =>
+      command('metrics.readNow', { metricId }, cookie);
+
+    it('THEN Steam is asked there and then, and its figures are the new ones', async () => {
+      const metricId = await trackOne();
+
+      known.set(MAIN_BAR, openDetail(MAIN_BAR, '[LFS] UI Rethemed - Main Bar', 29_500));
+      calls = [];
+
+      const response = await readNow(metricId);
+      const metric = (await readTab()).metrics.find((each) => each.id === metricId);
+
+      expect(response.statusCode).toBe(200);
+      expect(calls.map((call) => call.ids)).toEqual([[MAIN_BAR]]);
+      expect(metric?.figures.subscribers).toBe(29_500);
+    });
+
+    it('THEN the overview has every item it adds up read, in one request', async () => {
+      await track(MAIN_BAR, CORE);
+      const overview = (await command('metrics.addOverview', { projectId })).json<{ id: string }>();
+
+      calls = [];
+
+      expect((await readNow(overview.id)).statusCode).toBe(200);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.ids).toEqual(expect.arrayContaining([MAIN_BAR, CORE]));
+    });
+
+    it('THEN Steam not answering is refused in its own words, and written on the item', async () => {
+      const metricId = await trackOne();
+
+      steamIsDown = true;
+
+      const response = await readNow(metricId);
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json<{ message: string }>().message).toMatch(/Steam did not answer/);
+      expect((await readTab()).metrics[0]?.lastFailure?.reason).toMatch(/Steam did not answer/);
+    });
+
+    it('THEN somebody who is not a lead may not, nor may anybody on an archived project', async () => {
+      const metricId = await trackOne();
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      expect((await readNow(metricId, member)).statusCode).toBe(403);
+
+      await command('projects.archive', { projectId });
+      calls = [];
+
+      expect((await readNow(metricId)).statusCode).toBe(422);
+      expect(calls).toEqual([]);
+    });
+  });
+
   describe('WHEN a tile has a reading from a week ago', () => {
     it('THEN its week is the change since then, and its line has both days', async () => {
       const metricId = await trackOne();
@@ -1379,7 +1434,7 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       });
     });
 
-    it('THEN a goal with nothing to aim at, an aim on another kind, or a blank heading is refused', async () => {
+    it('THEN a goal with nothing to aim at, an aim on another kind, a blank heading or words on a vertical divider are refused', async () => {
       const add = (body: Record<string, unknown>) =>
         command('metrics.addLayoutBlock', { projectId, ...body });
       const goal = await mainBarGoal();
@@ -1387,6 +1442,7 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       expect((await add({ kind: 'goal', text: 'Aimless' })).statusCode).toBe(422);
       expect((await add({ kind: 'divider', goal })).statusCode).toBe(422);
       expect((await add({ kind: 'heading', text: '   ' })).statusCode).toBe(422);
+      expect((await add({ kind: 'verticalDivider', text: 'Side' })).statusCode).toBe(422);
       expect(
         (
           await add({
@@ -1420,10 +1476,11 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       ]);
     });
 
-    it('THEN a goal left without an aim, or a note given one, is refused', async () => {
+    it('THEN a goal left without an aim, a note given one, or a vertical divider given words is refused', async () => {
       const { metricId, goal } = await aimAtMainBar();
       const note = await addBlock({ kind: 'note', text: 'Plain' });
       const heading = await addBlock({ kind: 'heading', text: 'Top' });
+      const line = await addBlock({ kind: 'verticalDivider' });
 
       const aimless = await command('metrics.editLayoutBlock', {
         blockId: goal.id,
@@ -1438,10 +1495,12 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
         blockId: heading.id,
         text: '',
       });
+      const said = await command('metrics.editLayoutBlock', { blockId: line.id, text: 'Side' });
 
       expect(aimless.statusCode).toBe(422);
       expect(aimed.statusCode).toBe(422);
       expect(blank.statusCode).toBe(422);
+      expect(said.statusCode).toBe(422);
     });
 
     it('THEN taking one off leaves the rest, and it is not there to take off twice', async () => {
@@ -1512,6 +1571,35 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       expect(view.layoutBlocks).toMatchObject([
         { id: note.id, column: 1, row: 0, width: 2, height: 1 },
         { id: divider.id, column: 0, row: 4, width: 12, height: 1 },
+      ]);
+    });
+
+    it('THEN a vertical divider runs down a column’s edge beside the blocks there, never the grid’s own', async () => {
+      const metricId = await trackOne();
+      const line = await addBlock({ kind: 'verticalDivider' });
+      const arrange = (blocks: readonly object[]) =>
+        command('metrics.arrange', { projectId, blocks });
+
+      // Down the left edge of column 1, beside the measure that sits in it.
+      const beside = await arrange([
+        { blockId: metricId, column: 1, row: 0, width: 1, height: 4 },
+        { blockId: line.id, column: 1, row: 0, width: 1, height: 12 },
+      ]);
+      const onTheGridsEdge = await arrange([
+        { blockId: line.id, column: 0, row: 0, width: 1, height: 4 },
+      ]);
+      const wide = await arrange([{ blockId: line.id, column: 1, row: 0, width: 2, height: 4 }]);
+      const tooLong = await arrange([
+        { blockId: line.id, column: 1, row: 0, width: 1, height: 41 },
+      ]);
+
+      expect(line).toMatchObject({ kind: 'verticalDivider', width: 1, height: 4 });
+      expect(beside.statusCode).toBe(200);
+      expect(onTheGridsEdge.statusCode).toBe(422);
+      expect(wide.statusCode).toBe(422);
+      expect(tooLong.statusCode).toBe(422);
+      expect((await readTab()).layoutBlocks).toMatchObject([
+        { id: line.id, column: 1, row: 0, width: 1, height: 12 },
       ]);
     });
 

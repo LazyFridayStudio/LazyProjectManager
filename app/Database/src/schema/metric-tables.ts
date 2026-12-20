@@ -73,7 +73,7 @@ export interface MetricTable {
   gridRow: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
-export type LayoutBlockKindColumn = 'divider' | 'heading' | 'note' | 'goal';
+export type LayoutBlockKindColumn = 'divider' | 'verticalDivider' | 'heading' | 'note' | 'goal';
 
 /**
  * A divider, a heading, a note or a goal on a project's Metrics tab: laid

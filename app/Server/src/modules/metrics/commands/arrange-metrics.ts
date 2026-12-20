@@ -1,6 +1,8 @@
 import {
   arrangeMetricsCommand,
+  blocksOverlap,
   createCommandSuccess,
+  isBetweenColumns,
   isWithinLimits,
   LAYOUT_BLOCK_LIMITS,
   METRIC_BLOCK_LIMITS,
@@ -28,9 +30,13 @@ interface Held {
   readonly id: string;
   readonly table: 'metric' | 'metricLayoutBlock';
   readonly limits: BlockLimits;
+  /** A vertical divider: down the gap at its column's left edge, covering no cell. */
+  readonly isBetween: boolean;
 }
 
 const TOO_BIG = 'That block cannot be that size.';
+const ON_TOP = 'Two blocks cover the same cell.';
+const NO_EDGE = 'A vertical divider runs between two columns.';
 
 /**
  * Lays out a project's Metrics tab: where every block sits on the grid and how
@@ -41,10 +47,13 @@ const TOO_BIG = 'That block cannot be that size.';
  *
  * The blocks listed — measures and layout blocks alike — sit where they were
  * put, and read across the grid row by row. Each is held to the sizes its kind
- * may be: a divider one row, a measure two to eight. Any the list left out are taken off it, to be laid at the foot of the
- * tab after the rest in the order they had, so a block tracked in another tab
- * a moment before the drag is neither lost nor laid on top of another. A block
- * that is not this project's refuses the whole arrangement.
+ * may be: a divider one row, a measure two to eight. A vertical divider runs
+ * down a column's left edge, the first column's excepted, and covers nothing,
+ * so it is the one block another may sit beside in the same cell. Any the list
+ * left out are taken off it, to be laid at the foot of the tab after the rest
+ * in the order they had, so a block tracked in another tab a moment before the
+ * drag is neither lost nor laid on top of another. A block that is not this
+ * project's refuses the whole arrangement.
  */
 export const arrangeMetricsHandler = defineCommandHandler({
   definition: arrangeMetricsCommand,
@@ -88,6 +97,8 @@ async function arrange(request: {
   for (const block of input.blocks) {
     assertMayBe(ours.get(block.blockId), block);
   }
+
+  assertNoneOnTop(input.blocks.filter((block) => ours.get(block.blockId)?.isBetween === false));
 
   const listed = new Set(input.blocks.map((block) => block.blockId));
   const leftOut = held.filter((block) => !listed.has(block.id));
@@ -164,16 +175,18 @@ async function loadHeld(transaction: CommandTransaction, projectId: string): Pro
       place: block.place,
       table: 'metric' as const,
       limits: METRIC_BLOCK_LIMITS,
+      isBetween: false,
     })),
     ...layout.map((block) => ({
       id: block.id,
       place: block.place,
       table: 'metricLayoutBlock' as const,
       limits: LAYOUT_BLOCK_LIMITS[block.kind],
+      isBetween: isBetweenColumns(block.kind),
     })),
   ]
     .sort((first, second) => first.place - second.place)
-    .map(({ id, table, limits }) => ({ id, table, limits }));
+    .map(({ id, table, limits, isBetween }) => ({ id, table, limits, isBetween }));
 }
 
 /** Refuses a block that is not this project's, and one stretched past what its kind may be. */
@@ -184,5 +197,21 @@ function assertMayBe(block: Held | undefined, placed: Placed): void {
 
   if (!isWithinLimits(placed, block.limits)) {
     throw new InvariantViolatedError(TOO_BIG, { blocks: TOO_BIG });
+  }
+
+  // The grid's own left edge has nothing on the other side of it to divide.
+  if (block.isBetween && placed.column === 0) {
+    throw new InvariantViolatedError(NO_EDGE, { blocks: NO_EDGE });
+  }
+}
+
+/** Refuses two blocks that cover a cell between them. */
+function assertNoneOnTop(blocks: readonly Placed[]): void {
+  const isOnTop = blocks.some((block, index) =>
+    blocks.slice(index + 1).some((other) => blocksOverlap(block, other)),
+  );
+
+  if (isOnTop) {
+    throw new InvariantViolatedError(ON_TOP, { blocks: ON_TOP });
   }
 }

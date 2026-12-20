@@ -96,17 +96,11 @@
   color: var(--color-text-muted);
 }
 
-/* Taking it off the tab, and closing: together in the corner, close last. */
+/* Reading it again, taking it off the tab, and closing: together in the corner, close last. */
 .headActions {
   display: flex;
   gap: 6px;
   flex-shrink: 0;
-}
-
-.failure {
-  margin: 0;
-  font-size: var(--font-size-small);
-  color: var(--color-warn);
 }
 
 .problem {

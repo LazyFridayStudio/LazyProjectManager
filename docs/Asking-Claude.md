@@ -529,15 +529,20 @@ gives the blocks in reading order (across each row, top to bottom). A block
 that hasn't been placed yet, such as a new one, has `column` and `row` of
 `null`; the tab lays it under the placed blocks, in the first gap it fits.
 
-Besides what it measures, a tab can hold four kinds of layout block, in
+Besides what it measures, a tab can hold five kinds of layout block, in
 `layoutBlocks`:
 
-| Kind      | What it is                                     | Width | Height | Starts as |
-| --------- | ---------------------------------------------- | ----- | ------ | --------- |
-| `divider` | A dashed line, its `text` a label at the start | 1–12  | 1      | 4 × 1     |
-| `heading` | A section title; `text` is required            | 1–12  | 1–2    | 2 × 1     |
-| `note`    | A few lines of `text` (500 characters at most) | 1–6   | 1–8    | 1 × 2     |
-| `goal`    | One figure of one block against a `target`     | 1–4   | 1–8    | 1 × 2     |
+| Kind              | What it is                                     | Width | Height | Starts as |
+| ----------------- | ---------------------------------------------- | ----- | ------ | --------- |
+| `divider`         | A dashed line, its `text` a label at the start | 1–12  | 1      | 4 × 1     |
+| `verticalDivider` | A dashed line down the gap between columns     | 1     | 1–40   | 1 × 4     |
+| `heading`         | A section title; `text` is required            | 1–12  | 1–2    | 2 × 1     |
+| `note`            | A few lines of `text` (500 characters at most) | 1–6   | 1–8    | 1 × 2     |
+| `goal`            | One figure of one block against a `target`     | 1–4   | 1–8    | 1 × 2     |
+
+A `verticalDivider` covers no cell. Its `column` (1–11) is the column whose
+left edge it runs down, so it sits beside whatever is in that cell and the
+cell to its left, and both keep their full width. Its `text` must be empty.
 
 A measure is 1–4 by 2–8 and starts 1 × 4. All of them are `metric.manage`.
 `metrics.addLayoutBlock` takes `{ projectId, kind, text, width?, goal? }`;
@@ -560,7 +565,8 @@ curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: applicatio
 and layout blocks alike, by `blockId`. A block left out loses its cell and is
 laid at the foot of the tab. An id not in the project is a 404. The same id
 twice, a size its kind may not be, a block past column 12 (`column + width` over
-12), or two blocks covering the same cell is a 422:
+12), two blocks covering the same cell, or a vertical divider in column 0 is a
+422:
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
@@ -589,7 +595,14 @@ curl -s -H "Authorization: Bearer $LPM_KEY" \
 #   samples: [{ at: "2026-12-20T10:30:00.000Z", figures: { … } }, …] }  — every reading, last 3 days
 
 -d '{"commandId":"<uuid>","metricId":"<id>"}'  → /api/c/metrics.remove  # to the bin, readings and all
+-d '{"commandId":"<uuid>","metricId":"<id>"}'  → /api/c/metrics.readNow  # read it again now
 ```
+
+`metrics.readNow` (`metric.manage`) reads a block there and then instead of
+waiting for its turn: a Workshop item asks Steam, the overview asks Steam about
+every item it adds up (in one request), and a board measure is counted again.
+When Steam doesn't answer, it is a 422 whose message is Steam's reason, and the
+block's `lastFailure` says the same.
 
 `figures` holds `subscribers`, `lifetimeSubscribers`, `favourites`,
 `lifetimeFavourites` and `visitors` for any item, and `likes`, `dislikes`,

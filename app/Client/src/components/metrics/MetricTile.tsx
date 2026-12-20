@@ -104,8 +104,8 @@ function WorkshopTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX
         <MonthLine metric={metric} />
         <Strip metric={metric} />
         <Approval metric={metric} />
-        <Failure metric={metric} />
       </span>
+      <Failure metric={metric} />
     </button>
   );
 }
@@ -392,6 +392,11 @@ function FirstCard({
   );
 }
 
+/**
+ * A small amber mark in the tile's corner when its last reading failed. Why is
+ * said on hover here, and in the corner of the screen when the tab shows it,
+ * so the tile's figures stay where they always are.
+ */
 function Failure({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
   if (metric.lastFailure === null) {
     return null;
@@ -399,7 +404,20 @@ function Failure({ metric }: { metric: MetricSummary }): React.JSX.Element | nul
 
   return (
     <span className={styles.failure} title={metric.lastFailure.reason}>
-      {metric.lastFailure.reason}
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M8 2.2 14.2 13H1.8z" />
+        <path d="M8 6.6v2.8M8 11.3v.1" />
+      </svg>
     </span>
   );
 }

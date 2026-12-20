@@ -6,7 +6,7 @@ import {
   type MetricSummary,
 } from '@lpm/shared';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
@@ -17,13 +17,18 @@ import {
   rangesFor,
   type MetricRange,
 } from '../../logic/metrics/metric-ranges.js';
-import { useMetricHistory, useRemoveMetric } from '../../logic/metrics/use-metrics.js';
+import {
+  useMetricHistory,
+  useReadMetricNow,
+  useRemoveMetric,
+} from '../../logic/metrics/use-metrics.js';
 import { formatInstantDate, formatTimeAgo } from '../../logic/projects/format-project-values.js';
 import {
   Button,
   ButtonIcon,
   CloseIcon,
   Loading,
+  RefreshIcon,
   TrashIcon,
   useDisplay,
   useModalDialog,
@@ -70,18 +75,20 @@ export function MetricDialog({
   const [rangeId, setRangeId] = useState(DEFAULT_RANGE_ID);
   const range = rangeById(ranges, rangeId);
 
+  useFailureNotice(metric);
+
   return (
-    <dialog {...dialog.dialogProps} className={styles.dialog} aria-label={metric.title}>
+    <dialog
+      {...dialog.dialogProps}
+      className={styles.dialog}
+      aria-label={metric.title}
+      // Its buttons are along the top, so its messages keep to the bottom corner.
+      data-actions="top"
+    >
       <div className={styles.body}>
         <Heading slug={slug} metric={metric} canManage={canManage} onClose={dialog.close}>
           <Segmented label="How far back" options={ranges} value={range.id} onChange={setRangeId} />
         </Heading>
-
-        {metric.lastFailure !== null && (
-          <p className={styles.failure} role="status">
-            {metric.lastFailure.reason}
-          </p>
-        )}
 
         <History metric={metric} range={range} hasSteamKey={hasSteamKey} />
         <Cards slug={slug} metric={metric} />
@@ -93,12 +100,30 @@ export function MetricDialog({
 }
 
 /**
+ * Says why the block's last reading failed in the corner of the screen, where
+ * every warning goes, rather than across the panel: once as it is opened, and
+ * again only if it fails anew while it is open.
+ */
+function useFailureNotice(metric: MetricSummary): void {
+  const { showWarning } = useDisplay();
+  const failedAt = metric.lastFailure?.at ?? null;
+  const reason = metric.lastFailure?.reason ?? null;
+
+  useEffect(() => {
+    if (failedAt !== null && reason !== null) {
+      showWarning(reason);
+    }
+  }, [failedAt, reason, showWarning]);
+}
+
+/**
  * The picture, the name, where it comes from — which is the link there — with
- * how far back to look under it, and the two things done to the panel itself:
- * taking the block off the tab, and closing.
+ * how far back to look under it, and the three things done to the panel
+ * itself: reading it again now, taking the block off the tab, and closing.
  *
  * Side by side in the corner, as an opened asset has them, with the red one
- * first so the close button is always in the same place.
+ * just before the close button, so the close button is always in the same
+ * place.
  */
 function Heading({
   slug,
@@ -135,6 +160,7 @@ function Heading({
       </div>
 
       <div className={styles.headActions}>
+        {canManage && <ReadNow metric={metric} />}
         {canManage && <StopTracking metric={metric} onRemoved={onClose} />}
         <Button aria-label="Close" title="Close" onClick={onClose}>
           <ButtonIcon>
@@ -174,6 +200,38 @@ function Source({ slug, metric }: { slug: string; metric: MetricSummary }): Reac
     >
       {metric.scope ?? 'Board'}
     </Link>
+  );
+}
+
+/**
+ * Reading it again now, for whoever may, rather than waiting for the project's
+ * clock: Steam asked there and then, or the board counted again. Steam not
+ * answering is said in the corner, as every warning is.
+ */
+function ReadNow({ metric }: { metric: MetricSummary }): React.JSX.Element {
+  const read = useReadMetricNow();
+  const display = useDisplay();
+
+  return (
+    <Button
+      aria-label="Refresh"
+      title="Fetch the latest"
+      busy={read.isPending}
+      onClick={() => {
+        read.mutate(
+          { metricId: metric.id },
+          {
+            onError: (error) => {
+              display.showWarning(describeFailure(error));
+            },
+          },
+        );
+      }}
+    >
+      <ButtonIcon>
+        <RefreshIcon size={14} />
+      </ButtonIcon>
+    </Button>
   );
 }
 
