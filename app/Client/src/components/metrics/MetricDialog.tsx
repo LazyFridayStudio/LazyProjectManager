@@ -117,12 +117,15 @@ function Heading({
   return (
     <div className={styles.heading}>
       {metric.pictureUrl !== null && (
-        <img
-          className={styles.picture}
-          src={metric.pictureUrl}
-          alt=""
-          referrerPolicy="no-referrer"
-        />
+        // In a box the picture fills, so its own shape never sets the heading's height.
+        <span className={styles.pictureBox}>
+          <img
+            className={styles.picture}
+            src={metric.pictureUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+          />
+        </span>
       )}
 
       <div className={styles.names}>

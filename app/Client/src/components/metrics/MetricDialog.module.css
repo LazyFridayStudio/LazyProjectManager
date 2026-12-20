@@ -33,13 +33,27 @@
   gap: 14px;
 }
 
-/* The picture at a thumbnail, so the figures are what the eye lands on. */
-.picture {
-  width: 128px;
-  aspect-ratio: 16 / 9;
-  flex-shrink: 0;
+/*
+ * The picture at a thumbnail, so the figures are what the eye lands on, as
+ * tall as the name, the link and the range switch beside it: the heading is
+ * one even block, not a picture with text running on below it.
+ */
+.pictureBox {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 160px;
+  min-height: 72px;
+  overflow: hidden;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-tag);
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 
@@ -428,7 +442,7 @@
  * that was pressed to get here showed the picture already.
  */
 @media (max-width: 560px) {
-  .picture {
+  .pictureBox {
     display: none;
   }
 }
