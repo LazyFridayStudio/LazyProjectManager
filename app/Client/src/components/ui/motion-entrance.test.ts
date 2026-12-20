@@ -412,14 +412,12 @@ describe('GIVEN a screen of blocks coming into view together', () => {
 });
 
 describe('GIVEN a block on a screen that keeps its blocks living', () => {
-  const LINE = '<svg data-idle="glint"></svg><span data-idle="ring"></span>';
+  const DOT = '<span data-idle="breathe"></span>';
 
   beforeEach(() => {
     asksForLessMotion(false);
     watchesLikeABrowser();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-    // The gap between turns is a little irregular; held to its middle here.
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   });
 
@@ -441,55 +439,78 @@ describe('GIVEN a block on a screen that keeps its blocks living', () => {
     return { stage, root: seen.target };
   }
 
-  describe('WHEN it has been on the screen a while', () => {
-    it('THEN a light runs along its line, through a window the browser can move', () => {
-      const { stage, root } = onStage(LINE, 5000);
-
-      expect(Object.keys(playOf(part(root, 'svg')).keyframes)).toContain('maskPosition');
-      stage.stop();
-    });
-
-    it('THEN its dot rings as the light gets to it, not before', () => {
-      const { stage, root } = onStage(LINE, 5000);
-
-      expect(playOf(part(root, '[data-idle="ring"]')).options.delay).toBeGreaterThan(
-        playOf(part(root, 'svg')).options.delay,
-      );
-      stage.stop();
-    });
-
-    it('THEN its live dot breathes in and out, for as long as it is there', () => {
-      const { stage, root } = onStage('<span data-idle="breathe"></span>', 5000);
+  describe('WHEN it has landed', () => {
+    it('THEN its live dot breathes a glow in and out, for as long as it is there', () => {
+      const { stage, root } = onStage(DOT, 4000);
 
       expect(playOf(part(root, 'span')).options).toMatchObject({
         repeat: Number.POSITIVE_INFINITY,
         repeatType: 'reverse',
       });
+      expect(Object.keys(playOf(part(root, 'span')).keyframes).sort()).toEqual([
+        'opacity',
+        'scale',
+      ]);
       stage.stop();
     });
   });
 
-  describe('WHEN it has nothing to light, such as a note', () => {
-    it('THEN its turn never comes', () => {
-      const { stage, root } = onStage('<span>Note</span>', 20_000);
+  describe('WHEN it is still arriving', () => {
+    it('THEN its dot does not breathe yet, so nothing glows before the dot has popped in', () => {
+      const { stage, root } = onStage(DOT, 1500);
 
-      expect(played.filter((each) => each.element !== root)).toEqual([]);
+      expect(played.some((each) => each.element === part(root, 'span'))).toBe(false);
+      stage.stop();
+    });
+
+    it('THEN the pointer coming over it plays nothing over its arrival', () => {
+      const { stage, root } = onStage(DOT, 1000);
+
+      root.dispatchEvent(new Event('pointerenter'));
+
+      expect(played.some((each) => each.element === part(root, 'span'))).toBe(false);
       stage.stop();
     });
   });
 
   describe('WHEN the pointer comes over it once it has landed', () => {
-    it('THEN its light runs at once, without waiting for its turn', () => {
-      const { stage, root } = onStage(LINE, 3000);
+    it('THEN the glow round its dot comes up and is held there', () => {
+      const { stage, root } = onStage(DOT, 4000);
 
       root.dispatchEvent(new Event('pointerenter'));
 
-      expect(played.some((each) => each.element === part(root, 'svg'))).toBe(true);
+      expect(playOf(part(root, 'span')).keyframes.opacity?.at(-1)).toBe('1');
+      expect(playOf(part(root, 'span')).options.repeat).toBeUndefined();
+      stage.stop();
+    });
+
+    it('THEN its glow stays up while the pointer stays, however long that is', async () => {
+      const { stage, root } = onStage(DOT, 4000);
+      const dot = part(root, 'span');
+
+      root.dispatchEvent(new Event('pointerenter'));
+      await playOf(dot).finish();
+      vi.advanceTimersByTime(10_000);
+
+      expect(playOf(dot).keyframes.opacity?.at(-1)).toBe('1');
+      expect(playOf(dot).options.repeat).toBeUndefined();
+      stage.stop();
+    });
+
+    it('THEN as it leaves, the glow comes down and goes back to breathing', async () => {
+      const { stage, root } = onStage(DOT, 4000);
+      const dot = part(root, 'span');
+
+      root.dispatchEvent(new Event('pointerenter'));
+      root.dispatchEvent(new Event('pointerleave'));
+      await playOf(dot).finish();
+
+      expect(playOf(dot).options.repeat).toBe(Number.POSITIVE_INFINITY);
       stage.stop();
     });
 
     it('THEN its picture leans in and is held there, and leans back out when it leaves', async () => {
-      const { stage, root } = onStage('<img data-idle="zoom">', 3000);
+      const { stage, root } = onStage('<img data-idle="zoom">', 4000);
       const picture = part(root, 'img');
 
       root.dispatchEvent(new Event('pointerenter'));
@@ -504,25 +525,14 @@ describe('GIVEN a block on a screen that keeps its blocks living', () => {
     });
   });
 
-  describe('WHEN the pointer comes over it while it is still arriving', () => {
-    it('THEN nothing more plays over its arrival', () => {
-      const { stage, root } = onStage(LINE, 1000);
-
-      root.dispatchEvent(new Event('pointerenter'));
-
-      expect(played.some((each) => each.element === part(root, 'svg'))).toBe(false);
-      stage.stop();
-    });
-  });
-
-  describe('WHEN its screen closes', () => {
-    it('THEN its turn never comes again', () => {
-      const { stage, root } = onStage(LINE, 1000);
+  describe('WHEN its screen closes before it has landed', () => {
+    it('THEN its dot never starts breathing', () => {
+      const { stage, root } = onStage(DOT, 1000);
 
       stage.stop();
       vi.advanceTimersByTime(20_000);
 
-      expect(played.some((each) => each.element === part(root, 'svg'))).toBe(false);
+      expect(played.some((each) => each.element === part(root, 'span'))).toBe(false);
     });
   });
 });

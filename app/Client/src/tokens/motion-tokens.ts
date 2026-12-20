@@ -46,12 +46,6 @@ export const motionDurationMs = {
    */
   stagger: 40,
   /**
-   * A light running along a line, a bar or a divider once a screen has
-   * arrived, to say what it shows is live. Slow enough to follow with the eye,
-   * and gone before anybody wonders what it was.
-   */
-  glint: 1500,
-  /**
    * Half a breath of a live dot's glow: in over this long, and out again over
    * the same. Slower than anything that moves somewhere, so it reads as alive
    * rather than as asking to be looked at.

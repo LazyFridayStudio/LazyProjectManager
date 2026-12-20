@@ -536,6 +536,8 @@ interface Choreography {
   readonly repeatType?: 'reverse';
   /** Kept where it ends rather than handed back to its stylesheet: a picture held leaning in. */
   readonly holds?: boolean;
+  /** What plays once it ends, from where it ends: a dot's glow settling back into breathing. */
+  readonly next?: Choreography;
 }
 
 const STEP = motionDurationMs.stagger;
@@ -701,7 +703,9 @@ function play(element: Movable, choreography: Choreography, delayMs: number): vo
 
     running.delete(element);
 
-    if (choreography.holds !== true) {
+    if (choreography.next !== undefined) {
+      play(element, choreography.next, 0);
+    } else if (choreography.holds !== true) {
       settle(element, propertiesOf(choreography));
     }
   });
@@ -1114,71 +1118,36 @@ export function glide(element: HTMLElement, from: { left: number; width: number 
 const SLID = ['left', 'width'] as const;
 
 /*
- * Life: a screen that has arrived keeps moving a little.
+ * Life: a screen that has arrived keeps breathing.
  *
- * Once its blocks have landed, now and then a light runs along one block's
- * line and its dot rings as the light reaches it, its change ticks over, a
- * goal's bar shines, or a divider's dashes light up one after another. One
- * block at a time, somewhere on the screen, each a good few seconds apart:
- * enough to say the figures are live, never enough to be something to watch.
- * A live dot breathes its glow in and out the whole time, and a block under
- * the pointer answers it, its light running at once and its picture leaning in.
+ * Once its blocks have landed, today's dot on every line breathes a soft glow
+ * in and out, each from a moment of its own, so the figures read as live
+ * without anything on the screen asking to be looked at. A block under the
+ * pointer answers it: its dot's glow comes up and holds, and its picture leans
+ * in, both going back as the pointer leaves.
  */
 
 /**
  * What lives in a block once it has arrived, as its `data-idle` names it.
  *
- * - `glint`: a light running along a line, from its start to today.
- * - `ring`: a ring spreading from today's dot as the light reaches it.
- * - `tick`: a change swelling a little and settling, as if it had just ticked.
- * - `shine`: a light passing along a filled bar.
- * - `run`: a light running along a divider's dashes.
- * - `fall`: the same, down a vertical divider.
- * - `breathe`: a live dot's glow, in and out for as long as it is on the screen.
+ * - `breathe`: a live dot's glow, in and out for as long as it is on the
+ *   screen, and up while the pointer is over its block.
  * - `zoom`: a picture leaning in while the pointer is over its block.
  */
-export type IdlePart = 'glint' | 'ring' | 'tick' | 'shine' | 'run' | 'fall' | 'breathe' | 'zoom';
+export type IdlePart = 'breathe' | 'zoom';
 
-/** What plays when a block's turn comes, or the pointer comes over it. */
-type PulsePart = Exclude<IdlePart, 'breathe' | 'zoom'>;
-
-/** A light passing along a part through a soft window, from beyond its start to beyond its end. */
-function sweep(axis: 'across' | 'down'): Choreography {
-  const along = ['-40%', '-13%', '113%', '140%'];
-
-  return {
-    steps: {
-      opacity: ['0', '1', '1', '0'],
-      'mask-position': along.map((place) => (axis === 'across' ? `${place} 0%` : `0% ${place}`)),
-    },
-    times: [0, 0.15, 0.85, 1],
-    duration: 'glint',
-    ease: 'draw',
-    after: 0,
-  };
-}
-
-/** When the light has all but reached the end of its line. */
-const GLINT_ARRIVES = motionDurationMs.glint * 0.8;
-
-const PULSE: Readonly<Record<PulsePart, Choreography>> = {
-  glint: sweep('across'),
-  shine: sweep('across'),
-  run: sweep('across'),
-  fall: sweep('down'),
-  ring: { ...CHOREOGRAPHY.ring, after: GLINT_ARRIVES },
-  tick: {
-    steps: { scale: ['1', '1.12', '1'] },
-    times: [0, 0.35, 1],
-    duration: 'pop',
-    ease: 'arrive',
-    after: GLINT_ARRIVES,
-  },
-};
+/** A live dot's glow at the bottom of a breath, and at the top. */
+const BREATH_ENDS = {
+  quiet: { opacity: '0.15', scale: '0.7' },
+  full: { opacity: '0.75', scale: '1.3' },
+} as const;
 
 /** A live dot's glow: in, and back out the way it came, for as long as it is there. */
 const BREATH: Choreography = {
-  steps: { opacity: ['0.1', '0.6'], scale: ['0.7', '1.25'] },
+  steps: {
+    opacity: [BREATH_ENDS.quiet.opacity, BREATH_ENDS.full.opacity],
+    scale: [BREATH_ENDS.quiet.scale, BREATH_ENDS.full.scale],
+  },
   duration: 'breathe',
   ease: 'breathe',
   after: 0,
@@ -1186,35 +1155,24 @@ const BREATH: Choreography = {
   repeatType: 'reverse',
 };
 
+/** How bright and how wide a dot's glow comes up under the pointer. */
+const GLOWS_TO = { opacity: '1', scale: '1.7' } as const;
+
 /** How far a picture leans in under the pointer. */
 const LEANS_TO = '1.08';
 
-const PULSE_PARTS = new Set<string>(Object.keys(PULSE));
-
-function isPulsePart(name: string | undefined): name is PulsePart {
-  return name !== undefined && PULSE_PARTS.has(name);
-}
+/** How often a screen looks for live dots that have come into view and are not breathing yet. */
+const BREATHS_CHECKED_EVERY_MS = 1000;
 
 function partsNamed(block: Element, part: IdlePart): Movable[] {
   return [...block.querySelectorAll<Movable>(`[data-idle="${part}"]`)];
 }
 
-/** Whether a block has anything to play when its turn comes: a note or a heading has not. */
-function canPulse(block: Element): boolean {
-  return [...block.querySelectorAll<Movable>('[data-idle]')].some((element) =>
-    isPulsePart(element.dataset.idle),
-  );
-}
+/** How a part is drawn right now, for a movement about to set off from there. */
+function drawnNow(element: Movable, property: string, otherwise: string): string {
+  const drawn = window.getComputedStyle(element).getPropertyValue(property).trim();
 
-/** Plays a block's light, ring and tick, each when it falls. */
-function pulse(block: Element): void {
-  for (const element of block.querySelectorAll<Movable>('[data-idle]')) {
-    const part = element.dataset.idle;
-
-    if (isPulsePart(part)) {
-      play(element, PULSE[part], PULSE[part].after);
-    }
-  }
+  return drawn === '' || drawn === 'none' ? otherwise : drawn;
 }
 
 /** Starts each live dot of a block breathing that is not already, each from a moment of its own. */
@@ -1226,13 +1184,50 @@ function breatheIn(block: Element): void {
   }
 }
 
+/** Brings a block's live dots up to their full glow and holds them, or lets them back into breathing. */
+function glow(block: Element, up: boolean): void {
+  for (const element of partsNamed(block, 'breathe')) {
+    halt(element);
+
+    const from = {
+      opacity: drawnNow(element, 'opacity', '0'),
+      scale: drawnNow(element, 'scale', '1'),
+    };
+
+    play(
+      element,
+      up
+        ? {
+            steps: {
+              opacity: [from.opacity, GLOWS_TO.opacity],
+              scale: [from.scale, GLOWS_TO.scale],
+            },
+            duration: 'arrive',
+            ease: 'arrive',
+            after: 0,
+            holds: true,
+          }
+        : {
+            steps: {
+              opacity: [from.opacity, BREATH_ENDS.quiet.opacity],
+              scale: [from.scale, BREATH_ENDS.quiet.scale],
+            },
+            duration: 'land',
+            ease: 'arrive',
+            after: 0,
+            next: BREATH,
+          },
+      0,
+    );
+  }
+}
+
 /** Leans a block's picture in, held there, or back out from wherever it has got to. */
 function lean(block: Element, inward: boolean): void {
   for (const element of partsNamed(block, 'zoom')) {
     halt(element);
 
-    const drawn = window.getComputedStyle(element).getPropertyValue('scale').trim();
-    const from = drawn === '' || drawn === 'none' ? '1' : drawn;
+    const from = drawnNow(element, 'scale', '1');
 
     play(
       element,
@@ -1253,33 +1248,10 @@ function lean(block: Element, inward: boolean): void {
 /** From when a block sets off until it has finished arriving and may start living. */
 const SETTLED_MS = 2600;
 
-/** However lively the screen, a block rests at least this long between its turns. */
-const RESTS_MS = 6000;
-
-/** About how often each block in view has its turn: the gap between turns is this shared among them. */
-const EACH_BLOCK_EVERY_MS = 9000;
-
-/** The gap between two turns, whatever is in view: never a flurry, never a lull. */
-const GAP_MS = { shortest: 700, longest: 2400 } as const;
-
-/** A block the pointer comes back over this soon after its light ran does not run it again. */
-const HOVER_AGAIN_MS = 1200;
-
-/** How long until the next block's turn, a little irregular so it never reads as a metronome. */
-function gapFor(inView: number): number {
-  const even = Math.min(
-    GAP_MS.longest,
-    Math.max(GAP_MS.shortest, EACH_BLOCK_EVERY_MS / Math.max(1, inView)),
-  );
-
-  return even * (0.75 + Math.random() * 0.5);
-}
-
 /** What the stage knows of one block's life. */
 interface Life {
   /** When it set off, or Infinity until it has been seen. */
   enteredAt: number;
-  pulsedAt: number;
   hovered: boolean;
 }
 
@@ -1296,55 +1268,33 @@ function hasLanded(life: Life | undefined, now: number): life is Life {
   return life !== undefined && now - life.enteredAt > SETTLED_MS;
 }
 
-/**
- * One beat of a screen's life: every landed block in view breathing, and one
- * of those whose turn is due, chosen at random, playing its light.
- */
-function liveOneBeat(
+/** Every landed block in view breathing, but one the pointer is over, whose glow is held up. */
+function breatheInView(
   lives: ReadonlyMap<HTMLElement, Life>,
   inView: ReadonlySet<HTMLElement>,
 ): void {
-  const now = performance.now();
-
   if (document.hidden || prefersLessMotion()) {
     return;
   }
 
-  const landed = [...inView].filter((block) => hasLanded(lives.get(block), now));
-  const due = landed.filter((block) => {
+  const now = performance.now();
+
+  for (const block of inView) {
     const life = lives.get(block);
 
-    return life !== undefined && !life.hovered && now - life.pulsedAt > RESTS_MS && canPulse(block);
-  });
-  const chosen = due[Math.floor(Math.random() * due.length)];
-  const life = chosen === undefined ? undefined : lives.get(chosen);
-
-  landed.forEach(breatheIn);
-
-  if (chosen !== undefined && life !== undefined) {
-    life.pulsedAt = now;
-    pulse(chosen);
+    if (hasLanded(life, now) && !life.hovered) breatheIn(block);
   }
 }
 
-/**
- * What a landed block does as the pointer comes over it and leaves: its
- * picture leaning in and out, and its light running at once unless it just ran.
- */
+/** What a landed block does as the pointer comes over it and leaves. */
 function answersThePointer(block: HTMLElement, life: Life): (hovered: boolean) => () => void {
   return (hovered) => () => {
-    const now = performance.now();
-
     life.hovered = hovered;
 
-    if (prefersLessMotion() || !hasLanded(life, now)) return;
+    if (prefersLessMotion() || !hasLanded(life, performance.now())) return;
 
+    glow(block, hovered);
     lean(block, hovered);
-
-    if (hovered && now - life.pulsedAt > HOVER_AGAIN_MS) {
-      life.pulsedAt = now;
-      pulse(block);
-    }
   };
 }
 
@@ -1356,13 +1306,13 @@ function createLives(): Lives {
 
   const beat = (): void => {
     timer = undefined;
-    liveOneBeat(lives, inView);
+    breatheInView(lives, inView);
     keepBeating();
   };
 
   const keepBeating = (): void => {
     if (timer === undefined && lives.size > 0) {
-      timer = setTimeout(beat, gapFor(inView.size));
+      timer = setTimeout(beat, BREATHS_CHECKED_EVERY_MS);
     }
   };
 
@@ -1377,11 +1327,7 @@ function createLives(): Lives {
 
   return {
     add: (block) => {
-      const life: Life = {
-        enteredAt: Number.POSITIVE_INFINITY,
-        pulsedAt: -Infinity,
-        hovered: false,
-      };
+      const life: Life = { enteredAt: Number.POSITIVE_INFINITY, hovered: false };
       const answer = answersThePointer(block, life);
       const over = answer(true);
       const out = answer(false);

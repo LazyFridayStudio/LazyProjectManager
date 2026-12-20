@@ -134,34 +134,13 @@
 }
 
 /*
- * The line again, brighter and glowing, seen only through a soft window of
- * light that runs along it now and then. Unseen at rest: the window sits off
- * the line's start until it runs.
+ * Today's glow, breathing in and out once its block has arrived, and coming up
+ * while the pointer is over the block. Unseen at rest.
  */
-.sparkGlint {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  opacity: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 0 3px currentColor);
-  mask-image: linear-gradient(90deg, transparent, currentColor 50%, transparent);
-  mask-position: -40% 0%;
-  mask-repeat: no-repeat;
-  mask-size: 28% 100%;
-}
-
-.sparkGlintLine {
-  stroke: color-mix(in srgb, currentColor 55%, white);
-}
-
-/* Today's glow, breathing in and out once its block has arrived. Unseen at rest. */
 .sparkHalo {
   position: absolute;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: radial-gradient(circle, currentColor 0%, transparent 70%);
   opacity: 0;

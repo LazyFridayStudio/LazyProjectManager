@@ -21,7 +21,7 @@ import { linePoints, type MetricRange } from '../../logic/metrics/metric-ranges.
 import { Sparkline } from '../charts/Sparkline.js';
 import { ChangePill } from './ChangePill.js';
 import { CountedNumber } from './CountedNumber.js';
-import { FigureMark } from './FigureIcon.js';
+import { FigureIcon, FigureMark } from './FigureIcon.js';
 import styles from './MetricTile.module.css';
 
 /**
@@ -329,7 +329,12 @@ function describeFirstPoint(count: number, range: MetricRange): string {
   return range.kind === 'days' ? 'Day 1' : 'First reading';
 }
 
-/** Three of the other figures, or five on a wide block, each with its mark, as short as it reads. */
+/**
+ * Three of the other figures, or five on a wide block, as short as each reads:
+ * a column each, its mark loose in its own colour beside its count and its
+ * name under both. No square behind the mark: that is the headline's, and five
+ * more of them read as a row of badges rather than of figures.
+ */
 function Strip({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
   const figures = STRIP.filter((figure) => metric.figures[figure] !== undefined);
 
@@ -347,11 +352,16 @@ function Strip({ metric }: { metric: MetricSummary }): React.JSX.Element | null 
           // The whole count, for whoever wants more than `15.3K`.
           title={`${formatFigure(metric.figures[figure])} ${describeMetricFigure(figure).toLowerCase()}`}
         >
-          <FigureMark figure={figure} size="small" />
-          <span className={styles.statText}>
+          <span className={styles.statFigure}>
+            <span
+              className={styles.statIcon}
+              style={{ '--figure': figureColorOf(figure) } as React.CSSProperties}
+            >
+              <FigureIcon figure={figure} size={14} />
+            </span>
             <span className={styles.statValue}>{formatCompact(metric.figures[figure])}</span>
-            <span className={styles.statLabel}>{describeMetricFigure(figure)}</span>
           </span>
+          <span className={styles.statLabel}>{describeMetricFigure(figure)}</span>
         </span>
       ))}
     </span>

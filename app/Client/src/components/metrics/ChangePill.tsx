@@ -23,8 +23,7 @@ import styles from './ChangePill.module.css';
  * of an item's first day.
  *
  * It snaps into place once the number beside it has counted, and again
- * whenever it says something new: another range, another reading. Once it has
- * arrived, a change that moved ticks as the light along its line reaches today.
+ * whenever it says something new: another range, another reading.
  */
 export function ChangePill({
   change,
@@ -51,7 +50,6 @@ export function ChangePill({
       ref={ref}
       className={styles.pill}
       data-enter="pill"
-      data-idle={direction === 'flat' ? undefined : 'tick'}
       data-tone={toneOfChange(change.change, figure)}
       title={describeWindow(change, span)}
     >

@@ -377,12 +377,13 @@ so the two cannot come to disagree about what a button is or what it is called.
   turn, so nothing is seen and then vanishes to come in. A counting number
   stays React's text: the helper writes the figures in between into the same
   text node and stops the moment React writes there.
-- Once a stage's blocks have landed it keeps them living: parts marked
-  `data-idle` (`glint`, `ring`, `tick`, `shine`, `run`, `fall`) play when their
-  block's turn comes, one block in view at a time, and at once when the pointer
-  comes over it. `breathe` loops for as long as its block is there, and `zoom`
-  leans a picture in while the pointer is over it. A part's rest state is
-  unseen, so nothing of it shows until it plays.
+- Once a stage's blocks have landed it keeps them living, and only a little: a
+  part marked `data-idle="breathe"` (a line's live dot's glow) loops in and out
+  for as long as its block is in view, and comes up and holds while the pointer
+  is over its block; `zoom` leans a picture in while the pointer is there. A
+  part's rest state is unseen, so nothing of it shows until it plays. A step
+  can hand on to another (`next`) rather than settle, as a glow coming down goes
+  back to breathing.
 - Steps are named as a stylesheet names them (`clip-path`), and turned into the
   name the browser animates (`clipPath`) when they play. Given the first, the
   browser drops the property without a word.

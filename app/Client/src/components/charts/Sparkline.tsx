@@ -29,9 +29,9 @@ const INSET = 10;
  * has landed. It draws itself again whenever `drawKey` changes, and the ring
  * spreads again whenever `pulseKey` does: a new range, a new reading.
  *
- * Once it has arrived it stays alive on a screen that keeps its blocks living:
- * today's dot breathes a glow in and out, and now and then a light runs along
- * the line to the dot, which rings as it gets there.
+ * Once it has arrived, on a screen that keeps its blocks living, today's dot
+ * breathes a soft glow in and out, and the glow comes up while the pointer is
+ * over its block.
  */
 export function Sparkline({
   points,
@@ -56,7 +56,6 @@ export function Sparkline({
   useRedraws(ring, pulseKey);
 
   const gradient = `spark${useId().replaceAll(/[^A-Za-z0-9]/g, '')}`;
-  const glow = `${gradient}glow`;
   const placed = place(points);
   const last = placed.at(-1);
   const isLine = placed.length >= 2;
@@ -111,34 +110,6 @@ export function Sparkline({
         )}
       </svg>
 
-      {isLine && (
-        // The line again, brighter, seen only through the window of light that
-        // runs along it: unseen at rest.
-        <svg
-          className={styles.sparkGlint}
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          data-idle="glint"
-        >
-          <defs>
-            <linearGradient id={glow} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity={0.45} />
-              <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <path d={area} fill={`url(#${glow})`} />
-          <path
-            className={styles.sparkGlintLine}
-            d={line.join('')}
-            fill="none"
-            strokeWidth={3}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-      )}
-
       {last !== undefined && (
         <>
           <span className={styles.sparkHalo} style={placeOf(last, isLine)} data-idle="breathe" />
@@ -151,7 +122,6 @@ export function Sparkline({
             className={styles.sparkRing}
             style={placeOf(last, isLine)}
             data-enter="ring"
-            data-idle="ring"
           />
         </>
       )}

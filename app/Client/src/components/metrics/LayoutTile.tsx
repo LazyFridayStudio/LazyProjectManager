@@ -96,7 +96,10 @@ function Shell({
   );
 }
 
-/** A dashed line across its block, with its label at the start of it when it has one. */
+/**
+ * A dashed line across its block, with its label at the start of it when it has
+ * one, set as a heading block's words are: a divider names a section too.
+ */
 function DividerTile(props: LayoutTileProps): React.JSX.Element {
   const { text } = props.block;
 
@@ -112,9 +115,7 @@ function DividerTile(props: LayoutTileProps): React.JSX.Element {
         data-enter="span"
         role={props.onPress === null ? 'separator' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
-      >
-        <span className={styles.dividerRun} data-idle="run" />
-      </span>
+      />
     </Shell>
   );
 }
@@ -129,9 +130,7 @@ function VerticalDividerTile(props: LayoutTileProps): React.JSX.Element {
         role={props.onPress === null ? 'separator' : undefined}
         aria-orientation={props.onPress === null ? 'vertical' : undefined}
         aria-hidden={props.onPress === null ? undefined : true}
-      >
-        <span className={styles.verticalRun} data-idle="fall" />
-      </span>
+      />
     </Shell>
   );
 }
@@ -214,9 +213,7 @@ function GoalTile(props: LayoutTileProps): React.JSX.Element {
         </span>
       </span>
       <span className={styles.goalBar} aria-hidden>
-        <span className={styles.goalFill} data-enter="grow">
-          <span className={styles.goalShine} data-idle="shine" />
-        </span>
+        <span className={styles.goalFill} data-enter="grow" />
       </span>
     </Shell>
   );
