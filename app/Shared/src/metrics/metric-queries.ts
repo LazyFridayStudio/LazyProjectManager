@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineQuery } from '../envelope/query-definition.js';
 import { projectSlugSchema } from '../projects/project-vocabulary.js';
-import { figureChangeSchema, metricReadingSchema } from './metric-history.js';
+import { figureChangeSchema, metricReadingSchema, metricSampleSchema } from './metric-history.js';
 import { metricFiguresSchema, metricSourceSchema } from './metric-vocabulary.js';
 
 /**
@@ -112,6 +112,11 @@ export const metricHistoryViewSchema = z.object({
   metricId: z.string().uuid(),
   /** A reading a day, oldest first, from the day tracking started. */
   readings: z.array(metricReadingSchema),
+  /**
+   * Every reading of the last three days, oldest first, for the ranges shorter
+   * than a week. A board measure's last one is now, as it is counted live.
+   */
+  samples: z.array(metricSampleSchema),
 });
 
 export type MetricHistoryView = z.infer<typeof metricHistoryViewSchema>;

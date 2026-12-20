@@ -1,5 +1,5 @@
 import { sql, type Database, type DatabaseTransaction } from '@lpm/database';
-import { DEFAULT_METRIC_READ_INTERVAL, readingDayOf } from '@lpm/shared';
+import { DEFAULT_METRIC_READ_INTERVAL, SAMPLES_KEPT_FOR_MINUTES, readingDayOf } from '@lpm/shared';
 
 import type { WorkshopItem } from '../../domain/index.js';
 
@@ -30,8 +30,10 @@ interface Reading {
  *
  * The item's row takes the reading whole, so its tile is one row; the day's
  * row takes it too, replacing whatever was read earlier that day, so the
- * history keeps a day's last word. The title and the picture are Steam's
- * current ones: an item renamed there is renamed here within the hour.
+ * history keeps a day's last word; and a sample keeps it as it was taken, for
+ * the ranges shorter than a week, dropping this item's samples too old for
+ * any of them. The title and the picture are Steam's current ones: an item
+ * renamed there is renamed here at its next reading.
  *
  * A reading clears the last failure, which is how a tile stops saying Steam
  * could not be reached.
@@ -70,6 +72,29 @@ export async function recordReading(
         readAt: sql`excluded.read_at`,
       }),
     )
+    .execute();
+
+  await keepSample(database, reading, figures);
+}
+
+/** One reading as it was taken, and none of this metric's older than the short ranges reach. */
+async function keepSample(
+  database: Database | DatabaseTransaction,
+  reading: Reading,
+  figures: string,
+): Promise<void> {
+  await database
+    .insertInto('metricSample')
+    .values({ metricId: reading.metricId, readAt: reading.at, figures })
+    .onConflict((conflict) =>
+      conflict.columns(['metricId', 'readAt']).doUpdateSet({ figures: sql`excluded.figures` }),
+    )
+    .execute();
+
+  await database
+    .deleteFrom('metricSample')
+    .where('metricId', '=', reading.metricId)
+    .where('readAt', '<', new Date(reading.at.getTime() - SAMPLES_KEPT_FOR_MINUTES * 60_000))
     .execute();
 }
 

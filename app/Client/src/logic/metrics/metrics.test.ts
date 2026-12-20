@@ -7,9 +7,14 @@ import {
   describeWindow,
   directionOf,
   figureColorOf,
+  formatAxisValues,
   formatChange,
+  formatClock,
   formatCompact,
   formatFigure,
+  formatMoment,
+  formatPercent,
+  formatPercentAxis,
   hueOf,
   toneOfChange,
 } from './format-figures.js';
@@ -195,13 +200,45 @@ describe('GIVEN a figure and how it moved', () => {
   });
 
   describe('WHEN what its change is over is asked for, on hover', () => {
-    it('THEN a whole window says how many days, and a short one says since when', () => {
-      expect(describeWindow({ change: 1, since: '2026-12-13', isWholeWindow: true }, 7)).toBe(
-        'Over 7 days',
-      );
-      expect(describeWindow({ change: 1, since: '2026-12-17', isWholeWindow: false }, 7)).toBe(
-        'Since 17 Dec',
-      );
+    it('THEN a whole window says how long, and a short one says since which day', () => {
+      expect(
+        describeWindow({ change: 1, since: '2026-12-13', isWholeWindow: true }, '7 days'),
+      ).toBe('Over 7 days');
+      expect(
+        describeWindow({ change: 1, since: '2026-12-17', isWholeWindow: false }, '7 days'),
+      ).toBe('Since 17 Dec');
+    });
+
+    it('THEN a short range of hours says since what time, and the weekday only when not today', () => {
+      const now = new Date(2026, 11, 20, 12, 0);
+      const thisMorning = new Date(2026, 11, 20, 10, 30).toISOString();
+      const yesterday = new Date(2026, 11, 19, 15, 5).toISOString();
+
+      expect(
+        describeWindow({ change: 1, since: thisMorning, isWholeWindow: false }, 'a day', now),
+      ).toBe('Since 10:30 am');
+      expect(
+        describeWindow({ change: 1, since: yesterday, isWholeWindow: false }, 'a day', now),
+      ).toBe('Since Sat 3:05 pm');
+    });
+  });
+
+  describe('WHEN it is placed on a chart', () => {
+    it('THEN an axis of hours reads clock times, and the pointer the day and the time', () => {
+      expect(formatClock(new Date(2026, 11, 20, 10, 30))).toBe('10:30 am');
+      expect(formatMoment(new Date(2026, 11, 20, 15, 5))).toBe('Sun, 20 Dec, 3:05 pm');
+    });
+
+    it('THEN its axis is short where that still tells every value apart, and whole where not', () => {
+      expect(formatAxisValues([0, 15_000, 30_000])).toEqual(['0', '15K', '30K']);
+      expect(formatAxisValues([35_202, 35_210])).toEqual(['35,202', '35,210']);
+    });
+
+    it('THEN a move in percent always carries its sign, and nought on the axis does not', () => {
+      expect(formatPercent(2.44)).toBe('+2.4%');
+      expect(formatPercent(-0.5)).toBe('−0.5%');
+      expect(formatPercent(0.01)).toBe('±0%');
+      expect(formatPercentAxis([-1, 0, 1])).toEqual(['−1%', '0%', '+1%']);
     });
   });
 });

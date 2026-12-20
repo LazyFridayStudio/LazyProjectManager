@@ -23,12 +23,12 @@ import styles from './ChangePill.module.css';
 export function ChangePill({
   change,
   figure,
-  days,
+  span,
 }: {
   change: FigureChange | null;
   figure: MetricFigure;
-  /** The window the change was asked over: 30 for a month. */
-  days: number;
+  /** The window the change was asked over, as `Over …` ends: `30 days`, `an hour`. */
+  span: string;
 }): React.JSX.Element | null {
   if (change === null) {
     return null;
@@ -40,7 +40,7 @@ export function ChangePill({
     <span
       className={styles.pill}
       data-tone={toneOfChange(change.change, figure)}
-      title={describeWindow(change, days)}
+      title={describeWindow(change, span)}
     >
       {direction !== 'flat' && <Arrow direction={direction} />}
       {formatChange(change.change)}

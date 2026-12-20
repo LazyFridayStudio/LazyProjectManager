@@ -9,6 +9,9 @@ import type { FigureHue } from '../../tokens/metric-figure-colors.js';
  */
 export const TILE_DAYS = 30;
 
+/** The same window, as a change's tooltip says it: `Over 30 days`. */
+export const TILE_SPAN = `${String(TILE_DAYS)} days`;
+
 const WHOLE = new Intl.NumberFormat(DATE_LOCALE, { maximumFractionDigits: 0 });
 const COMPACT = new Intl.NumberFormat(DATE_LOCALE, {
   notation: 'compact',
@@ -140,16 +143,43 @@ const SHORT_DAY = new Intl.DateTimeFormat(DATE_LOCALE, {
   timeZone: 'UTC',
 });
 
+const CLOCK = new Intl.DateTimeFormat(DATE_LOCALE, { hour: 'numeric', minute: '2-digit' });
+const WEEKDAY = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'short' });
+const WEEKDAY_AND_DAY = new Intl.DateTimeFormat(DATE_LOCALE, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
+/** A time of day, as an axis of hours labels it: `10:30 am`. */
+export function formatClock(moment: Date): string {
+  return CLOCK.format(moment);
+}
+
+/** A moment, as the pointer names it on a chart of hours: `Sat 20 Dec, 10:30 am`. */
+export function formatMoment(moment: Date): string {
+  return `${WEEKDAY_AND_DAY.format(moment)}, ${CLOCK.format(moment)}`;
+}
+
 /**
- * What a change is measured over, for its tooltip: `Over 30 days`, or `Since
- * 17 Dec` while there is less history than that.
+ * What a change is measured over, for its tooltip: `Over 30 days`, or while
+ * there is less history than that, where it starts — `Since 17 Dec` for a
+ * range of days, `Since 10:30 am` for one of hours, with the weekday when it
+ * was not today.
  *
  * Said once where the window is chosen, and here only on hover: written
  * beside every number it was the same words nine times over.
  */
-export function describeWindow(change: FigureChange, days: number): string {
+export function describeWindow(change: FigureChange, span: string, now = new Date()): string {
   if (change.isWholeWindow) {
-    return `Over ${String(days)} days`;
+    return `Over ${span}`;
+  }
+
+  if (change.since.length > 10) {
+    const since = new Date(change.since);
+    const sameDay = since.toDateString() === now.toDateString();
+
+    return `Since ${sameDay ? '' : `${WEEKDAY.format(since)} `}${CLOCK.format(since)}`;
   }
 
   const [year, month, day] = change.since.split('-').map(Number);
@@ -159,6 +189,34 @@ export function describeWindow(change: FigureChange, days: number): string {
   }
 
   return `Since ${SHORT_DAY.format(new Date(Date.UTC(year, month - 1, day)))}`;
+}
+
+/**
+ * The values up a chart's axis: short (`35.2K`) when that still tells every
+ * one apart, and every digit (`35,202`) when two would read the same.
+ */
+export function formatAxisValues(values: readonly number[]): string[] {
+  const short = values.map((value) => COMPACT.format(value));
+
+  return new Set(short).size === short.length ? short : values.map((value) => WHOLE.format(value));
+}
+
+const PERCENT = new Intl.NumberFormat(DATE_LOCALE, { maximumFractionDigits: 1 });
+
+/** How far something moved in percent, always signed: `+2.4%`, `−0.5%`, `±0%`. */
+export function formatPercent(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+
+  if (rounded === 0) {
+    return '±0%';
+  }
+
+  return `${rounded > 0 ? '+' : '−'}${PERCENT.format(Math.abs(rounded))}%`;
+}
+
+/** Percentages up an axis: `+2%`, `0%`. Nought unsigned, as the line everything starts from. */
+export function formatPercentAxis(values: readonly number[]): string[] {
+  return values.map((value) => (value === 0 ? '0%' : formatPercent(value)));
 }
 
 /**

@@ -156,6 +156,7 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             metric={openedMetric}
             canManage={view.canManage}
             hasSteamKey={view.steamKey !== null}
+            readEveryMinutes={view.readEveryMinutes}
             onClose={() => {
               setOpened(null);
             }}

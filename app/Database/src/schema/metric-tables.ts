@@ -63,7 +63,16 @@ export interface MetricReadingTable {
   readAt: Date;
 }
 
-/** A project's Steam Web API key. At most one, and never read back to a screen. */
+/**
+ * Every reading of a metric as it was taken, for the ranges shorter than a
+ * week. Kept for three days: whoever writes one drops the older ones.
+ */
+export interface MetricSampleTable {
+  metricId: string;
+  readAt: Date;
+  figures: JSONColumnType<MetricFiguresColumn>;
+}
+
 /** How often a project's metrics are read. No row reads every hour. */
 export interface ProjectMetricScheduleTable {
   projectId: string;
@@ -74,6 +83,7 @@ export interface ProjectMetricScheduleTable {
   setAt: ColumnType<Date, Date | undefined, Date>;
 }
 
+/** A project's Steam Web API key. At most one, and never read back to a screen. */
 export interface ProjectSteamKeyTable {
   projectId: string;
   accountId: string;

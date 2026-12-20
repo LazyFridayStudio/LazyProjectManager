@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changeAcross,
   changeOver,
+  lastMinutesOf,
   readingDayOf,
+  sampleSeriesOf,
   seriesOf,
   shiftDay,
   type MetricReading,
+  type MetricSample,
 } from './metric-history.js';
 
 /** A reading a day of subscribers, from `first`, one value per day. */
@@ -108,6 +112,66 @@ describe('GIVEN readings where a figure was only sometimes read', () => {
         { day: '2026-12-18', value: 3 },
         { day: '2026-12-20', value: 5 },
       ]);
+    });
+  });
+});
+
+/** A reading every half hour of subscribers, from `first`, one value per reading. */
+function halfHourly(first: string, values: readonly number[]): MetricSample[] {
+  return values.map((value, index) => ({
+    at: new Date(Date.parse(first) + index * 30 * 60_000).toISOString(),
+    figures: { subscribers: value },
+  }));
+}
+
+describe('GIVEN an item read every half hour', () => {
+  // 10:00 to 12:00, five readings.
+  const samples = halfHourly('2026-12-20T10:00:00.000Z', [100, 104, 109, 111, 120]);
+
+  describe('WHEN the last hour of its line is drawn', () => {
+    it('THEN it starts on the reading the hour opens on, so the line enters from the edge', () => {
+      expect(lastMinutesOf(sampleSeriesOf(samples, 'subscribers'), 60)).toEqual([
+        { at: '2026-12-20T11:00:00.000Z', value: 109 },
+        { at: '2026-12-20T11:30:00.000Z', value: 111 },
+        { at: '2026-12-20T12:00:00.000Z', value: 120 },
+      ]);
+    });
+  });
+
+  describe('WHEN its change over the last 30 minutes is asked for', () => {
+    it('THEN it runs from the reading half an hour before the latest, and the window is whole', () => {
+      expect(changeAcross({ samples, figure: 'subscribers', minutes: 30 })).toEqual({
+        change: 9,
+        since: '2026-12-20T11:30:00.000Z',
+        isWholeWindow: true,
+      });
+    });
+  });
+
+  describe('WHEN its change over the last day is asked for, with two hours read', () => {
+    it('THEN it runs from the first reading, and says the window is not whole', () => {
+      expect(changeAcross({ samples, figure: 'subscribers', minutes: 1440 })).toEqual({
+        change: 20,
+        since: '2026-12-20T10:00:00.000Z',
+        isWholeWindow: false,
+      });
+    });
+  });
+
+  describe('WHEN a figure it was never read for is asked about', () => {
+    it('THEN there is no change and no line', () => {
+      expect(changeAcross({ samples, figure: 'likes', minutes: 60 })).toBeNull();
+      expect(lastMinutesOf(sampleSeriesOf(samples, 'likes'), 60)).toEqual([]);
+    });
+  });
+});
+
+describe('GIVEN an item read once so far', () => {
+  const samples = halfHourly('2026-12-20T10:00:00.000Z', [100]);
+
+  describe('WHEN its change over the last hour is asked for', () => {
+    it('THEN there is nothing to measure against yet', () => {
+      expect(changeAcross({ samples, figure: 'subscribers', minutes: 60 })).toBeNull();
     });
   });
 });

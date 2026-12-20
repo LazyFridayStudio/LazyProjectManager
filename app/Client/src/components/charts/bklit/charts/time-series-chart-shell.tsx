@@ -26,6 +26,11 @@ import {
 import { ChartProvider, type LineConfig, type Margin } from './chart-context.js';
 import { isGradientDefComponent, isPatternDefComponent } from './chart-defs.js';
 import { shortDateFmt } from './chart-formatters.js';
+
+/** `24 Aug`: the label a day gets when the chart is not told otherwise. */
+function formatShortDate(date: Date): string {
+  return shortDateFmt.format(date);
+}
 import {
   type ChartPhase,
   type ChartStatus,
@@ -163,6 +168,8 @@ export interface TimeSeriesChartInnerProps {
   yScaleDomainMax?: number;
   /** Fit the y-axis to the data rather than starting it at zero. Default: false */
   yFitsData?: boolean;
+  /** How each moment is labelled on the axis and the ticker. Default: `24 Aug`. */
+  formatDateLabel?: (date: Date) => string;
   /** Loading vs ready — drives chart phase until transition orchestration lands. */
   chartStatus?: ChartStatus;
   loadingLabel?: string;
@@ -209,6 +216,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   composedStackGap,
   yScaleDomainMax,
   yFitsData = false,
+  formatDateLabel = formatShortDate,
   chartStatus = DEFAULT_CHART_STATUS,
   loadingLabel,
   yDomainTween = true,
@@ -387,8 +395,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   );
 
   const dateLabels = useMemo(
-    () => visiblePlotData.map((d) => shortDateFmt.format(xAccessor(d))),
-    [visiblePlotData, xAccessor],
+    () => visiblePlotData.map((d) => formatDateLabel(xAccessor(d))),
+    [visiblePlotData, xAccessor, formatDateLabel],
   );
 
   const canInteract = isLoaded && isChartInteractionPhase(chartPhase);

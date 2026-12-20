@@ -34,6 +34,7 @@ import type {
 } from './webhook-tables.js';
 import type {
   MetricReadingTable,
+  MetricSampleTable,
   MetricTable,
   ProjectMetricScheduleTable,
   ProjectSteamKeyTable,
@@ -114,6 +115,7 @@ export interface DatabaseSchema {
   webhookDelivery: WebhookDeliveryTable;
   metric: MetricTable;
   metricReading: MetricReadingTable;
+  metricSample: MetricSampleTable;
   projectMetricSchedule: ProjectMetricScheduleTable;
   projectSteamKey: ProjectSteamKeyTable;
   assetCategory: AssetCategoryTable;

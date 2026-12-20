@@ -543,6 +543,38 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
     });
   });
 
+  describe('WHEN the worker reads an item more than once a day', () => {
+    const FIRST = new Date('2099-05-01T00:00:00Z');
+    const AN_HOUR_ON = new Date('2099-05-01T01:00:00Z');
+    const DAYS_LATER = new Date('2099-05-05T00:00:00Z');
+
+    async function samplesOf(metricId: string): Promise<string[]> {
+      const history = await query<MetricHistoryView>(`metrics.history?metricId=${metricId}`);
+
+      return history.samples.map((sample) => sample.at);
+    }
+
+    it('THEN every reading is kept as it was taken, beside the one a day', async () => {
+      const metricId = await trackOne();
+
+      await readAt(FIRST);
+      await readAt(AN_HOUR_ON);
+
+      expect(await samplesOf(metricId)).toEqual([FIRST.toISOString(), AN_HOUR_ON.toISOString()]);
+      expect((await readingsOf(metricId)).map((reading) => reading.day)).toContain('2099-05-01');
+    });
+
+    it('THEN readings older than three days are dropped as the next is written', async () => {
+      const metricId = await trackOne();
+
+      await readAt(FIRST);
+      await readAt(AN_HOUR_ON);
+      await readAt(DAYS_LATER);
+
+      expect(await samplesOf(metricId)).toEqual([DAYS_LATER.toISOString()]);
+    });
+  });
+
   describe('WHEN a lead gives the project a Steam key', () => {
     it('THEN a key Steam refuses is refused on its field, and nothing is kept', async () => {
       const response = await command('metrics.setSteamKey', { projectId, key: BAD_KEY });
@@ -926,6 +958,23 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       expect(tile.figures).toEqual({ openCards: 2, closedCards: 2 });
       // And today's point on its line says the same.
       expect(tile.trend.at(-1)?.value).toBe(2);
+    });
+
+    it('THEN its opened lines end on the board as it is now, by the day and by the hour', async () => {
+      const { waiting, done } = await aBoardWithWorkOnIt();
+
+      await measure('boardOpenClosed');
+      await command('board.moveCard', { cardId: waiting, toListId: done.id });
+
+      const history = await query<MetricHistoryView>(
+        `metrics.history?metricId=${(await tileOf('boardOpenClosed')).id}`,
+      );
+
+      expect(history.readings.at(-1)?.figures).toEqual({ openCards: 2, closedCards: 2 });
+      expect(history.samples.map((sample) => sample.figures)).toEqual([
+        { openCards: 3, closedCards: 1 },
+        { openCards: 2, closedCards: 2 },
+      ]);
     });
 
     it('THEN it keeps a reading a day, as a Workshop item does', async () => {

@@ -1,7 +1,7 @@
-import type { FigurePoint } from '@lpm/shared';
 import { useId } from 'react';
 
 import { joinClassNames } from '../../lib/join-class-names.js';
+import type { TimedPoint } from '../../logic/metrics/metric-ranges.js';
 import styles from './Charts.module.css';
 
 /** Room left above and below the line, so its thickness is never cut off at an edge. */
@@ -16,7 +16,7 @@ const INSET = 10;
  * nothing to measure, so none of a whole chart's machinery nine times over.
  * Drawn in `currentColor`, so whatever holds it decides the hue.
  *
- * Placed along the days rather than evenly, so a week Steam could not be asked
+ * Placed along the time rather than evenly, so a week Steam could not be asked
  * reads as a straight stretch rather than as nothing happening very quickly.
  *
  * A single reading is drawn as a dashed level with today's dot at its end: the
@@ -28,7 +28,7 @@ export function Sparkline({
   label,
   className,
 }: {
-  points: readonly FigurePoint[];
+  points: readonly TimedPoint[];
   /** What it shows, for somebody who cannot see it. Left out, it is hidden from them. */
   label?: string;
   className?: string;
@@ -95,13 +95,13 @@ export function Sparkline({
   );
 }
 
-/** Each point as a place in a hundred-unit box: across by its day, up by its value. */
-function place(points: readonly FigurePoint[]): [number, number][] {
+/** Each point as a place in a hundred-unit box: across by its time, up by its value. */
+function place(points: readonly TimedPoint[]): [number, number][] {
   if (points.length === 1) {
     return [[100, 50]];
   }
 
-  const times = points.map((point) => Date.parse(`${point.day}T00:00:00Z`));
+  const times = points.map((point) => point.at.getTime());
   const values = points.map((point) => point.value);
   const firstTime = Math.min(...times);
   const timeSpan = Math.max(...times) - firstTime || 1;

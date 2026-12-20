@@ -58,6 +58,8 @@ export interface LineChartProps {
    * line. Default: false
    */
   yFitsData?: boolean;
+  /** How each moment is labelled on the axis: `10:30 am` for a chart of hours. Default: `24 Aug`. */
+  formatDateLabel?: (date: Date) => string;
   /** Visible x-domain for brush zoom. */
   xDomain?: [Date, Date];
   /** Full dataset length for x-scale padding when `xDomain` is set. */
@@ -154,6 +156,7 @@ interface ChartInnerProps {
   yDomainTweenDuration: number;
   yDomainTween: boolean;
   yFitsData?: boolean;
+  formatDateLabel?: (date: Date) => string;
   xDomain?: [Date, Date];
   xDomainSlotCount?: number;
   tweenYDomainOnXDomainChange?: boolean;
@@ -177,6 +180,7 @@ function ChartInner({
   yDomainTweenDuration,
   yDomainTween,
   yFitsData,
+  formatDateLabel,
   xDomain,
   xDomainSlotCount,
   tweenYDomainOnXDomainChange,
@@ -195,6 +199,7 @@ function ChartInner({
       containerRef={containerRef}
       data={data}
       enterTransition={enterTransition}
+      formatDateLabel={formatDateLabel}
       height={height}
       lines={lines}
       loadingLabel={loadingLabel}
@@ -230,6 +235,7 @@ export function LineChart({
   yDomainTweenDuration = DEFAULT_Y_DOMAIN_TWEEN_MS,
   yDomainTween = true,
   yFitsData = false,
+  formatDateLabel,
   xDomain,
   xDomainSlotCount,
   tweenYDomainOnXDomainChange = false,
@@ -275,6 +281,7 @@ export function LineChart({
             containerRef={containerRef}
             data={data}
             enterTransition={enterTransition}
+            formatDateLabel={formatDateLabel}
             height={height}
             loadingLabel={loadingLabel}
             margin={margin}

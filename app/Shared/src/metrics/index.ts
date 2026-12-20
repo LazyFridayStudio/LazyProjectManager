@@ -30,16 +30,24 @@ export {
 } from './metric-vocabulary.js';
 
 export {
+  SAMPLES_KEPT_FOR_MINUTES,
+  changeAcross,
   changeOver,
   figureChangeSchema,
+  lastMinutesOf,
   metricReadingSchema,
+  metricSampleSchema,
   readingDayOf,
+  sampleSeriesOf,
   seriesOf,
   shiftDay,
   type ChangeRequest,
   type FigureChange,
   type FigurePoint,
   type MetricReading,
+  type MetricSample,
+  type MomentChangeRequest,
+  type MomentPoint,
 } from './metric-history.js';
 
 export {

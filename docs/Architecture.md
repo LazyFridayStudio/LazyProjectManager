@@ -216,8 +216,10 @@ about yesterday's.
 
 - An item is a `metric` row: the source, the item's id there, and the last
   figures read. Every reading is also kept as a `metric_reading`, one per item
-  per UTC day, the day's last reading replacing its earlier ones. The figures are
-  a JSON object, so another source is a new `source` value and new figure names,
+  per UTC day, the day's last reading replacing its earlier ones, and as a
+  `metric_sample` at the moment it was taken, kept three days for the ranges
+  shorter than a week (the last 30 minutes to the last day). The figures are a
+  JSON object, so another source is a new `source` value and new figure names,
   not new columns.
 - The worker reads every item on the same pass as everything else, as often as
   its project chose: every 30 minutes, hour, 12 hours or day, kept in

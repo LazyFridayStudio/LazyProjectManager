@@ -38,6 +38,7 @@ export type {
 export type {
   MetricFiguresColumn,
   MetricReadingTable,
+  MetricSampleTable,
   MetricSourceColumn,
   MetricTable,
   ProjectMetricScheduleTable,

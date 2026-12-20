@@ -14,8 +14,9 @@ import {
   figureColorOf,
   formatCompact,
   formatFigure,
-  TILE_DAYS,
+  TILE_SPAN,
 } from '../../logic/metrics/format-figures.js';
+import { dayPoint } from '../../logic/metrics/metric-ranges.js';
 import { Sparkline } from '../charts/Sparkline.js';
 import { ChangePill } from './ChangePill.js';
 import { FigureMark } from './FigureIcon.js';
@@ -90,7 +91,7 @@ function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
           <span className={styles.headlineText}>
             <span className={styles.valueRow}>
               <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
-              <ChangePill change={metric.monthChange} figure={headline} days={TILE_DAYS} />
+              <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
             </span>
             <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
           </span>
@@ -136,7 +137,7 @@ function BoardTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
       <span className={styles.boardValue}>
         <span className={styles.headlineValue}>{formatFigure(value)}</span>
         <span className={styles.boardUnit}>{describeBoardUnit(metric.source, value)}</span>
-        <ChangePill change={metric.monthChange} figure={headline} days={TILE_DAYS} />
+        <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
       </span>
 
       {metric.source === 'boardOpenClosed' ? (
@@ -182,12 +183,12 @@ function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
  */
 function MonthLine({ metric }: { metric: MetricSummary }): React.JSX.Element {
   if (metric.trend.length >= 2) {
-    return <Sparkline points={metric.trend} className={styles.line} />;
+    return <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />;
   }
 
   return (
     <span className={styles.firstDay}>
-      <Sparkline points={metric.trend} className={styles.line} />
+      <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />
       <span className={styles.firstDayNote}>
         {metric.trend.length === 0 ? 'No readings yet' : 'Day 1'}
       </span>

@@ -508,7 +508,7 @@ sequenceDiagram
     W->>DB: the project's Steam key, decrypted
     W->>S: one request per project
     alt answered
-        W->>DB: the item's figures, and today's reading<br/>(replacing an earlier one today); due one interval on
+        W->>DB: the item's figures, today's reading<br/>(replacing an earlier one today) and a sample of this one,<br/>samples over three days old dropped; due one interval on
     else an item missing from the answer
         W->>DB: why, on that item; its figures and history stay
     else Steam down, or the key refused
@@ -526,6 +526,9 @@ the key, choose the interval — is an event and a realtime invalidation.
 **A day keeps its last word.** Readings are one per item per UTC day; a second
 reading the same day replaces the first. A day the worker was down is a day
 with no reading, and the line on the tab skips it rather than inventing one.
+Every reading is also kept as it was taken, for three days, so an opened block
+can show the last 30 minutes, hour, 12 hours or day; a project read less often
+than a range is not offered it, as it would hold one reading.
 
 **The change is said over what there is.** "+2,416 in 7 days" is the latest
 reading less the first one inside the window. An item tracked four days ago says

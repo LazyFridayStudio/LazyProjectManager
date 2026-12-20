@@ -72,6 +72,7 @@ import * as aProjectTellsWebhooksAboutItsCards from './0069-a-project-tells-webh
 import * as aProjectTracksMetrics from './0070-a-project-tracks-metrics.js';
 import * as aMetricCanMeasureTheBoard from './0071-a-metric-can-measure-the-board.js';
 import * as aProjectChoosesHowOftenMetricsAreRead from './0072-a-project-chooses-how-often-metrics-are-read.js';
+import * as everyReadingIsKeptForAFewDays from './0073-every-reading-is-kept-for-a-few-days.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -154,6 +155,7 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0070-a-project-tracks-metrics': aProjectTracksMetrics,
   '0071-a-metric-can-measure-the-board': aMetricCanMeasureTheBoard,
   '0072-a-project-chooses-how-often-metrics-are-read': aProjectChoosesHowOftenMetricsAreRead,
+  '0073-every-reading-is-kept-for-a-few-days': everyReadingIsKeptForAFewDays,
 };
 
 export const migrationProvider: MigrationProvider = {

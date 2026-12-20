@@ -95,44 +95,60 @@
 }
 
 /*
- * How far back, as one control in parts rather than a row of buttons. Over
- * the chart, on the right, as a dashboard has it: it sets everything under it.
+ * A choice of a few, as one control in parts: how far back, under the link in
+ * the heading, and one figure or all of them, at the chart's right. Scrolls
+ * sideways on a phone rather than wrapping into two rows.
  */
-.ranges {
+.segmented {
   display: inline-flex;
-  align-self: flex-end;
+  flex: none;
   gap: 2px;
+  max-width: 100%;
   padding: 2px;
+  overflow-x: auto;
   border: 1px solid var(--color-divider);
   border-radius: 999px;
   background: var(--color-surface);
+  box-sizing: border-box;
 }
 
-.range {
-  padding: 3px 12px;
+.names > .segmented {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.pickedHead > .segmented {
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+.segment {
+  flex: none;
+  padding: 3px 10px;
   border: none;
   border-radius: 999px;
   background: none;
   color: var(--color-text-muted);
   font: inherit;
   font-size: var(--font-size-small);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background var(--motion-hint) var(--motion-ease),
     color var(--motion-hint) var(--motion-ease);
 }
 
-.range:hover {
+.segment:hover {
   color: var(--color-text);
 }
 
-.range:focus-visible {
+.segment:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
 }
 
 /* Plain grey when picked: the figures own the colours on this panel. */
-.rangePicked {
+.segmentPicked {
   color: var(--color-text-strong);
   background: var(--hover-tile);
 }
@@ -148,14 +164,17 @@
   background: var(--color-surface);
 }
 
+/* Wraps on a phone, so the chart switch drops under the key rather than squeezing it to a column. */
 .pickedHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px 14px;
 }
 
 .pickedFigure {
   display: flex;
+  flex: 1 1 240px;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -193,13 +212,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
   min-height: 220px;
-  color: var(--figure);
-}
-
-.waitingLine {
-  height: 60px;
 }
 
 .waitingNote {
@@ -207,6 +220,35 @@
   text-align: center;
   font-size: var(--font-size-small);
   color: var(--color-text-faint);
+}
+
+/* Which line is which on the combined chart: a short stroke of each, as drawn, and its name. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.legendSwatch {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--figure);
+}
+
+.legendSwatch[data-dashed='true'] {
+  background: repeating-linear-gradient(90deg, var(--figure) 0 5px, transparent 5px 8px);
 }
 
 /* A tile per figure, as many to a row as fit. */
@@ -251,6 +293,11 @@
 .figurePicked:hover {
   border-color: var(--figure);
   box-shadow: inset 0 0 0 1px var(--figure);
+}
+
+/* On the combined chart's list, but with no line: nought when the range opens has no percentage. */
+.figureLeftOut {
+  opacity: 0.5;
 }
 
 .figureTop {

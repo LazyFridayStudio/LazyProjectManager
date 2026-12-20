@@ -9,7 +9,8 @@ const MILLISECONDS_PER_DAY = 86_400_000;
  *
  * A day rather than an hour, because the question is how a mod is going this
  * week, and a line of hourly steps answers it no better and costs twenty-four
- * times the rows. The day is UTC, as every other day here is.
+ * times the rows. The day is UTC, as every other day here is. The ranges
+ * shorter than a week are drawn from the samples below instead.
  */
 export const metricReadingSchema = z.object({
   /** `2026-12-19`. */
@@ -35,7 +36,10 @@ export interface FigurePoint {
  */
 export const figureChangeSchema = z.object({
   change: z.number().int(),
-  /** The day the change is measured from. */
+  /**
+   * Where the change is measured from: a day, `2026-12-19`, for a window of
+   * days, or a moment, ISO 8601, for one of minutes.
+   */
   since: z.string(),
   /** False while there is less history than the window asks for. */
   isWholeWindow: z.boolean(),
@@ -105,5 +109,104 @@ export function changeOver(request: ChangeRequest): FigureChange | null {
     change: latest.value - from.value,
     since: from.day,
     isWholeWindow: from.day <= opens,
+  };
+}
+
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+/**
+ * How long every reading is kept as it was taken, beside the day's last word.
+ *
+ * Three days, so the longest short range — the last day — always has the
+ * reading it opens on, whichever interval the project reads at, and a worker
+ * that was late by a few minutes does not leave it without one.
+ */
+export const SAMPLES_KEPT_FOR_MINUTES = 3 * 24 * 60;
+
+/**
+ * What an item read as at one moment.
+ *
+ * The days are a reading each, which is what a week or a year is drawn from.
+ * The last half hour, hour, twelve hours and day need every reading, so these
+ * are kept as well, for a few days only.
+ */
+export const metricSampleSchema = z.object({
+  /** When it was read, ISO 8601. */
+  at: z.string(),
+  figures: metricFiguresSchema,
+});
+
+export type MetricSample = z.infer<typeof metricSampleSchema>;
+
+/** One figure at one moment: a point on a short range's line. */
+export interface MomentPoint {
+  readonly at: string;
+  readonly value: number;
+}
+
+/** One figure across the samples, oldest first, leaving out the readings it was not in. */
+export function sampleSeriesOf(
+  samples: readonly MetricSample[],
+  figure: MetricFigure,
+): readonly MomentPoint[] {
+  return samples.flatMap((sample) => {
+    const value = sample.figures[figure];
+
+    return value === undefined ? [] : [{ at: sample.at, value }];
+  });
+}
+
+/**
+ * The last `minutes` of a series, and the reading the window opens on — the
+ * last one at or before its start — so the line enters from the left edge
+ * rather than starting part way across.
+ *
+ * Counted back from the latest reading rather than from now, as a change over
+ * days runs to the last day read: an item read every half hour has a "last 30
+ * minutes" whenever it is looked at, not only in the minutes after a reading.
+ */
+export function lastMinutesOf(
+  series: readonly MomentPoint[],
+  minutes: number,
+): readonly MomentPoint[] {
+  const latest = series.at(-1);
+
+  if (latest === undefined) {
+    return [];
+  }
+
+  const opens = Date.parse(latest.at) - minutes * MILLISECONDS_PER_MINUTE;
+  const firstInside = series.findIndex((point) => Date.parse(point.at) > opens);
+
+  return series.slice(Math.max(0, firstInside - 1));
+}
+
+export interface MomentChangeRequest {
+  /** Oldest first, every reading. */
+  readonly samples: readonly MetricSample[];
+  readonly figure: MetricFigure;
+  /** How far back to look: 30 for the last half hour. */
+  readonly minutes: number;
+}
+
+/**
+ * How much a figure has moved over the last `minutes` of readings: from the
+ * one the window opens on, or from the first inside it while there is less
+ * than that — and `since` says which. Null with nothing to measure against.
+ */
+export function changeAcross(request: MomentChangeRequest): FigureChange | null {
+  const points = lastMinutesOf(sampleSeriesOf(request.samples, request.figure), request.minutes);
+  const from = points[0];
+  const latest = points.at(-1);
+
+  if (from === undefined || latest === undefined || from === latest) {
+    return null;
+  }
+
+  return {
+    change: latest.value - from.value,
+    since: from.at,
+    isWholeWindow:
+      Date.parse(from.at) <= Date.parse(latest.at) - request.minutes * MILLISECONDS_PER_MINUTE,
   };
 }

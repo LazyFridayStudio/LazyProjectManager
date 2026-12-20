@@ -481,8 +481,9 @@ thread yourself to say a card is done: finishing the card is what says it.
 ## Metrics: how what a project put out there is doing
 
 A project's Metrics tab measures its own board and tracks its Steam Workshop
-items. One reading a day is kept for each, so the history starts the day it is
-added: Steam keeps none, and the board's past is not worked out backwards.
+items. One reading a day is kept for each, and every reading of the last three
+days, so the history starts the day it is added: Steam keeps none, and the
+board's past is not worked out backwards.
 
 A board measure is added with **`metric.manage`** — leads and owners. `measure`
 is one of `boardOpenClosed`, `boardInProgress`, `boardLongestInProgress`,
@@ -524,8 +525,10 @@ curl -s -H "Authorization: Bearer $LPM_KEY" \
 #               weekChange, monthChange }] }
 
 curl -s -H "Authorization: Bearer $LPM_KEY" \
-  "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data.readings'
-# [{ day: "2026-12-19", figures: { subscribers, … } }, …]  — oldest first
+  "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data'
+# { metricId,
+#   readings: [{ day: "2026-12-19", figures: { subscribers, … } }, …],  — a day each, oldest first
+#   samples: [{ at: "2026-12-20T10:30:00.000Z", figures: { … } }, …] }  — every reading, last 3 days
 
 -d '{"commandId":"<uuid>","metricId":"<id>"}'  → /api/c/metrics.remove  # to the bin, readings and all
 ```
