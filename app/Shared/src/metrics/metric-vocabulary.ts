@@ -108,7 +108,7 @@ export type MetricFigures = Partial<Record<MetricFigure, number>>;
 
 const FIGURE_LABELS: Readonly<Record<MetricFigure, string>> = {
   subscribers: 'Subscribers',
-  lifetimeSubscribers: 'Lifetime subscribers',
+  lifetimeSubscribers: 'Lifetime',
   favourites: 'Favourites',
   lifetimeFavourites: 'Lifetime favourites',
   visitors: 'Visitors',
@@ -136,12 +136,14 @@ export function describeMetricFigure(figure: MetricFigure): string {
  * its change are drawn for.
  */
 const FIGURES_BY_SOURCE: Readonly<Record<MetricSource, readonly MetricFigure[]>> = {
+  // Visitors beside subscribers, and the stars together, so no two figures
+  // whose colours are near each other sit side by side.
   steamWorkshop: [
     'subscribers',
+    'visitors',
     'lifetimeSubscribers',
     'favourites',
     'lifetimeFavourites',
-    'visitors',
     'likes',
     'dislikes',
     'comments',
@@ -263,4 +265,39 @@ export function splitPastedItems(text: string): string[] {
 /** Where a Workshop item is, for a person to open. */
 export function workshopItemUrl(id: string): string {
   return `https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`;
+}
+
+/**
+ * How often a project's metrics are read, in minutes: every half hour, every
+ * hour, twice a day, or once a day.
+ *
+ * A few choices rather than any number, because the history keeps one reading
+ * a day whatever this is; it only decides how current the tab is between days,
+ * and how often Steam is asked.
+ */
+export const METRIC_READ_INTERVALS = [30, 60, 720, 1440] as const;
+
+export type MetricReadInterval = (typeof METRIC_READ_INTERVALS)[number];
+
+/** What a project reads at until somebody chooses otherwise. */
+export const DEFAULT_METRIC_READ_INTERVAL: MetricReadInterval = 60;
+
+export function isMetricReadInterval(minutes: number): minutes is MetricReadInterval {
+  return (METRIC_READ_INTERVALS as readonly number[]).includes(minutes);
+}
+
+export const metricReadIntervalSchema = z
+  .number()
+  .int()
+  .refine(isMetricReadInterval, 'Read every 30 minutes, hour, 12 hours or day.');
+
+const READ_INTERVAL_LABELS: Readonly<Record<MetricReadInterval, string>> = {
+  30: 'Every 30 minutes',
+  60: 'Every hour',
+  720: 'Every 12 hours',
+  1440: 'Every day',
+};
+
+export function describeMetricReadInterval(minutes: MetricReadInterval): string {
+  return READ_INTERVAL_LABELS[minutes];
 }

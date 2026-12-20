@@ -11,9 +11,10 @@ import { joinClassNames } from '../../lib/join-class-names.js';
 import {
   describeBoardUnit,
   describeCardDays,
+  figureColorOf,
   formatCompact,
   formatFigure,
-  needsLookingAt,
+  TILE_DAYS,
 } from '../../logic/metrics/format-figures.js';
 import { Sparkline } from '../charts/Sparkline.js';
 import { ChangePill } from './ChangePill.js';
@@ -38,6 +39,11 @@ const STRIP: readonly MetricFigure[] = [
 
 const STRIP_LENGTH = 3;
 
+/** The headline's colour, set on the tile for its line and its marks to read. */
+function headlineColor(metric: MetricSummary): React.CSSProperties {
+  return { '--figure': figureColorOf(headlineFigureOf(metric.source)) } as React.CSSProperties;
+}
+
 export interface MetricTileProps {
   readonly metric: MetricSummary;
   readonly onOpen: () => void;
@@ -59,14 +65,20 @@ export function MetricTile({ metric, onOpen }: MetricTileProps): React.JSX.Eleme
 
 /**
  * A Workshop item: its picture with its name across the foot of it, its
- * subscribers and their week, the shape of its month, three more figures, and
- * — once a key gives votes — how liked it is.
+ * subscribers and how far they moved, the shape of its month, three more
+ * figures, and — once a key gives votes — how liked it is.
  */
 function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
   const headline = headlineFigureOf(metric.source);
 
   return (
-    <button type="button" className={styles.tile} aria-label={metric.title} onClick={onOpen}>
+    <button
+      type="button"
+      className={styles.tile}
+      style={headlineColor(metric)}
+      aria-label={metric.title}
+      onClick={onOpen}
+    >
       <span className={styles.banner}>
         <Picture metric={metric} />
         <span className={styles.title}>{metric.title}</span>
@@ -76,10 +88,12 @@ function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
         <span className={styles.headline}>
           <FigureMark figure={headline} size="large" />
           <span className={styles.headlineText}>
-            <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
+            <span className={styles.valueRow}>
+              <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
+              <ChangePill change={metric.monthChange} figure={headline} days={TILE_DAYS} />
+            </span>
             <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
           </span>
-          <ChangePill change={metric.weekChange} figure={headline} days={7} layout="under" />
         </span>
 
         <MonthLine metric={metric} />
@@ -107,11 +121,12 @@ function BoardTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
     <button
       type="button"
       className={joinClassNames(styles.tile, styles.boardTile)}
+      style={headlineColor(metric)}
       aria-label={metric.scope === null ? metric.title : `${metric.title}, ${metric.scope}`}
       onClick={onOpen}
     >
       <span className={styles.boardHead}>
-        <FigureMark figure={headline} alert={needsLookingAt(metric.figures)} />
+        <FigureMark figure={headline} />
         <span className={styles.boardNames}>
           <span className={styles.boardTitle}>{metric.title}</span>
           {metric.scope !== null && <span className={styles.boardScope}>{metric.scope}</span>}
@@ -121,7 +136,7 @@ function BoardTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
       <span className={styles.boardValue}>
         <span className={styles.headlineValue}>{formatFigure(value)}</span>
         <span className={styles.boardUnit}>{describeBoardUnit(metric.source, value)}</span>
-        <ChangePill change={metric.weekChange} figure={headline} days={7} />
+        <ChangePill change={metric.monthChange} figure={headline} days={TILE_DAYS} />
       </span>
 
       {metric.source === 'boardOpenClosed' ? (
@@ -227,11 +242,10 @@ function Approval({ metric }: { metric: MetricSummary }): React.JSX.Element | nu
 
   return (
     <Split
-      done={likes}
-      left={dislikes}
+      done={{ figure: 'likes', count: likes }}
+      left={{ figure: 'dislikes', count: dislikes }}
       label="liked"
       title={`${formatFigure(likes + dislikes)} votes`}
-      tone="reception"
     />
   );
 }
@@ -246,40 +260,56 @@ function DoneBar({ metric }: { metric: MetricSummary }): React.JSX.Element | nul
 
   return (
     <Split
-      done={closedCards}
-      left={openCards}
+      done={{ figure: 'closedCards', count: closedCards }}
+      left={{ figure: 'openCards', count: openCards }}
       label="done"
       title={`${formatFigure(closedCards)} closed, ${formatFigure(openCards)} open`}
-      tone="work"
     />
   );
 }
 
-/** A share, as a percentage over a bar split the same way. */
+/** One side of a split: the figure it is, in that figure's colour, and how many. */
+interface SplitPart {
+  readonly figure: MetricFigure;
+  readonly count: number;
+}
+
+/**
+ * A share, as a percentage over a bar split the same way, each side in its own
+ * figure's colour: likes against dislikes, closed against open.
+ */
 function Split({
   done,
   left,
   label,
   title,
-  tone,
 }: {
-  done: number;
-  left: number;
+  done: SplitPart;
+  left: SplitPart;
   label: string;
   title: string;
-  tone: 'reception' | 'work';
 }): React.JSX.Element {
+  const share = Math.round((done.count / (done.count + left.count)) * 100);
+
   return (
-    <span className={styles.split} data-tone={tone} title={title}>
+    <span className={styles.split} title={title}>
       <span className={styles.splitHead}>
-        <span className={styles.splitShare}>{Math.round((done / (done + left)) * 100)}%</span>{' '}
-        {label}
+        <span className={styles.splitShare}>{share}%</span> {label}
       </span>
       <span className={styles.splitBar}>
-        {done > 0 && <span className={styles.splitDone} style={{ flexGrow: done }} />}
-        {left > 0 && <span className={styles.splitLeft} style={{ flexGrow: left }} />}
+        {done.count > 0 && <SplitSide part={done} />}
+        {left.count > 0 && <SplitSide part={left} />}
       </span>
     </span>
+  );
+}
+
+function SplitSide({ part }: { part: SplitPart }): React.JSX.Element {
+  return (
+    <span
+      className={styles.splitSide}
+      style={{ flexGrow: part.count, background: figureColorOf(part.figure) }}
+    />
   );
 }
 

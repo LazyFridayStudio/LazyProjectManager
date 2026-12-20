@@ -691,6 +691,75 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
     });
   });
 
+  describe('WHEN a lead chooses how often the tab is read', () => {
+    const MINUTE = 60_000;
+    const LATER = new Date('2099-04-01T00:00:00Z');
+
+    async function nextReadOf(metricId: string): Promise<Date> {
+      const row = await testDatabase.database
+        .selectFrom('metric')
+        .select(['nextReadAt'])
+        .where('id', '=', metricId)
+        .executeTakeFirstOrThrow();
+
+      return row.nextReadAt;
+    }
+
+    async function lastReadOf(metricId: string): Promise<Date> {
+      const row = await testDatabase.database
+        .selectFrom('metric')
+        .select(['readAt'])
+        .where('id', '=', metricId)
+        .executeTakeFirstOrThrow();
+
+      return row.readAt ?? new Date(0);
+    }
+
+    it('THEN a project that never chose is read every hour', async () => {
+      const metricId = await trackOne();
+
+      expect((await readTab()).readEveryMinutes).toBe(60);
+      expect((await nextReadOf(metricId)).getTime() - (await lastReadOf(metricId)).getTime()).toBe(
+        60 * MINUTE,
+      );
+    });
+
+    it('THEN every item is due one new interval after its last reading', async () => {
+      const metricId = await trackOne();
+
+      const response = await command('metrics.setReadInterval', { projectId, minutes: 720 });
+
+      expect(response.statusCode).toBe(200);
+      expect((await readTab()).readEveryMinutes).toBe(720);
+      expect((await nextReadOf(metricId)).getTime() - (await lastReadOf(metricId)).getTime()).toBe(
+        720 * MINUTE,
+      );
+    });
+
+    it('THEN the worker keeps to it from then on', async () => {
+      const metricId = await trackOne();
+
+      await command('metrics.setReadInterval', { projectId, minutes: 30 });
+      expect(await readAt(LATER)).toBe(1);
+
+      expect((await nextReadOf(metricId)).toISOString()).toBe('2099-04-01T00:30:00.000Z');
+    });
+
+    it('THEN anything but the four choices is refused on the field', async () => {
+      const response = await command('metrics.setReadInterval', { projectId, minutes: 45 });
+
+      expect(response.statusCode).toBe(422);
+    });
+
+    it('THEN somebody who is not a lead may not choose', async () => {
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      expect(
+        (await command('metrics.setReadInterval', { projectId, minutes: 30 }, member)).statusCode,
+      ).toBe(403);
+    });
+  });
+
   describe('WHEN somebody who is not on the project asks', () => {
     it('THEN the project and its items are not there', async () => {
       const metricId = await trackOne();

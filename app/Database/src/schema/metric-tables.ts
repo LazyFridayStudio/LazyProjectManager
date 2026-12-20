@@ -64,6 +64,16 @@ export interface MetricReadingTable {
 }
 
 /** A project's Steam Web API key. At most one, and never read back to a screen. */
+/** How often a project's metrics are read. No row reads every hour. */
+export interface ProjectMetricScheduleTable {
+  projectId: string;
+  accountId: string;
+  /** 30, 60, 720 or 1440. */
+  readEveryMinutes: number;
+  setBy: string | null;
+  setAt: ColumnType<Date, Date | undefined, Date>;
+}
+
 export interface ProjectSteamKeyTable {
   projectId: string;
   accountId: string;

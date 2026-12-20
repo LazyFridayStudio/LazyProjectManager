@@ -9,13 +9,13 @@ import {
 import styles from './ChangePill.module.css';
 
 /**
- * How far a figure moved, as a pill: an arrow, the signed change, and what it
- * was measured over.
+ * How far a figure moved, as a pill beside its number: an arrow and the signed
+ * change.
  *
  * The arrow and the sign say which way; the tint says whether that is good
  * news, which is not always the same thing — more dislikes is a rise drawn in
- * red. Neither the tint nor the arrow is the only way to tell: the number
- * carries its sign either way.
+ * red. What the change is measured over is said once, where the window is
+ * chosen, and on hover here, rather than beside every number on the screen.
  *
  * Nothing at all while there is nothing to measure against, which is the whole
  * of an item's first day.
@@ -24,14 +24,11 @@ export function ChangePill({
   change,
   figure,
   days,
-  layout = 'beside',
 }: {
   change: FigureChange | null;
   figure: MetricFigure;
-  /** The window the change was asked over: 7 for a week. */
+  /** The window the change was asked over: 30 for a month. */
   days: number;
-  /** Where the window is said: beside the pill, or under it for a narrow corner. */
-  layout?: 'beside' | 'under';
 }): React.JSX.Element | null {
   if (change === null) {
     return null;
@@ -40,12 +37,13 @@ export function ChangePill({
   const direction = directionOf(change.change);
 
   return (
-    <span className={styles.change} data-layout={layout}>
-      <span className={styles.pill} data-tone={toneOfChange(change.change, figure)}>
-        {direction !== 'flat' && <Arrow direction={direction} />}
-        {formatChange(change.change)}
-      </span>
-      <span className={styles.window}>{describeWindow(change, days)}</span>
+    <span
+      className={styles.pill}
+      data-tone={toneOfChange(change.change, figure)}
+      title={describeWindow(change, days)}
+    >
+      {direction !== 'flat' && <Arrow direction={direction} />}
+      {formatChange(change.change)}
     </span>
   );
 }

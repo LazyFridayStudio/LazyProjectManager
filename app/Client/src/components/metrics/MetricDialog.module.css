@@ -59,18 +59,21 @@
   overflow-wrap: anywhere;
 }
 
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.onward {
+/* Where the numbers come from, as the link there: "Steam Workshop ↗", or the board. */
+.source {
   align-self: flex-start;
   font-size: var(--font-size-small);
   color: var(--color-accent);
+  text-decoration: none;
+}
+
+.source:hover {
+  text-decoration: underline;
+}
+
+.source:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* Taking it off the tab, and closing: together in the corner, close last. */
@@ -92,75 +95,17 @@
 }
 
 /*
- * The picked figure and its chart, washed in its family's hue so it is plain
- * which tile below it belongs to.
+ * How far back, as one control in parts rather than a row of buttons. Over
+ * the chart, on the right, as a dashboard has it: it sets everything under it.
  */
-.picked {
-  --family: var(--color-accent);
-
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-panel);
-  background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--family) 9%, transparent), transparent 55%),
-    var(--color-surface);
-}
-
-.picked[data-family='reception'],
-.figure[data-family='reception'] {
-  --family: var(--color-secondary);
-}
-
-.pickedHead {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 14px;
-}
-
-.pickedFigure {
-  display: flex;
-  flex-direction: column;
-  margin-right: auto;
-}
-
-.pickedLabel {
-  margin: 0;
-  font-size: var(--font-size-micro);
-  font-weight: normal;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-label);
-}
-
-/* The one number on the panel meant to be read from across the room. */
-.pickedValue {
-  font-family: var(--font-heading);
-  font-size: var(--font-size-display);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--color-text-strong);
-}
-
-.pickedChanges {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-/* How far back, as one control in three parts rather than three buttons. */
 .ranges {
   display: inline-flex;
-  align-self: flex-start;
+  align-self: flex-end;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--color-divider);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-surface);
 }
 
 .range {
@@ -186,9 +131,61 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Plain grey when picked: the figures own the colours on this panel. */
 .rangePicked {
   color: var(--color-text-strong);
-  background: color-mix(in srgb, var(--family) 22%, var(--color-surface));
+  background: var(--hover-tile);
+}
+
+/* The picked figure and its chart. Its colour is in the mark and the line, not a wash. */
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.pickedHead {
+  display: flex;
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.pickedFigure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pickedLabel {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  font-weight: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+/* A number and how far it moved, side by side: `35,230 ▲298`. */
+.valueRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+/* The one number on the panel meant to be read from across the room. */
+.pickedValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-display);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text-strong);
 }
 
 /* As tall as the chart it stands in for, so picking a figure does not jump the panel. */
@@ -198,7 +195,7 @@
   justify-content: center;
   gap: 10px;
   min-height: 220px;
-  color: var(--family);
+  color: var(--figure);
 }
 
 .waitingLine {
@@ -220,8 +217,6 @@
 }
 
 .figure {
-  --family: var(--color-accent);
-
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -236,11 +231,11 @@
   cursor: pointer;
   transition:
     border-color var(--motion-hint) var(--motion-ease),
-    background var(--motion-hint) var(--motion-ease);
+    box-shadow var(--motion-hint) var(--motion-ease);
 }
 
 .figure:hover {
-  border-color: color-mix(in srgb, var(--family) 50%, var(--color-divider));
+  border-color: color-mix(in srgb, var(--figure) 50%, var(--color-divider));
 }
 
 .figure:focus-visible {
@@ -248,11 +243,14 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* Lit in its family's hue, so it is plain which figure the chart above is of. */
-.figurePicked {
-  border-color: var(--family);
-  background: color-mix(in srgb, var(--family) 10%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px var(--family);
+/*
+ * Outlined in its own colour, and nothing else: filled, every tile picked in
+ * turn washed the panel one colour after another and the numbers sank into it.
+ */
+.figurePicked,
+.figurePicked:hover {
+  border-color: var(--figure);
+  box-shadow: inset 0 0 0 1px var(--figure);
 }
 
 .figureTop {
@@ -277,9 +275,10 @@
 }
 
 .figureLine {
+  width: 100%;
   height: 30px;
   margin-top: auto;
-  color: var(--family);
+  color: var(--figure);
 }
 
 /* The cards behind a board measure's number, a row each that opens it. */
@@ -340,20 +339,22 @@
   color: var(--color-text-muted);
 }
 
+/* When it started and how fresh it is, at the foot, where it is there if wanted. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
 /*
  * A phone. The thumbnail goes, so the name has the width to be read: the tile
- * that was pressed to get here showed the picture already. The two changes sit
- * in a row under the number rather than in a column off to the right of it.
+ * that was pressed to get here showed the picture already.
  */
 @media (max-width: 560px) {
   .picture {
     display: none;
-  }
-
-  .pickedChanges {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    width: 100%;
   }
 }

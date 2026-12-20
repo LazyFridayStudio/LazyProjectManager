@@ -1,14 +1,21 @@
-import type { MetricsView, setSteamKeyCommand } from '@lpm/shared';
+import {
+  describeMetricReadInterval,
+  isMetricReadInterval,
+  METRIC_READ_INTERVALS,
+  type MetricsView,
+  type setSteamKeyCommand,
+} from '@lpm/shared';
 import { useState } from 'react';
 
 import { describeFailure, readFieldProblems } from '../../api/failure-messages.js';
 import { formatTimeAgo } from '../../logic/projects/format-project-values.js';
 import {
   useMetrics,
+  useSetMetricReadInterval,
   useSetSteamKey,
   type MetricMutation,
 } from '../../logic/metrics/use-metrics.js';
-import { Button, Field, useDisplay } from '../ui/index.js';
+import { Button, Field, Select, useDisplay } from '../ui/index.js';
 import settings from './ProjectSettingsScreen.module.css';
 import styles from './WebhooksPanel.module.css';
 
@@ -50,6 +57,8 @@ function SteamKey({ view }: { readonly view: MetricsView }): React.JSX.Element {
       <div className={settings.panelHeading}>
         <h2 className={settings.panelTitle}>Metrics</h2>
       </div>
+
+      <ReadInterval view={view} />
 
       <p className={styles.hint}>
         Steam shows anybody how many subscribers, favourites and visitors a Workshop item has.
@@ -100,6 +109,50 @@ function SteamKey({ view }: { readonly view: MetricsView }): React.JSX.Element {
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * How often the project's Workshop items are read: every half hour, hour, 12
+ * hours or day. Saved as soon as it is picked, as a choice from a list is
+ * everywhere else in settings — there is nothing to type and so nothing to
+ * confirm.
+ *
+ * Only Steam is read on a clock. The board's measures are counted whenever the
+ * tab is opened, so this says Steam rather than metrics.
+ */
+function ReadInterval({ view }: { readonly view: MetricsView }): React.JSX.Element {
+  const choose = useSetMetricReadInterval();
+  const { showError, showInfo } = useDisplay();
+  const shown = choose.isPending ? choose.variables.minutes : view.readEveryMinutes;
+
+  return (
+    <Select
+      label="Read Steam"
+      value={String(shown)}
+      disabled={choose.isPending}
+      options={METRIC_READ_INTERVALS.map((minutes) => ({
+        value: String(minutes),
+        label: describeMetricReadInterval(minutes),
+      }))}
+      onChange={(event) => {
+        const minutes = Number(event.target.value);
+
+        if (!isMetricReadInterval(minutes)) return;
+
+        choose.mutate(
+          { projectId: view.project.id, minutes },
+          {
+            onSuccess: () => {
+              showInfo(`Steam is read ${describeMetricReadInterval(minutes).toLowerCase()} now.`);
+            },
+            onError: (error) => {
+              showError(describeFailure(error));
+            },
+          },
+        );
+      }}
+    />
   );
 }
 

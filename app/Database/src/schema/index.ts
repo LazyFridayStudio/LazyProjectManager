@@ -40,6 +40,7 @@ export type {
   MetricReadingTable,
   MetricSourceColumn,
   MetricTable,
+  ProjectMetricScheduleTable,
   ProjectSteamKeyTable,
 } from './metric-tables.js';
 

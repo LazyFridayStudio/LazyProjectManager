@@ -14,7 +14,7 @@ export type MetricOrder = (typeof METRIC_ORDERS)[number];
 
 const ORDER_LABELS: Readonly<Record<MetricOrder, string>> = {
   headline: 'Most subscribers',
-  growth: 'Growing fastest this week',
+  growth: 'Growing fastest',
   name: 'Name',
 };
 
@@ -29,10 +29,11 @@ export function isMetricOrder(value: string): value is MetricOrder {
 /**
  * The items in the order asked for.
  *
- * An item with nothing to sort by — never read, or too new to have a week —
- * goes last rather than first: a tile with no number at the top of "most
- * subscribers" reads as the biggest. Ties fall back to the name, so the order
- * never shuffles between two refreshes that changed nothing.
+ * Growth is over the thirty days every tile's change is over, so the order and
+ * the numbers on the tiles agree. An item with nothing to sort by — never read,
+ * or too new to have moved — goes last rather than first: a tile with no number
+ * at the top of "most subscribers" reads as the biggest. Ties fall back to the
+ * name, so the order never shuffles between two refreshes that changed nothing.
  */
 export function sortMetrics(
   metrics: readonly MetricSummary[],
@@ -45,7 +46,7 @@ export function sortMetrics(
     return [...metrics].sort(byName);
   }
 
-  const measure = order === 'headline' ? headlineOf : weekGrowthOf;
+  const measure = order === 'headline' ? headlineOf : growthOf;
 
   return [...metrics].sort((first, second) => {
     const difference = (measure(second) ?? -Infinity) - (measure(first) ?? -Infinity);
@@ -58,8 +59,8 @@ function headlineOf(metric: MetricSummary): number | undefined {
   return metric.figures[headlineFigureOf(metric.source)];
 }
 
-function weekGrowthOf(metric: MetricSummary): number | undefined {
-  return metric.weekChange?.change;
+function growthOf(metric: MetricSummary): number | undefined {
+  return metric.monthChange?.change;
 }
 
 /**

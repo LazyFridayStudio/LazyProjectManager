@@ -32,7 +32,12 @@ import type {
   WebhookRuleTable,
   WebhookTable,
 } from './webhook-tables.js';
-import type { MetricReadingTable, MetricTable, ProjectSteamKeyTable } from './metric-tables.js';
+import type {
+  MetricReadingTable,
+  MetricTable,
+  ProjectMetricScheduleTable,
+  ProjectSteamKeyTable,
+} from './metric-tables.js';
 import type { CardAttachmentTable, FileTable } from './file-tables.js';
 import type {
   AccountTable,
@@ -109,6 +114,7 @@ export interface DatabaseSchema {
   webhookDelivery: WebhookDeliveryTable;
   metric: MetricTable;
   metricReading: MetricReadingTable;
+  projectMetricSchedule: ProjectMetricScheduleTable;
   projectSteamKey: ProjectSteamKeyTable;
   assetCategory: AssetCategoryTable;
   asset: AssetTable;

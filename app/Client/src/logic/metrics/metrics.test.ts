@@ -6,11 +6,11 @@ import {
   describeCardDays,
   describeWindow,
   directionOf,
-  familyOf,
+  figureColorOf,
   formatChange,
   formatCompact,
   formatFigure,
-  needsLookingAt,
+  hueOf,
   toneOfChange,
 } from './format-figures.js';
 import { isMetricOrder, sortBoardMeasures, sortMetrics } from './metric-order.js';
@@ -18,7 +18,7 @@ import { isMetricOrder, sortBoardMeasures, sortMetrics } from './metric-order.js
 function metric(
   title: string,
   subscribers: number | undefined,
-  weekGrowth: number | null,
+  monthGrowth: number | null,
 ): MetricSummary {
   return {
     id: `018f8888-0000-7000-8000-${title.length.toString().padStart(12, '0')}`,
@@ -35,9 +35,11 @@ function metric(
     lastFailure: null,
     figures: subscribers === undefined ? {} : { subscribers },
     trend: [],
-    weekChange:
-      weekGrowth === null ? null : { change: weekGrowth, since: '2026-12-13', isWholeWindow: true },
-    monthChange: null,
+    weekChange: null,
+    monthChange:
+      monthGrowth === null
+        ? null
+        : { change: monthGrowth, since: '2026-11-20', isWholeWindow: true },
   };
 }
 
@@ -63,8 +65,8 @@ describe('GIVEN the items a project tracks', () => {
     });
   });
 
-  describe('WHEN they are put in order of growth this week', () => {
-    it('THEN the one moving fastest comes first, and one too new for a week comes last', () => {
+  describe('WHEN they are put in order of growth over the thirty days the tiles show', () => {
+    it('THEN the one moving fastest comes first, and one too new to have moved comes last', () => {
       expect(titles(sortMetrics(tracked, 'growth'))).toEqual([
         'Era Looks',
         'Main Bar',
@@ -148,25 +150,57 @@ describe('GIVEN a figure and how it moved', () => {
     });
   });
 
-  describe('WHEN its family is asked for', () => {
-    it('THEN who has it and what they think of it are told apart', () => {
-      expect(familyOf('subscribers')).toBe('audience');
-      expect(familyOf('visitors')).toBe('audience');
-      expect(familyOf('favourites')).toBe('reception');
-      expect(familyOf('dislikes')).toBe('reception');
+  describe('WHEN its colour is asked for', () => {
+    it('THEN favourites are a yellow star, visitors green, and lifetime a colour of its own', () => {
+      expect(hueOf('favourites')).toBe('yellow');
+      expect(hueOf('visitors')).toBe('green');
+      expect(hueOf('lifetimeSubscribers')).toBe('violet');
+      expect(hueOf('subscribers')).toBe('orange');
     });
 
-    it('THEN a count off the board is work', () => {
-      expect(familyOf('openCards')).toBe('work');
-      expect(familyOf('daysInProgress')).toBe('work');
+    it('THEN on the board, blocked is red and closed is green', () => {
+      expect(hueOf('blockedCards')).toBe('red');
+      expect(hueOf('closedCards')).toBe('green');
+    });
+
+    it('THEN it is the token for its hue, so light and dark each draw their own step', () => {
+      expect(figureColorOf('favourites')).toBe('var(--color-figure-yellow)');
+    });
+
+    it('THEN no two figures on one panel share a colour, but the two stars do', () => {
+      const steam = [
+        'subscribers',
+        'visitors',
+        'lifetimeSubscribers',
+        'favourites',
+        'likes',
+        'dislikes',
+        'comments',
+        'awards',
+      ] as const;
+      const board = [
+        'openCards',
+        'closedCards',
+        'cardsInProgress',
+        'daysInProgress',
+        'closedThisWeek',
+        'blockedCards',
+        'overdueCards',
+      ] as const;
+
+      expect(new Set(steam.map(hueOf)).size).toBe(steam.length);
+      expect(new Set(board.map(hueOf)).size).toBe(board.length);
+      expect(hueOf('lifetimeFavourites')).toBe(hueOf('favourites'));
     });
   });
 
-  describe('WHEN its window is described', () => {
-    it('THEN a whole week says so in two letters, and a short one says since when', () => {
-      expect(describeWindow({ change: 1, since: '2026-12-13', isWholeWindow: true }, 7)).toBe('7d');
+  describe('WHEN what its change is over is asked for, on hover', () => {
+    it('THEN a whole window says how many days, and a short one says since when', () => {
+      expect(describeWindow({ change: 1, since: '2026-12-13', isWholeWindow: true }, 7)).toBe(
+        'Over 7 days',
+      );
       expect(describeWindow({ change: 1, since: '2026-12-17', isWholeWindow: false }, 7)).toBe(
-        'since 17 Dec',
+        'Since 17 Dec',
       );
     });
   });
@@ -219,15 +253,6 @@ describe('GIVEN the measures of a project board', () => {
       expect(describeCardDays('boardOverdue', 3)).toBe('3d late');
       expect(describeCardDays('boardClosedThisWeek', 2)).toBe('2d ago');
       expect(describeCardDays('boardBlocked', null)).toBeNull();
-    });
-  });
-
-  describe('WHEN something is blocked or late', () => {
-    it('THEN it wants looking at, and nothing else does', () => {
-      expect(needsLookingAt({ blockedCards: 2 })).toBe(true);
-      expect(needsLookingAt({ overdueCards: 1 })).toBe(true);
-      expect(needsLookingAt({ blockedCards: 0 })).toBe(false);
-      expect(needsLookingAt({ daysInProgress: 40 })).toBe(false);
     });
   });
 });

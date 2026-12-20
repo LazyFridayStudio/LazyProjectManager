@@ -1,21 +1,9 @@
-/* The window wraps under the pill when a tile is too narrow for both on a line. */
-.change {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-}
-
-/* In a tile's corner: the pill, and its window under it, both held to the right. */
-.change[data-layout='under'] {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-}
-
+/* Beside the number it is about, so it lines up with the foot of the digits. */
 .pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  align-self: center;
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
@@ -40,10 +28,4 @@
 
 .arrow {
   flex: none;
-}
-
-.window {
-  white-space: nowrap;
-  font-size: var(--font-size-micro);
-  color: var(--color-text-faint);
 }

@@ -1,6 +1,13 @@
-import type { FigureChange, MetricFigure, MetricFigures, MetricSource } from '@lpm/shared';
+import type { FigureChange, MetricFigure, MetricSource } from '@lpm/shared';
 
 import { DATE_LOCALE } from '../../lib/display-locale.js';
+import type { FigureHue } from '../../tokens/metric-figure-colors.js';
+
+/**
+ * What every tile's line and change are over: the thirty days the tab is sent.
+ * The tab says so once, in its header, rather than beside every number.
+ */
+export const TILE_DAYS = 30;
 
 const WHOLE = new Intl.NumberFormat(DATE_LOCALE, { maximumFractionDigits: 0 });
 const COMPACT = new Intl.NumberFormat(DATE_LOCALE, {
@@ -90,39 +97,42 @@ const RISING_IS_GOOD: Readonly<Record<MetricFigure, boolean | null>> = {
   overdueCards: false,
 };
 
-/** The families a figure can belong to, each the colour its mark is tinted. */
-export type FigureFamily = 'audience' | 'reception' | 'work';
-
 /**
- * The family a figure belongs to, which is the colour its mark is tinted.
+ * The hue each figure is drawn in: its mark, its line, its chart.
  *
- * Three, not sixteen: a tile per figure each in its own hue is a box of
- * crayons, and the question the colour answers is only "who has it, what do
- * they think of it, or how is the work going".
+ * A figure keeps its colour everywhere, so the eye finds favourites by the
+ * yellow star before it reads the word. Eight hues for sixteen figures: an
+ * item's and a board's are never on one panel, and the two stars share one
+ * because they are the same thing counted twice. Blocked is red because it is
+ * a stop sign, and closed is green because it is done.
  */
-export function familyOf(figure: MetricFigure): FigureFamily {
-  if (AUDIENCE.has(figure)) {
-    return 'audience';
-  }
+const HUE_OF: Readonly<Record<MetricFigure, FigureHue>> = {
+  subscribers: 'orange',
+  visitors: 'green',
+  lifetimeSubscribers: 'violet',
+  favourites: 'yellow',
+  lifetimeFavourites: 'yellow',
+  likes: 'blue',
+  dislikes: 'red',
+  comments: 'teal',
+  awards: 'amber',
+  openCards: 'blue',
+  closedCards: 'green',
+  cardsInProgress: 'orange',
+  daysInProgress: 'violet',
+  closedThisWeek: 'teal',
+  blockedCards: 'red',
+  overdueCards: 'yellow',
+};
 
-  return WORK.has(figure) ? 'work' : 'reception';
+export function hueOf(figure: MetricFigure): FigureHue {
+  return HUE_OF[figure];
 }
 
-const AUDIENCE: ReadonlySet<MetricFigure> = new Set([
-  'subscribers',
-  'lifetimeSubscribers',
-  'visitors',
-]);
-
-const WORK: ReadonlySet<MetricFigure> = new Set([
-  'openCards',
-  'closedCards',
-  'cardsInProgress',
-  'daysInProgress',
-  'closedThisWeek',
-  'blockedCards',
-  'overdueCards',
-]);
+/** A figure's colour, as a stylesheet reads it. */
+export function figureColorOf(figure: MetricFigure): string {
+  return `var(--color-figure-${HUE_OF[figure]})`;
+}
 
 const SHORT_DAY = new Intl.DateTimeFormat(DATE_LOCALE, {
   day: 'numeric',
@@ -131,33 +141,24 @@ const SHORT_DAY = new Intl.DateTimeFormat(DATE_LOCALE, {
 });
 
 /**
- * What a window's change is measured over, as short as it can be said honestly.
+ * What a change is measured over, for its tooltip: `Over 30 days`, or `Since
+ * 17 Dec` while there is less history than that.
  *
- * `7d` when there is a week of history, and `since 17 Dec` while there is less
- * — a change that quietly means three days under a label saying seven is the
- * one number somebody would act on wrongly.
+ * Said once where the window is chosen, and here only on hover: written
+ * beside every number it was the same words nine times over.
  */
 export function describeWindow(change: FigureChange, days: number): string {
   if (change.isWholeWindow) {
-    return `${String(days)}d`;
+    return `Over ${String(days)} days`;
   }
 
   const [year, month, day] = change.since.split('-').map(Number);
 
   if (year === undefined || month === undefined || day === undefined) {
-    return `since ${change.since}`;
+    return `Since ${change.since}`;
   }
 
-  return `since ${SHORT_DAY.format(new Date(Date.UTC(year, month - 1, day)))}`;
-}
-
-/**
- * Whether a measure has found something that wants looking at: a card that is
- * blocked, or one that is late. Drawn in the warning hue, beside its name, so
- * the colour is never the only way to tell.
- */
-export function needsLookingAt(figures: MetricFigures): boolean {
-  return (figures.blockedCards ?? 0) > 0 || (figures.overdueCards ?? 0) > 0;
+  return `Since ${SHORT_DAY.format(new Date(Date.UTC(year, month - 1, day)))}`;
 }
 
 /**

@@ -1,16 +1,21 @@
 export {
   BOARD_SOURCES,
+  DEFAULT_METRIC_READ_INTERVAL,
   EVERY_BOARD,
   METRIC_FIGURES,
+  METRIC_READ_INTERVALS,
   METRIC_SOURCES,
   boardSourceSchema,
   describeMetricFigure,
+  describeMetricReadInterval,
   describeMetricSource,
   figureNeedsSteamKey,
   figuresOf,
   headlineFigureOf,
   isBoardSource,
+  isMetricReadInterval,
   metricFigureSchema,
+  metricReadIntervalSchema,
   metricFiguresSchema,
   metricSourceSchema,
   readWorkshopItemId,
@@ -20,6 +25,7 @@ export {
   type BoardSource,
   type MetricFigure,
   type MetricFigures,
+  type MetricReadInterval,
   type MetricSource,
 } from './metric-vocabulary.js';
 
@@ -40,6 +46,7 @@ export {
   MOST_ITEMS_TRACKED_AT_ONCE,
   addBoardMeasureCommand,
   removeMetricCommand,
+  setMetricReadIntervalCommand,
   setSteamKeyCommand,
   trackMetricsCommand,
 } from './metric-commands.js';

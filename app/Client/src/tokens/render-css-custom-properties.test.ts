@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { accentRamp, darkThemeColors, lightThemeColors, paperThemeColors } from './color-tokens.js';
 import { colorByAssetPhase } from './asset-phase-colors.js';
+import { figureHueColors } from './metric-figure-colors.js';
 import { renderCssCustomProperties } from './render-css-custom-properties.js';
 import { motionDurationMs } from './motion-tokens.js';
 import { fontSizesPx, headingFontWeight, titleFontWeight } from './typography-tokens.js';
@@ -28,6 +29,15 @@ describe('GIVEN the design tokens rendered to a stylesheet', () => {
     it('THEN every step of it is emitted', () => {
       for (const [step, color] of Object.entries(accentRamp) as [string, string][]) {
         expect(stylesheet).toContain(`--color-accent-${step}: ${color};`);
+      }
+    });
+  });
+
+  describe('WHEN a metric figure is drawn', () => {
+    it('THEN every metric figure hue has a step for dark ground and one for light', () => {
+      for (const [hue, color] of Object.entries(figureHueColors)) {
+        expect(stylesheet).toContain(`--color-figure-${hue}: ${color.dark};`);
+        expect(stylesheet).toContain(`--color-figure-${hue}: ${color.light};`);
       }
     });
   });

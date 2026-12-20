@@ -23,7 +23,7 @@
 }
 
 .tile:hover {
-  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-divider));
+  border-color: color-mix(in srgb, var(--figure) 60%, var(--color-divider));
   box-shadow: var(--shadow-md);
 }
 
@@ -132,6 +132,14 @@
   margin-right: auto;
 }
 
+/* The number and how far it moved, on one line. */
+.valueRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
 .headlineValue {
   font-family: var(--font-heading);
   font-size: var(--font-size-title);
@@ -149,7 +157,7 @@
 
 .line {
   height: 52px;
-  color: var(--color-accent);
+  color: var(--figure);
 }
 
 .firstDay {
@@ -208,15 +216,9 @@
 
 /* A share over a bar split the same way: how liked an item is, how much work is done. */
 .split {
-  --done: var(--color-secondary);
-
   display: flex;
   flex-direction: column;
   gap: 5px;
-}
-
-.split[data-tone='work'] {
-  --done: var(--color-accent);
 }
 
 .splitHead {
@@ -230,25 +232,16 @@
   color: var(--color-text-strong);
 }
 
-/* The two parts, with a sliver of the tile between them so the split is plain. */
+/* The two sides, each in its figure's colour, a sliver of the tile between them. */
 .splitBar {
   display: flex;
   gap: 2px;
   height: 6px;
 }
 
-.splitDone,
-.splitLeft {
+.splitSide {
   flex-basis: 0;
   border-radius: 3px;
-}
-
-.splitDone {
-  background: var(--done);
-}
-
-.splitLeft {
-  background: var(--color-text-dim);
 }
 
 .failure {
@@ -305,9 +298,7 @@
   gap: 4px 6px;
 }
 
-/* The change is held to the right, so the number and its word read on their own. */
 .boardUnit {
-  margin-right: auto;
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
 }

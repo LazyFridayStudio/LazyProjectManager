@@ -71,6 +71,9 @@ const POLICY_BY_COMMAND: Readonly<Record<string, RateLimitPolicy>> = {
   // dictionary: Steam limits a key's owner, not this install.
   'metrics.track': { max: 60, windowMs: HOUR },
   'metrics.setSteamKey': { max: 20, windowMs: HOUR },
+  // Each one reschedules every item the project tracks. A lead trying the four
+  // choices in turn is a handful; a loop is not.
+  'metrics.setReadInterval': { max: 30, windowMs: HOUR },
 };
 
 /**

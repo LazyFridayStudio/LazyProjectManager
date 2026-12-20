@@ -107,6 +107,7 @@ import {
   listMetricsHandler,
   metricHistoryHandler,
   removeMetricHandler,
+  setMetricReadIntervalHandler,
   setSteamKeyHandler,
   trackMetricsHandler,
 } from './metrics/index.js';
@@ -318,6 +319,7 @@ export const commandHandlers: readonly CommandHandler[] = [
   trackMetricsHandler,
   addBoardMeasureHandler,
   removeMetricHandler,
+  setMetricReadIntervalHandler,
   setSteamKeyHandler,
   createAssetCategoryHandler,
   createAssetHandler,

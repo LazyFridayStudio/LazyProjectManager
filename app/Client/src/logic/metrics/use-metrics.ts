@@ -3,6 +3,7 @@ import {
   metricHistoryQuery,
   metricsQuery,
   removeMetricCommand,
+  setMetricReadIntervalCommand,
   setSteamKeyCommand,
   trackMetricsCommand,
   type CommandDefinition,
@@ -24,11 +25,12 @@ import { useApiClient } from '../../components/ApiClientProvider.js';
 /**
  * How often an open Metrics tab asks again.
  *
- * The worker reads each item once an hour, and those readings are not events —
- * a line in the audit trail every hour per item would bury everything a person
- * did. So the tab keeps itself current on its own clock instead. Five minutes
- * is a twelfth of an hour: soon enough that a fresh reading shows while
- * somebody is still looking, and nothing to a server.
+ * The worker reads each item as often as the project chose — every half hour at
+ * the most — and those readings are not events: a line in the audit trail per
+ * reading per item would bury everything a person did. So the tab keeps itself
+ * current on its own clock instead. Five minutes is a sixth of the shortest
+ * choice: soon enough that a fresh reading shows while somebody is still
+ * looking, and nothing to a server.
  */
 const ASK_AGAIN_EVERY_MS = 5 * 60 * 1000;
 
@@ -99,4 +101,8 @@ export function useRemoveMetric(): MetricMutation<typeof removeMetricCommand> {
 
 export function useSetSteamKey(): MetricMutation<typeof setSteamKeyCommand> {
   return useMetricCommand(setSteamKeyCommand);
+}
+
+export function useSetMetricReadInterval(): MetricMutation<typeof setMetricReadIntervalCommand> {
+  return useMetricCommand(setMetricReadIntervalCommand);
 }

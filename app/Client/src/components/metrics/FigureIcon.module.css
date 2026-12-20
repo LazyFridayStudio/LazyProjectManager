@@ -1,28 +1,16 @@
 /*
- * A figure's mark, on a square of its family's hue. Audience and work figures
- * take the accent, reception figures the second hue; the hue is set once here
- * and everything inside the square reads it.
+ * A figure's mark, on a square of the figure's own colour. The colour is set
+ * once on the element, as `--figure`, and everything inside the square reads it.
  */
 .mark {
-  --family: var(--color-accent);
-
   display: inline-grid;
   place-items: center;
   flex: none;
   width: 28px;
   height: 28px;
   border-radius: var(--radius-tag);
-  color: var(--family);
-  background: color-mix(in srgb, var(--family) 16%, transparent);
-}
-
-.mark[data-family='reception'] {
-  --family: var(--color-secondary);
-}
-
-/* Something on the board that wants looking at: a blocked card, a late one. */
-.mark[data-alert='true'] {
-  --family: var(--color-warn);
+  color: var(--figure);
+  background: color-mix(in srgb, var(--figure) 18%, transparent);
 }
 
 .mark[data-size='small'] {

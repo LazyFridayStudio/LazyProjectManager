@@ -1,6 +1,7 @@
 import {
   changeOver,
   describeMetricFigure,
+  describeMetricSource,
   figureNeedsSteamKey,
   figuresOf,
   headlineFigureOf,
@@ -20,12 +21,11 @@ import { describeFailure } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import {
   describeCardDays,
-  familyOf,
+  figureColorOf,
   formatFigure,
-  needsLookingAt,
 } from '../../logic/metrics/format-figures.js';
 import { useMetricHistory, useRemoveMetric } from '../../logic/metrics/use-metrics.js';
-import { formatTimeAgo } from '../../logic/projects/format-project-values.js';
+import { formatInstantDate, formatTimeAgo } from '../../logic/projects/format-project-values.js';
 import { FigureChart } from '../charts/FigureLine.js';
 import { Sparkline } from '../charts/Sparkline.js';
 import {
@@ -42,24 +42,22 @@ import { ChangePill } from './ChangePill.js';
 import { FigureMark } from './FigureIcon.js';
 import styles from './MetricDialog.module.css';
 
-/** How far back the chart reaches. Everything is every day there is. */
+/**
+ * How far back the panel looks. One choice for everything on it — the chart,
+ * every figure's line, and every change — so the window is said once, here,
+ * rather than beside each number. All is every day there is.
+ */
 const RANGES = [
+  { id: 'week', label: '7 days', days: 7 },
   { id: 'month', label: '30 days', days: 30 },
   { id: 'quarter', label: '90 days', days: 90 },
-  { id: 'everything', label: 'Everything', days: null },
+  { id: 'everything', label: 'All', days: null },
 ] as const;
 
 type RangeId = (typeof RANGES)[number]['id'];
 
-/** How far back each figure's own small line reaches. */
-const LINE_DAYS = 30;
-
-/** The colour a family's chart is drawn in, the same as its marks. */
-const FAMILY_LINE = {
-  audience: 'var(--color-accent)',
-  reception: 'var(--color-secondary)',
-  work: 'var(--color-accent)',
-} as const;
+/** Further back than any history: a change over everything is from the first reading. */
+const EVERY_DAY = 36_500;
 
 export interface MetricDialogProps {
   readonly slug: string;
@@ -99,14 +97,16 @@ export function MetricDialog({
 
         <History metric={metric} hasSteamKey={hasSteamKey} />
         <Cards slug={slug} metric={metric} />
+        <Footer metric={metric} />
       </div>
     </dialog>
   );
 }
 
 /**
- * The picture, the name, where it lives, and the two things done to the panel
- * itself: taking the block off the tab, and closing.
+ * The picture, the name, where it comes from — which is the link there — and
+ * the two things done to the panel itself: taking the block off the tab, and
+ * closing.
  *
  * Side by side in the corner, as an opened asset has them, with the red one
  * first so the close button is always in the same place.
@@ -135,13 +135,7 @@ function Heading({
 
       <div className={styles.names}>
         <h2 className={styles.title}>{metric.title}</h2>
-        <span className={styles.facts}>
-          {metric.scope !== null && <span>{metric.scope}</span>}
-          {!isBoardSource(metric.source) && metric.readAt !== null && (
-            <span>Read {formatTimeAgo(metric.readAt)}</span>
-          )}
-        </span>
-        <Onward slug={slug} metric={metric} />
+        <Source slug={slug} metric={metric} />
       </div>
 
       <div className={styles.headActions}>
@@ -157,26 +151,27 @@ function Heading({
 }
 
 /**
- * Where the block's numbers come from, to go and look: the item on Steam, or
- * the board a measure is of.
+ * Where the numbers come from, as the link there: the item on Steam, or the
+ * board a measure is of. One line rather than a name and a separate "open"
+ * link saying the same thing twice.
  */
-function Onward({ slug, metric }: { slug: string; metric: MetricSummary }): React.JSX.Element {
+function Source({ slug, metric }: { slug: string; metric: MetricSummary }): React.JSX.Element {
   if (metric.url !== null) {
     return (
-      <a className={styles.onward} href={metric.url} target="_blank" rel="noreferrer noopener">
-        Open on Steam ↗
+      <a className={styles.source} href={metric.url} target="_blank" rel="noreferrer noopener">
+        {describeMetricSource(metric.source)} ↗
       </a>
     );
   }
 
   return (
     <Link
-      className={styles.onward}
+      className={styles.source}
       to="/p/$slug/tasks"
       params={{ slug }}
       search={metric.boardId === null ? {} : { board: metric.boardId }}
     >
-      Open board
+      {metric.scope ?? 'Board'}
     </Link>
   );
 }
@@ -197,6 +192,7 @@ function StopTracking({
 }): React.JSX.Element {
   const remove = useRemoveMetric();
   const display = useDisplay();
+  const name = metric.scope === null ? metric.title : `${metric.title} (${metric.scope})`;
 
   return (
     <Button
@@ -207,7 +203,7 @@ function StopTracking({
       onClick={() => {
         void (async () => {
           const said = await display.askToConfirm({
-            question: `Stop tracking ${metric.scope === null ? metric.title : `${metric.title} (${metric.scope})`}?`,
+            question: `Stop tracking ${name}?`,
             consequence: 'It goes to the bin with its history, for a week.',
             confirmLabel: 'Stop tracking',
           });
@@ -230,6 +226,20 @@ function StopTracking({
         <TrashIcon size={14} />
       </ButtonIcon>
     </Button>
+  );
+}
+
+/** When it started and how fresh it is, quietly, at the foot rather than in the heading. */
+function Footer({ metric }: { metric: MetricSummary }): React.JSX.Element {
+  return (
+    <p className={styles.footer}>
+      <span>Tracked since {formatInstantDate(metric.trackedAt)}</span>
+      {isBoardSource(metric.source) ? (
+        <span>Counted live</span>
+      ) : (
+        metric.readAt !== null && <span>Read {formatTimeAgo(metric.readAt)}</span>
+      )}
+    </p>
   );
 }
 
@@ -258,6 +268,23 @@ function History({
   return <Figures metric={metric} readings={history.data.readings} hasSteamKey={hasSteamKey} />;
 }
 
+/** One range, as every part of the panel reads it. */
+interface Window {
+  readonly readings: readonly MetricReading[];
+  readonly today: string;
+  /** How far back, or null for every day there is. */
+  readonly days: number | null;
+}
+
+function changeIn(window: Window, figure: MetricFigure): ReturnType<typeof changeOver> {
+  return changeOver({
+    readings: window.readings,
+    figure,
+    days: window.days ?? EVERY_DAY,
+    today: window.today,
+  });
+}
+
 function Figures({
   metric,
   readings,
@@ -270,24 +297,20 @@ function Figures({
   const [picked, setPicked] = useState<MetricFigure>(headlineFigureOf(metric.source));
   const [range, setRange] = useState<RangeId>('month');
   const picture = useRef<HTMLElement>(null);
-  const today = readingDayOf(new Date());
+  const window: Window = {
+    readings,
+    today: readingDayOf(new Date()),
+    days: RANGES.find((each) => each.id === range)?.days ?? null,
+  };
   const shown = figuresOf(metric.source).filter(
     (figure) => !waitsForAKey(figure, metric.figures[figure], hasSteamKey),
   );
-  const alert = needsLookingAt(metric.figures);
 
   return (
     <>
-      <PickedFigure
-        ref={picture}
-        readings={readings}
-        figure={picked}
-        value={metric.figures[picked]}
-        alert={alert}
-        range={range}
-        today={today}
-        onRange={setRange}
-      />
+      <Ranges range={range} onRange={setRange} />
+
+      <PickedFigure ref={picture} window={window} figure={picked} value={metric.figures[picked]} />
 
       {/* One figure is the one above: a tile repeating it would be the same number twice. */}
       {shown.length > 1 && (
@@ -297,8 +320,7 @@ function Figures({
               key={figure}
               figure={figure}
               value={metric.figures[figure]}
-              change={changeOver({ readings, figure, days: 7, today })}
-              line={lastDaysOf(seriesOf(readings, figure), LINE_DAYS, today)}
+              window={window}
               isPicked={figure === picked}
               onPick={() => {
                 setPicked(figure);
@@ -317,12 +339,36 @@ function Figures({
   );
 }
 
+/** How far back, as one control in parts rather than a row of buttons. */
+function Ranges({
+  range,
+  onRange,
+}: {
+  range: RangeId;
+  onRange: (range: RangeId) => void;
+}): React.JSX.Element {
+  return (
+    <div className={styles.ranges} role="group" aria-label="How far back">
+      {RANGES.map((each) => (
+        <button
+          key={each.id}
+          type="button"
+          className={joinClassNames(styles.range, each.id === range && styles.rangePicked)}
+          aria-pressed={each.id === range}
+          onClick={() => {
+            onRange(each.id);
+          }}
+        >
+          {each.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Why there is no line yet, in a few words.
- *
- * A first day is the usual reason: the line starts the day tracking did, and
- * grows a point a day. A range with one day in it, of a longer history, is the
- * other — an item Steam would not answer for a month.
+ * Why there is no line yet, in a few words: a first day, when the line starts,
+ * or a range with fewer than two days in it.
  */
 function describeWaiting(series: readonly FigurePoint[]): string {
   if (series.length === 0) {
@@ -362,19 +408,26 @@ function waitsForAKey(
   return value === undefined && figureNeedsSteamKey(figure) && !hasSteamKey;
 }
 
-/** One figure, as a tile that charts it: its mark, its count, its week and its month. */
+/** A figure's colour, set on an element for everything inside it to read. */
+function inColor(figure: MetricFigure): React.CSSProperties {
+  return { '--figure': figureColorOf(figure) } as React.CSSProperties;
+}
+
+/**
+ * One figure, as a tile that charts it: its mark, its count and how far that
+ * moved, and its line, all in its own colour. Picked, it is outlined in that
+ * colour rather than filled, so the tile still reads.
+ */
 function FigureButton({
   figure,
   value,
-  change,
-  line,
+  window,
   isPicked,
   onPick,
 }: {
   figure: MetricFigure;
   value: number | undefined;
-  change: ReturnType<typeof changeOver>;
-  line: readonly FigurePoint[];
+  window: Window;
   isPicked: boolean;
   onPick: () => void;
 }): React.JSX.Element {
@@ -382,7 +435,7 @@ function FigureButton({
     <button
       type="button"
       className={joinClassNames(styles.figure, isPicked && styles.figurePicked)}
-      data-family={familyOf(figure)}
+      style={inColor(figure)}
       aria-pressed={isPicked}
       onClick={onPick}
     >
@@ -390,89 +443,67 @@ function FigureButton({
         <FigureMark figure={figure} size="small" />
         <span className={styles.figureLabel}>{describeMetricFigure(figure)}</span>
       </span>
-      <span className={styles.figureValue}>{formatFigure(value)}</span>
-      <ChangePill change={change} figure={figure} days={7} />
-      <Sparkline points={line} className={styles.figureLine} />
+      <span className={styles.valueRow}>
+        <span className={styles.figureValue}>{formatFigure(value)}</span>
+        <ChangePill
+          change={changeIn(window, figure)}
+          figure={figure}
+          days={window.days ?? EVERY_DAY}
+        />
+      </span>
+      <Sparkline
+        points={lastDaysOf(seriesOf(window.readings, figure), window.days, window.today)}
+        className={styles.figureLine}
+      />
     </button>
   );
 }
 
-/**
- * The picked figure, big, with how far it moved over a week and a month, and
- * its chart under it.
- */
+/** The picked figure, big, with how far it moved over the range beside it, and its chart. */
 function PickedFigure({
   ref,
-  readings,
+  window,
   figure,
   value,
-  alert,
-  range,
-  today,
-  onRange,
 }: {
   ref: React.Ref<HTMLElement>;
-  readings: readonly MetricReading[];
+  window: Window;
   figure: MetricFigure;
   value: number | undefined;
-  alert: boolean;
-  range: RangeId;
-  today: string;
-  onRange: (range: RangeId) => void;
 }): React.JSX.Element {
   const label = describeMetricFigure(figure);
-  const family = familyOf(figure);
-  const series = useMemo(() => seriesOf(readings, figure), [readings, figure]);
+  const series = useMemo(() => seriesOf(window.readings, figure), [window.readings, figure]);
   const points = useMemo(
-    () => lastDaysOf(series, RANGES.find((each) => each.id === range)?.days ?? null, today),
-    [series, range, today],
+    () => lastDaysOf(series, window.days, window.today),
+    [series, window.days, window.today],
   );
 
   return (
     <section
       ref={ref}
       className={styles.picked}
-      data-family={family}
+      style={inColor(figure)}
       aria-label={`${label} over time`}
     >
       <div className={styles.pickedHead}>
-        <FigureMark figure={figure} size="large" alert={alert} />
+        <FigureMark figure={figure} size="large" />
         <div className={styles.pickedFigure}>
           <h3 className={styles.pickedLabel}>{label}</h3>
-          <span className={styles.pickedValue}>{formatFigure(value)}</span>
+          <div className={styles.valueRow}>
+            <span className={styles.pickedValue}>{formatFigure(value)}</span>
+            <ChangePill
+              change={changeIn(window, figure)}
+              figure={figure}
+              days={window.days ?? EVERY_DAY}
+            />
+          </div>
         </div>
-        <div className={styles.pickedChanges}>
-          <ChangePill
-            change={changeOver({ readings, figure, days: 7, today })}
-            figure={figure}
-            days={7}
-          />
-          <ChangePill
-            change={changeOver({ readings, figure, days: 30, today })}
-            figure={figure}
-            days={30}
-          />
-        </div>
-      </div>
-
-      <div className={styles.ranges} role="group" aria-label="How far back">
-        {RANGES.map((each) => (
-          <button
-            key={each.id}
-            type="button"
-            className={joinClassNames(styles.range, each.id === range && styles.rangePicked)}
-            aria-pressed={each.id === range}
-            onClick={() => {
-              onRange(each.id);
-            }}
-          >
-            {each.label}
-          </button>
-        ))}
       </div>
 
       {points.length >= 2 ? (
-        <FigureChart points={points} label={label} color={FAMILY_LINE[family]} />
+        // A chart of its own per figure: subscribers and likes share no scale,
+        // so sliding one line into the other would only show the axis moving.
+        <FigureChart key={figure} points={points} label={label} color={figureColorOf(figure)} />
       ) : (
         <div className={styles.waiting}>
           <Sparkline points={points} className={styles.waitingLine} />

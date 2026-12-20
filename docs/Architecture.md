@@ -219,15 +219,18 @@ about yesterday's.
   per UTC day, the day's last reading replacing its earlier ones. The figures are
   a JSON object, so another source is a new `source` value and new figure names,
   not new columns.
-- The worker reads every item once an hour on the same pass as everything else:
-  it claims what is due with `skip locked`, asks Steam about all of a project's
-  items in one request, and writes what it heard. An item Steam stops showing,
-  or a Steam that does not answer, is written on the item and tried again an
-  hour on; the history stays.
+- The worker reads every item on the same pass as everything else, as often as
+  its project chose: every 30 minutes, hour, 12 hours or day, kept in
+  `project_metric_schedule` and an hour for a project with no row. It claims
+  what is due with `skip locked`, asks Steam about all of a project's items in
+  one request, and writes what it heard. An item Steam stops showing, or a Steam
+  that does not answer, is written on the item and tried again one interval on;
+  the history stays. Choosing another interval moves every item's next read to
+  its last read plus the new one.
 - Readings are not events. The audit trail reads every domain event, and a line
-  an hour per item would bury everything a person did. So the tab asks again
+  per reading per item would bury everything a person did. So the tab asks again
   every five minutes on its own, and only what people do — track, remove, set
-  the key — is an event.
+  the key, choose the interval — is an event.
 - Steam shows subscribers, favourites and visitors to anybody. Likes, dislikes,
   comments and awards come with a Steam Web API key, which a project may be
   given. It is checked with Steam before it is kept, kept encrypted with
@@ -239,15 +242,15 @@ about yesterday's.
 - A board measure is a `metric` too, so it has the same tile, history and bin:
   open against closed, in progress, longest in progress, closed this week,
   blocked, overdue. Its `external_id` is the board it covers, or `all`. It is
-  worked out from the cards whenever the tab asks, so it is never an hour old,
-  and the worker's hourly pass keeps the day's last value for its line. In
+  worked out from the cards whenever the tab asks, so it is never out of date,
+  and the worker's reads keep the day's last value for its line. In
   progress is anything past a board's first list and not closed; how long is
   read from when the card last left that list, which `board.cardMoved` events
   already say.
 - The cards behind a board measure — the five it is mostly about — go only to a
   reader with `card.view`.
-- Viewing is `metric.view`, anybody on the project; tracking, removing and the
-  key are `metric.manage`, a lead's.
+- Viewing is `metric.view`, anybody on the project; tracking, removing, the key
+  and the interval are `metric.manage`, a lead's.
 
 ## Decisions taken, and what would reopen them
 

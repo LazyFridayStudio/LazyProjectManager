@@ -15,6 +15,7 @@ import {
   type TonalRamp,
 } from './color-tokens.js';
 import { colorByAssetPhase, assetPhases } from './asset-phase-colors.js';
+import { FIGURE_HUES, figureHueColors } from './metric-figure-colors.js';
 import {
   baseLineHeight,
   fontFamilies,
@@ -57,6 +58,7 @@ export function renderCssCustomProperties(): string {
       ...darkThemeDeclarations(),
       ...textToneDeclarations(),
       ...assetPhaseDeclarations(),
+      ...figureHueDeclarations('dark'),
       ...typographyDeclarations(),
       ...shapeDeclarations(),
       ...interactionStateDeclarations(),
@@ -85,9 +87,15 @@ export function renderCssCustomProperties(): string {
      * reason: a document surface keeps its own palette whichever theme the
      * chrome is in.
      */
-    renderRule("[data-theme='dark']", darkThemeDeclarations()),
-    renderRule("[data-theme='light']", lightThemeDeclarations()),
-    renderRule('.lpm-paper', paperThemeDeclarations()),
+    renderRule("[data-theme='dark']", [
+      ...darkThemeDeclarations(),
+      ...figureHueDeclarations('dark'),
+    ]),
+    renderRule("[data-theme='light']", [
+      ...lightThemeDeclarations(),
+      ...figureHueDeclarations('light'),
+    ]),
+    renderRule('.lpm-paper', [...paperThemeDeclarations(), ...figureHueDeclarations('light')]),
   ].join('\n\n');
 }
 
@@ -101,7 +109,7 @@ export function renderCssCustomProperties(): string {
  * which is what makes long-form reading and print behave.
  */
 export function renderPaperRule(): string {
-  return renderRule('.lpm-paper', paperThemeDeclarations());
+  return renderRule('.lpm-paper', [...paperThemeDeclarations(), ...figureHueDeclarations('light')]);
 }
 
 /**
@@ -265,6 +273,11 @@ function paperThemeDeclarations(): readonly CustomPropertyDeclaration[] {
     ['--color-accent', paperThemeColors.accent],
     ['--color-accent-700', paperThemeColors.accentStrong],
   ];
+}
+
+/** A metric figure's colours, at the step each theme's ground wants. */
+function figureHueDeclarations(theme: 'dark' | 'light'): readonly CustomPropertyDeclaration[] {
+  return FIGURE_HUES.map((hue) => [`--color-figure-${hue}`, figureHueColors[hue][theme]]);
 }
 
 function assetPhaseDeclarations(): readonly CustomPropertyDeclaration[] {

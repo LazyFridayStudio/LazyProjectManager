@@ -68,6 +68,14 @@ export function useAnimatedSeriesPath({
 
   const prevTransitionSignatureRef = useRef(transitionSignature);
 
+  // What a running tween reads each frame. Kept out of the tween's effect: the
+  // y-domain tweens alongside it, so the scales change every frame, and an
+  // effect that depended on them stopped the path tween on its first frame and
+  // never started another (its signature had not changed), leaving the line
+  // frozen where the old scale put the new values — usually off the chart.
+  const latestRef = useRef({ renderData, xAccessor, xScale, yScale, dataKey, targetPoints });
+  latestRef.current = { renderData, xAccessor, xScale, yScale, dataKey, targetPoints };
+
   useEffect(() => {
     if (!animatingRef.current) {
       displayedPointsRef.current = targetPoints;
@@ -85,7 +93,7 @@ export function useAnimatedSeriesPath({
     if (!shouldAnimate) {
       animatingRef.current = false;
       setAnimatedPoints(null);
-      displayedPointsRef.current = targetPoints;
+      displayedPointsRef.current = latestRef.current.targetPoints;
       prevTransitionSignatureRef.current = transitionSignature;
       return;
     }
@@ -95,9 +103,9 @@ export function useAnimatedSeriesPath({
     }
     prevTransitionSignatureRef.current = transitionSignature;
 
-    const fromPoints = displayedPointsRef.current ?? targetPoints;
+    const fromPoints = displayedPointsRef.current ?? latestRef.current.targetPoints;
     if (fromPoints.length === 0) {
-      displayedPointsRef.current = targetPoints;
+      displayedPointsRef.current = latestRef.current.targetPoints;
       return;
     }
 
@@ -108,12 +116,13 @@ export function useAnimatedSeriesPath({
       duration: durationMs / 1000,
       ease: [...LINE_LOADING_PULSE_EASE],
       onUpdate: (progress) => {
+        const latest = latestRef.current;
         const currentTarget = computeSeriesPathPoints(
-          renderData,
-          xAccessor,
-          xScale,
-          yScale,
-          dataKey,
+          latest.renderData,
+          latest.xAccessor,
+          latest.xScale,
+          latest.yScale,
+          latest.dataKey,
         );
         const next = interpolateSeriesPathPoints(fromSnapshot, currentTarget, progress);
         displayedPointsRef.current = next;
@@ -121,7 +130,7 @@ export function useAnimatedSeriesPath({
       },
       onComplete: () => {
         animatingRef.current = false;
-        displayedPointsRef.current = targetPoints;
+        displayedPointsRef.current = latestRef.current.targetPoints;
         setAnimatedPoints(null);
       },
     });
@@ -129,20 +138,11 @@ export function useAnimatedSeriesPath({
     return () => {
       control.stop();
       animatingRef.current = false;
+      // A tween cut short hands back to the line as it now is, rather than
+      // leaving the last frame it drew on screen.
+      setAnimatedPoints(null);
     };
-  }, [
-    transitionSignature,
-    chartPhase,
-    durationMs,
-    enabled,
-    reducedMotion,
-    renderData,
-    xAccessor,
-    xScale,
-    yScale,
-    dataKey,
-    targetPoints,
-  ]);
+  }, [transitionSignature, chartPhase, durationMs, enabled, reducedMotion]);
 
   const activePoints = animatedPoints ?? targetPoints;
   const pathD = useMemo(() => seriesPathFromPoints(activePoints, curve), [activePoints, curve]);

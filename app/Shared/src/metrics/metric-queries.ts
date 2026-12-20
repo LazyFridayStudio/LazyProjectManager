@@ -91,6 +91,8 @@ export const metricsViewSchema = z.object({
    * sends it back to anybody.
    */
   steamKey: z.object({ setAt: z.string(), setBy: z.string().nullable() }).nullable(),
+  /** How often its metrics are read, in minutes: 30, 60, 720 or 1440. */
+  readEveryMinutes: z.number().int().positive(),
   /** The project's boards in use, for choosing what a board measure covers. */
   boards: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /** In the order they were tracked. The screen sorts them as its reader asks. */

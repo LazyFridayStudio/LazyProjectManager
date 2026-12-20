@@ -1,6 +1,7 @@
 import type { Database } from '@lpm/database';
 import {
   changeOver,
+  DEFAULT_METRIC_READ_INTERVAL,
   describeMetricSource,
   EVERY_BOARD,
   headlineFigureOf,
@@ -87,6 +88,7 @@ export const listMetricsHandler = defineQueryHandler({
         project.archivedAt === null &&
         mayDo({ actor, role, action: 'metric.manage', projectLevel }),
       steamKey: await loadSteamKeyStamp(context.database, project.id),
+      readEveryMinutes: await loadReadInterval(context.database, project.id),
       boards,
       metrics: await loadSummaries(context.database, {
         projectId: project.id,
@@ -114,6 +116,17 @@ async function loadSteamKeyStamp(
   return row === undefined
     ? null
     : { setAt: row.setAt.toISOString(), setBy: row.displayName ?? null };
+}
+
+/** How often the project's metrics are read; every hour for one that never chose. */
+async function loadReadInterval(database: Database, projectId: string): Promise<number> {
+  const row = await database
+    .selectFrom('projectMetricSchedule')
+    .select('readEveryMinutes')
+    .where('projectId', '=', projectId)
+    .executeTakeFirst();
+
+  return row?.readEveryMinutes ?? DEFAULT_METRIC_READ_INTERVAL;
 }
 
 /** The project's boards in use, in the order its picker shows them. */

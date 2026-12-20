@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
 import { defineCommand } from '../envelope/command-definition.js';
-import { boardSourceSchema, readWorkshopItemId, steamKeySchema } from './metric-vocabulary.js';
+import {
+  boardSourceSchema,
+  metricReadIntervalSchema,
+  readWorkshopItemId,
+  steamKeySchema,
+} from './metric-vocabulary.js';
 
 /** The most items one paste can track: a studio's whole Workshop page, with room to spare. */
 export const MOST_ITEMS_TRACKED_AT_ONCE = 50;
@@ -86,5 +91,19 @@ export const setSteamKeyCommand = defineCommand(
   z.object({
     projectId: z.string().uuid(),
     key: steamKeySchema.nullable(),
+  }),
+);
+
+/**
+ * How often a project's metrics are read: every 30, 60, 720 or 1,440 minutes.
+ *
+ * Every block is due again one new interval after its last reading, so a
+ * shorter one takes effect at once and a longer one waits out the difference.
+ */
+export const setMetricReadIntervalCommand = defineCommand(
+  'metrics.setReadInterval',
+  z.object({
+    projectId: z.string().uuid(),
+    minutes: metricReadIntervalSchema,
   }),
 );

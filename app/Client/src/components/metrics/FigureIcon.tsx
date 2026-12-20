@@ -1,35 +1,29 @@
 import type { MetricFigure } from '@lpm/shared';
 
-import { familyOf } from '../../logic/metrics/format-figures.js';
+import { figureColorOf } from '../../logic/metrics/format-figures.js';
 import styles from './FigureIcon.module.css';
 
 const MARK_ICON_SIZE = { small: 13, normal: 16, large: 20 } as const;
 
 /**
- * A figure's mark on a tinted square, in the hue of its family: the accent for
- * who has the item and for the board's work, the second hue for what people
- * make of an item.
+ * A figure's mark on a square tinted with its own colour, the same colour as
+ * its line and its chart.
  *
  * The square is what makes a column of numbers scannable at a glance — the eye
- * finds the star before it reads "Favourites" — and the hues sort them without
- * a colour per figure anybody has to learn. A board count that wants looking
- * at — anything blocked, anything late — turns the warning hue instead.
+ * finds the yellow star before it reads "Favourites".
  */
 export function FigureMark({
   figure,
   size = 'normal',
-  alert = false,
 }: {
   figure: MetricFigure;
   size?: keyof typeof MARK_ICON_SIZE;
-  alert?: boolean;
 }): React.JSX.Element {
   return (
     <span
       className={styles.mark}
-      data-family={familyOf(figure)}
       data-size={size}
-      data-alert={alert ? 'true' : undefined}
+      style={{ '--figure': figureColorOf(figure) } as React.CSSProperties}
     >
       <FigureIcon figure={figure} size={MARK_ICON_SIZE[size]} />
     </span>

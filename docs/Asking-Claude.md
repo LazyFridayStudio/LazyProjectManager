@@ -516,7 +516,7 @@ not a link or an id is a 422 on `items.<n>`. An item already tracked is skipped.
 ```bash
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.list?slug=<project slug>" | jq '.data'
-# { project, canManage, steamKey: { setAt, setBy } | null,
+# { project, canManage, steamKey: { setAt, setBy } | null, readEveryMinutes,
 #   boards: [{ id, name }],
 #   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
 #               cards: [{ id, key, title, days }], trackedAt, readAt,
@@ -552,6 +552,18 @@ The key is a Steam Web API key from steamcommunity.com/dev/apikey, set with
 and one it refuses is a 422 on `key`. **Nothing ever returns it** — `steamKey`
 says only that there is one, who set it and when. Reading the tab is
 `metric.view`, which everybody on the project has.
+
+Steam is read every hour unless the project chose otherwise. `readEveryMinutes`
+says which, and `metrics.setReadInterval` changes it to `30`, `60`, `720` or
+`1440` (any other number is a 422 on `minutes`). Every item's next read moves to
+its last read plus the new interval. Board measures are counted whenever they
+are asked for, so the interval is only Steam's.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","minutes":720}' \
+  "$LPM_URL/api/c/metrics.setReadInterval"
+```
 
 ## Finding a card by what it says
 

@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
+import { TILE_DAYS } from '../../logic/metrics/format-figures.js';
 import {
   describeMetricOrder,
   isMetricOrder,
@@ -71,7 +72,16 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
       <div className={styles.screen}>
         <ScreenHeader
           title="Metrics"
-          facts={view.metrics.length > 0 && <span>{String(view.metrics.length)} tracked</span>}
+          facts={
+            // The window every tile's line and change are over, said once here
+            // rather than beside each number.
+            view.metrics.length > 0 && (
+              <>
+                <span>{String(view.metrics.length)} tracked</span>
+                <span>Last {String(TILE_DAYS)} days</span>
+              </>
+            )
+          }
           actions={
             <>
               {items.length > 1 && (

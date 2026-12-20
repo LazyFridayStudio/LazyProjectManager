@@ -1,10 +1,23 @@
 import { sql, type Database, type DatabaseTransaction } from '@lpm/database';
-import { readingDayOf } from '@lpm/shared';
+import { DEFAULT_METRIC_READ_INTERVAL, readingDayOf } from '@lpm/shared';
 
 import type { WorkshopItem } from '../../domain/index.js';
 
-/** How long an item waits after a reading, or a failed one, before it is read again. */
-export const READ_EVERY_MS = 60 * 60 * 1000;
+/**
+ * When a metric is next due: one of its project's intervals after `moment`.
+ *
+ * Read in the statement that writes it, from the row being written, so every
+ * metric of a project keeps the project's choice without anybody passing it
+ * along. A project that never chose reads every hour.
+ */
+export function dueAgainAfter(moment: Date) {
+  // Raw, so the columns are snake_case: the plugin does not reach inside it.
+  return sql<Date>`${moment.toISOString()}::timestamptz + make_interval(mins => coalesce(
+    (select schedule.read_every_minutes from project_metric_schedule schedule
+     where schedule.project_id = metric.project_id),
+    ${DEFAULT_METRIC_READ_INTERVAL}
+  ))`;
+}
 
 interface Reading {
   readonly metricId: string;
@@ -36,7 +49,7 @@ export async function recordReading(
       pictureUrl: reading.item.pictureUrl,
       figures,
       readAt: reading.at,
-      nextReadAt: new Date(reading.at.getTime() + READ_EVERY_MS),
+      nextReadAt: dueAgainAfter(reading.at),
       failedAt: null,
       failure: null,
     })
@@ -67,7 +80,7 @@ interface Failure {
 }
 
 /**
- * Writes down that items could not be read, and leaves them until the next hour.
+ * Writes down that items could not be read, and leaves them until they are next due.
  *
  * The figures and the history are left alone: an item Steam could not be asked
  * about still had the numbers it had an hour ago, and a tile reading nought
@@ -86,7 +99,7 @@ export async function recordFailure(
     .set({
       failedAt: failure.at,
       failure: failure.reason,
-      nextReadAt: new Date(failure.at.getTime() + READ_EVERY_MS),
+      nextReadAt: dueAgainAfter(failure.at),
     })
     .where('id', 'in', [...failure.metricIds])
     .execute();

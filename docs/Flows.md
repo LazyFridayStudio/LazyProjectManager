@@ -475,10 +475,12 @@ webhook until a message goes through.
 
 ---
 
-## A tracked item is read every hour
+## A tracked item is read on its project's clock
 
 What fills in the Metrics tab: the figures Steam shows today, and a history of
-them that Steam does not keep.
+them that Steam does not keep. A project reads every hour until a lead chooses
+every 30 minutes, 12 hours or day in its settings (`metrics.setReadInterval`);
+"due again" below is one of those.
 
 ```mermaid
 sequenceDiagram
@@ -496,7 +498,7 @@ sequenceDiagram
     else every one shown
         rect rgb(120, 120, 120)
             note over A,DB: The command's one transaction
-            A->>DB: a metric per new item, its first reading,<br/>due again in an hour
+            A->>DB: a metric per new item, its first reading,<br/>due again one interval on
             A->>DB: append metrics.tracked
         end
     end
@@ -506,20 +508,20 @@ sequenceDiagram
     W->>DB: the project's Steam key, decrypted
     W->>S: one request per project
     alt answered
-        W->>DB: the item's figures, and today's reading<br/>(replacing an earlier one today); due in an hour
+        W->>DB: the item's figures, and today's reading<br/>(replacing an earlier one today); due one interval on
     else an item missing from the answer
         W->>DB: why, on that item; its figures and history stay
     else Steam down, or the key refused
-        W->>DB: why, on every item of the project; due in an hour
+        W->>DB: why, on every item of the project; due one interval on
     end
 
     B->>A: metrics.list, every five minutes while it is open
 ```
 
 **Readings are not events.** The audit trail reads every domain event, and an
-item read every hour would put a line in it every hour. So the tab asks again on
-its own clock, and only what a person does — track, stop, set or remove the key
-— is an event and a realtime invalidation.
+item read every half hour would put a line in it every half hour. So the tab asks
+again on its own clock, and only what a person does — track, stop, set or remove
+the key, choose the interval — is an event and a realtime invalidation.
 
 **A day keeps its last word.** Readings are one per item per UTC day; a second
 reading the same day replaces the first. A day the worker was down is a day
