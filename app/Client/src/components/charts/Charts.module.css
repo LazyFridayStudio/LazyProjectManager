@@ -132,3 +132,16 @@
   box-shadow: 0 0 0 2px var(--color-surface);
   transform: translate(-50%, -50%);
 }
+
+/* What spreads out from today's dot when the line arrives or a reading does. Unseen at rest. */
+.sparkRing {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

@@ -1,7 +1,8 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 
 import { joinClassNames } from '../../lib/join-class-names.js';
 import type { TimedPoint } from '../../logic/metrics/metric-ranges.js';
+import { useRedraws } from '../ui/index.js';
 import styles from './Charts.module.css';
 
 /** Room left above and below the line, so its thickness is never cut off at an edge. */
@@ -22,17 +23,34 @@ const INSET = 10;
  * A single reading is drawn as a dashed level with today's dot at its end: the
  * start of a line rather than an empty strip, which reads as a chart that
  * failed.
+ *
+ * It arrives drawing itself from its left end, with today's dot popping in as
+ * the line reaches it and a ring spreading out from the dot, once its block
+ * has landed. It draws itself again whenever `drawKey` changes, and the ring
+ * spreads again whenever `pulseKey` does: a new range, a new reading.
  */
 export function Sparkline({
   points,
   label,
   className,
+  drawKey,
+  pulseKey,
 }: {
   points: readonly TimedPoint[];
   /** What it shows, for somebody who cannot see it. Left out, it is hidden from them. */
   label?: string;
   className?: string;
+  /** What it is drawn over, such as a range: a new one draws the line again. */
+  drawKey?: string;
+  /** What it last read: a new reading sends a ring out from today's dot. */
+  pulseKey?: string;
 }): React.JSX.Element {
+  const box = useRef<HTMLSpanElement>(null);
+  const ring = useRef<HTMLSpanElement>(null);
+
+  useRedraws(box, drawKey);
+  useRedraws(ring, pulseKey);
+
   const gradient = `spark${useId().replaceAll(/[^A-Za-z0-9]/g, '')}`;
   const placed = place(points);
   const last = placed.at(-1);
@@ -46,10 +64,16 @@ export function Sparkline({
 
   return (
     <span
+      ref={box}
       className={joinClassNames(styles.spark, className)}
       {...(label === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
     >
-      <svg className={styles.sparkSvg} viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg
+        className={styles.sparkSvg}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        data-enter="line"
+      >
         {isLine ? (
           <>
             <defs>
@@ -83,13 +107,22 @@ export function Sparkline({
       </svg>
 
       {last !== undefined && (
-        // A dot of its own rather than a circle in the drawing: the drawing is
-        // stretched to whatever shape it is given, and a stretched circle is an
-        // egg.
-        <span
-          className={styles.sparkDot}
-          style={{ left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` }}
-        />
+        <>
+          {/* A dot of its own rather than a circle in the drawing: the drawing
+              is stretched to whatever shape it is given, and a stretched circle
+              is an egg. */}
+          <span
+            className={styles.sparkDot}
+            style={{ left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` }}
+            data-enter="dot"
+          />
+          <span
+            ref={ring}
+            className={styles.sparkRing}
+            style={{ left: `${fix(last[0])}%`, top: `${fix(isLine ? last[1] : 50)}%` }}
+            data-enter="ring"
+          />
+        </>
       )}
     </span>
   );

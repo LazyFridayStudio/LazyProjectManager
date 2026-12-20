@@ -294,3 +294,9 @@
   font-size: var(--font-size-small);
   color: var(--color-text-faint);
 }
+
+/* The range switch in the heading, held as one piece so it arrives as one. */
+.tabRange {
+  display: inline-flex;
+  max-width: 100%;
+}

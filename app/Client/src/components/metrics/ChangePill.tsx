@@ -1,4 +1,5 @@
 import type { FigureChange, MetricFigure } from '@lpm/shared';
+import { useRef } from 'react';
 
 import {
   describeWindow,
@@ -6,6 +7,7 @@ import {
   formatChange,
   toneOfChange,
 } from '../../logic/metrics/format-figures.js';
+import { useRedraws } from '../ui/index.js';
 import styles from './ChangePill.module.css';
 
 /**
@@ -19,6 +21,9 @@ import styles from './ChangePill.module.css';
  *
  * Nothing at all while there is nothing to measure against, which is the whole
  * of an item's first day.
+ *
+ * It snaps into place once the number beside it has counted, and again
+ * whenever it says something new: another range, another reading.
  */
 export function ChangePill({
   change,
@@ -30,6 +35,10 @@ export function ChangePill({
   /** The window the change was asked over, as `Over …` ends: `30 days`, `an hour`. */
   span: string;
 }): React.JSX.Element | null {
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useRedraws(ref, change === null ? undefined : formatChange(change.change));
+
   if (change === null) {
     return null;
   }
@@ -38,7 +47,9 @@ export function ChangePill({
 
   return (
     <span
+      ref={ref}
       className={styles.pill}
+      data-enter="pill"
       data-tone={toneOfChange(change.change, figure)}
       title={describeWindow(change, span)}
     >

@@ -1,7 +1,9 @@
+import { animate as tweenNumber } from 'motion';
 import { animate } from 'motion/mini';
 import { MotionConfig } from 'motion/react';
-import { createElement, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { DATE_LOCALE } from '../../lib/display-locale.js';
 import { motionDurationMs, motionEasing } from '../../tokens/motion-tokens.js';
 
 /**
@@ -40,6 +42,9 @@ export type Movement = 'dialog' | 'panel' | 'swap' | 'fade' | 'menu' | 'reveal';
 
 type Styles = Readonly<Record<string, string>>;
 
+/** Anything a stylesheet draws: a box, or a shape inside a drawing. */
+type Movable = HTMLElement | SVGElement;
+
 /** Where a movement starts from when it arrives, and ends when it leaves. */
 const HIDDEN: Readonly<Record<Exclude<Movement, 'reveal'>, Styles>> = {
   dialog: { opacity: '0', transform: 'translateY(0px) scale(0.97)', '--backdrop-shown': '0' },
@@ -65,7 +70,7 @@ const SHOWN: Readonly<Record<Exclude<Movement, 'reveal'>, Styles>> = {
  * there, which is what lets a panel be closed while it is still opening — it
  * turns round from wherever it had got to rather than jumping to open first.
  */
-const running = new WeakMap<HTMLElement, ReturnType<typeof animate>>();
+const running = new WeakMap<Movable, ReturnType<typeof animate>>();
 
 /**
  * Whether somebody has asked for less movement.
@@ -151,7 +156,7 @@ export function leave(element: HTMLElement, movement: Movement, then: () => void
  * True if something was. Called before every new tween, and by anything that
  * is about to take the element away without one.
  */
-export function halt(element: HTMLElement): boolean {
+export function halt(element: Movable): boolean {
   const controls = running.get(element);
 
   if (controls === undefined) {
@@ -292,7 +297,7 @@ function endsOf(element: HTMLElement, movement: Movement): readonly [Styles, Sty
  * containing block for everything fixed inside it — the drag overlay among
  * them.
  */
-function settle(element: HTMLElement): void {
+function settle(element: Movable): void {
   for (const property of WRITTEN) {
     element.style.removeProperty(property);
   }
@@ -302,13 +307,17 @@ function settle(element: HTMLElement): void {
 const WRITTEN = [
   'opacity',
   'transform',
+  'scale',
+  'filter',
+  'clip-path',
+  'left',
   'height',
   'width',
   'overflow',
   '--backdrop-shown',
 ] as const;
 
-function applyStyles(element: HTMLElement, styles: Styles): void {
+function applyStyles(element: Movable, styles: Styles): void {
   for (const [property, value] of Object.entries(styles)) {
     element.style.setProperty(property, value);
   }
@@ -457,4 +466,723 @@ export function useHeightFollows<T extends HTMLElement>(
   return () => {
     heightBefore.current = ref.current?.getBoundingClientRect().height ?? null;
   };
+}
+
+/*
+ * Entrances: a screen arriving as a whole, block by block and part by part.
+ *
+ * A block names its parts with `data-enter` — the number that counts up, the
+ * line that draws itself, the bar that fills — and this decides when each
+ * goes and how. The block lands first, and its parts follow in the order the
+ * eye reads them: the number, the line, the change beside the number, then
+ * the small things under it.
+ */
+
+/**
+ * A part of a block that arrives after the block itself, named for what it is.
+ *
+ * - `picture`: a picture settling into its frame from a little closer.
+ * - `count`: a number counting up to what it reads.
+ * - `line`: a line drawing itself from its left end.
+ * - `dot`: the dot at a line's end, popping in as the line reaches it.
+ * - `ring`: a ring spreading out from that dot and fading, twice.
+ * - `pill`: a change beside its number, snapping into place once it has counted.
+ * - `rise`: one of a row of small things, each a little after the last.
+ * - `grow`: a bar filling from its start.
+ * - `span`: a line across, running out from its middle to both ends.
+ * - `drop`: a line down, running from its top.
+ * - `slide`: words sliding in from where they are read from.
+ * - `fade`: something quiet arriving without moving.
+ * - `sheen`: a band of light passing once across a block as it lands.
+ */
+export type EntrancePart =
+  | 'picture'
+  | 'count'
+  | 'line'
+  | 'dot'
+  | 'ring'
+  | 'pill'
+  | 'rise'
+  | 'grow'
+  | 'span'
+  | 'drop'
+  | 'slide'
+  | 'fade'
+  | 'sheen';
+
+type DurationName = keyof typeof motionDurationMs;
+type EasingName = keyof typeof motionEasing;
+
+/** How one part moves: every step it passes through, and when. */
+interface Choreography {
+  /**
+   * Each property's steps, first to last. The first is how it is drawn while
+   * it waits its turn, so nothing is seen before it sets off.
+   */
+  readonly steps: Readonly<Record<string, readonly string[]>>;
+  /** Where each step falls, from 0 to 1, when there are more than two. */
+  readonly times?: readonly number[];
+  readonly duration: DurationName;
+  readonly ease: EasingName;
+  /** How long after its block sets off, in milliseconds. */
+  readonly after: number;
+  /** How many times more it plays once it has played. */
+  readonly repeat?: number;
+}
+
+const STEP = motionDurationMs.stagger;
+
+/** The block itself: rising into place, sharpening as it comes. */
+const LANDING: Choreography = {
+  steps: {
+    opacity: ['0', '1'],
+    transform: ['translateY(22px) scale(0.96)', 'translateY(0px) scale(1)'],
+    filter: ['blur(6px)', 'blur(0px)'],
+  },
+  duration: 'land',
+  ease: 'land',
+  after: 0,
+};
+
+/** When a block's number starts counting, after the block sets off. */
+const COUNT_AFTER = STEP * 3;
+
+/** How far apart the small things in a row rise. */
+const RISE_STEP = STEP * 1.5;
+
+const CHOREOGRAPHY: Readonly<Record<Exclude<EntrancePart, 'count'>, Choreography>> = {
+  picture: {
+    steps: { opacity: ['0', '1'], transform: ['scale(1.16)', 'scale(1)'] },
+    duration: 'draw',
+    ease: 'land',
+    after: STEP,
+  },
+  line: {
+    // Out past its edges at the end, so the stroke's own width is never cut off.
+    steps: { 'clip-path': ['inset(-12px 100% -12px -12px)', 'inset(-12px -12px -12px -12px)'] },
+    duration: 'draw',
+    ease: 'draw',
+    after: STEP * 4,
+  },
+  dot: {
+    steps: { opacity: ['0', '1'], scale: ['0', '1'] },
+    duration: 'pop',
+    ease: 'pop',
+    after: STEP * 4 + motionDurationMs.draw * 0.85,
+  },
+  ring: {
+    steps: { opacity: ['0', '0.7', '0'], scale: ['1', '1', '3.6'] },
+    times: [0, 0.05, 1],
+    duration: 'draw',
+    ease: 'land',
+    after: STEP * 4 + motionDurationMs.draw,
+    repeat: 1,
+  },
+  pill: {
+    steps: { opacity: ['0', '1'], transform: ['scale(0.5)', 'scale(1)'] },
+    duration: 'pop',
+    ease: 'pop',
+    after: COUNT_AFTER + motionDurationMs.count * 0.7,
+  },
+  rise: {
+    steps: { opacity: ['0', '1'], transform: ['translateY(10px)', 'translateY(0px)'] },
+    duration: 'land',
+    ease: 'land',
+    after: STEP * 7,
+  },
+  grow: {
+    steps: { 'clip-path': ['inset(0 100% 0 0 round 999px)', 'inset(0 0% 0 0 round 999px)'] },
+    duration: 'draw',
+    ease: 'draw',
+    after: STEP * 8,
+  },
+  span: {
+    steps: { 'clip-path': ['inset(-4px 50% -4px 50%)', 'inset(-4px 0% -4px 0%)'] },
+    duration: 'draw',
+    ease: 'draw',
+    after: STEP,
+  },
+  drop: {
+    steps: { 'clip-path': ['inset(0 -4px 100% -4px)', 'inset(0 -4px 0% -4px)'] },
+    duration: 'draw',
+    ease: 'draw',
+    after: STEP,
+  },
+  slide: {
+    steps: { opacity: ['0', '1'], transform: ['translateX(-16px)', 'translateX(0px)'] },
+    duration: 'land',
+    ease: 'land',
+    after: STEP * 2,
+  },
+  fade: {
+    steps: { opacity: ['0', '1'] },
+    duration: 'land',
+    ease: 'land',
+    after: STEP * 5,
+  },
+  sheen: {
+    steps: {
+      opacity: ['0', '1', '1', '0'],
+      transform: ['translateX(-100%)', 'translateX(-60%)', 'translateX(60%)', 'translateX(100%)'],
+    },
+    times: [0, 0.2, 0.8, 1],
+    duration: 'draw',
+    ease: 'draw',
+    after: STEP * 5,
+  },
+};
+
+const PART_NAMES = new Set<string>([...Object.keys(CHOREOGRAPHY), 'count']);
+
+function partOf(element: Element): EntrancePart | null {
+  const name = (element as Movable).dataset.enter;
+
+  return name !== undefined && PART_NAMES.has(name) ? (name as EntrancePart) : null;
+}
+
+/** How each property is drawn before a part sets off: its first step. */
+function firstSteps(choreography: Choreography): Styles {
+  return Object.fromEntries(
+    Object.entries(choreography.steps).map(([property, steps]) => [property, steps[0] ?? '']),
+  );
+}
+
+/**
+ * Each property's steps, named as the browser's animations name them.
+ *
+ * A stylesheet writes `clip-path` and an animation `clipPath`; given the first,
+ * the browser drops the property without a word, and the part sits clipped
+ * away until its tween ends and it is handed back.
+ */
+function asKeyframes(steps: Choreography['steps']): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(steps).map(([property, values]) => [
+      property.startsWith('--')
+        ? property
+        : property.replace(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase()),
+      [...values],
+    ]),
+  );
+}
+
+/** Moves a part through its steps, starting `delayMs` from now, and hands it back to its stylesheet. */
+function play(element: Movable, choreography: Choreography, delayMs: number): void {
+  halt(element);
+  // Written now rather than left to the first frame, which is a frame late.
+  applyStyles(element, firstSteps(choreography));
+
+  const controls = animate(element, asKeyframes(choreography.steps), {
+    duration: motionDurationMs[choreography.duration] / 1000,
+    delay: Math.max(0, delayMs) / 1000,
+    ease: [...motionEasing[choreography.ease]],
+    ...(choreography.times === undefined ? {} : { times: [...choreography.times] }),
+    ...(choreography.repeat === undefined ? {} : { repeat: choreography.repeat }),
+  });
+
+  running.set(element, controls);
+
+  void controls.finished.then(() => {
+    if (running.get(element) !== controls) {
+      return;
+    }
+
+    running.delete(element);
+    settle(element);
+  });
+}
+
+/** One part of a block and when it goes, counted from when its block does. */
+interface Cue {
+  readonly element: Movable;
+  readonly part: EntrancePart;
+  readonly after: number;
+}
+
+/**
+ * When each of a block's parts goes.
+ *
+ * A row of small things rises one after another, and whatever is inside one of
+ * them — a figure's line inside its tile — goes that much later as well, so it
+ * arrives with its own tile rather than ahead of it.
+ */
+function cuesOf(parts: readonly Movable[], within: Element): Cue[] {
+  const risers = parts.filter((element) => partOf(element) === 'rise');
+
+  return parts.flatMap((element) => {
+    const part = partOf(element);
+
+    if (part === null) {
+      return [];
+    }
+
+    const rise = element.closest('[data-enter="rise"]');
+    const turn = rise === null || !within.contains(rise) ? -1 : risers.indexOf(rise as Movable);
+    const risesAt = turn < 0 ? 0 : CHOREOGRAPHY.rise.after + turn * RISE_STEP;
+    const own = part === 'count' ? COUNT_AFTER : CHOREOGRAPHY[part].after;
+
+    return [{ element, part, after: part === 'rise' ? risesAt : risesAt + own }];
+  });
+}
+
+/** A block's own parts: inside it, and not inside another block within it. */
+function partsOf(root: Element): Movable[] {
+  return [...root.querySelectorAll<Movable>('[data-enter]')].filter(
+    (element) => element.closest('[data-entrance]') === root,
+  );
+}
+
+/** Whether the block itself moves as well as its parts, or only its parts. */
+export interface EntranceOptions {
+  readonly self?: boolean;
+}
+
+/**
+ * Draws a block as it is before it arrives: out of sight, its numbers at where
+ * they will count from. For a block that waits for its turn, such as one not
+ * yet scrolled to.
+ */
+export function waitToEnter(root: HTMLElement, options: EntranceOptions = {}): void {
+  if (prefersLessMotion()) {
+    return;
+  }
+
+  root.dataset.entrance = '';
+
+  if (options.self !== false) {
+    applyStyles(root, firstSteps(LANDING));
+  }
+
+  for (const { element, part } of cuesOf(partsOf(root), root)) {
+    if (part === 'count') {
+      holdCount(element);
+    } else {
+      applyStyles(element, firstSteps(CHOREOGRAPHY[part]));
+    }
+  }
+}
+
+/** Brings a block and its parts in, starting `delayMs` from now. */
+export function enter(root: HTMLElement, delayMs = 0, options: EntranceOptions = {}): void {
+  root.dataset.entrance = '';
+
+  const cues = cuesOf(partsOf(root), root);
+
+  if (prefersLessMotion()) {
+    settle(root);
+
+    for (const { element, part } of cues) {
+      if (part === 'count') finishCount(element);
+      else settle(element);
+    }
+
+    return;
+  }
+
+  if (options.self !== false) {
+    play(root, LANDING, delayMs);
+  }
+
+  for (const { element, part, after } of cues) {
+    if (part === 'count') {
+      countUp(element, delayMs + after);
+    } else {
+      play(element, CHOREOGRAPHY[part], delayMs + after);
+    }
+  }
+}
+
+/**
+ * Plays a part again, and the parts inside it, from the start: a line drawn
+ * again over a new range, a change snapping in again with a new figure.
+ */
+export function redraw(root: Movable): void {
+  if (prefersLessMotion()) {
+    return;
+  }
+
+  const parts = [root, ...root.querySelectorAll<Movable>('[data-enter]')].filter(
+    (element) => partOf(element) !== null && partOf(element) !== 'count',
+  );
+  const cues = parts.map((element) => {
+    const part = partOf(element) as Exclude<EntrancePart, 'count'>;
+
+    return { element, choreography: CHOREOGRAPHY[part] };
+  });
+  const first = Math.min(...cues.map(({ choreography }) => choreography.after));
+
+  for (const { element, choreography } of cues) {
+    play(element, choreography, choreography.after - first);
+  }
+}
+
+/** Plays an element's part again each time `key` changes: not on the first, which arrives with its block. */
+export function useRedraws(ref: React.RefObject<Movable | null>, key: string | undefined): void {
+  const shown = useRef(key);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const before = shown.current;
+
+    shown.current = key;
+
+    if (element !== null && key !== undefined && before !== undefined && before !== key) {
+      redraw(element);
+    }
+  }, [ref, key]);
+}
+
+/**
+ * A block and its parts arriving once, as soon as it is on the page: an
+ * opened panel's figures, a screen's heading.
+ */
+export function useEnters(
+  ref: React.RefObject<HTMLElement | null>,
+  options: EntranceOptions = {},
+): void {
+  const { self } = options;
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    if (element !== null) {
+      enter(element, 0, self === undefined ? {} : { self });
+    }
+  }, [ref, self]);
+}
+
+/*
+ * Numbers counting.
+ *
+ * The number is the text React wrote, and stays React's: this only writes the
+ * figures in between into the same text node, and gives up the moment React
+ * writes something else there. It reads the format off the text itself — its
+ * grouping, its decimals, a `K` or a `%` after it — so `837,746` counts as
+ * whole numbers with commas and `15.3K` in tenths of a thousand.
+ */
+
+/** A number as written, and how to write another the same way. */
+interface Written {
+  readonly value: number;
+  readonly write: (value: number) => string;
+}
+
+const GROUP = new Intl.NumberFormat(DATE_LOCALE).formatToParts(12_345.6);
+const GROUP_MARK = GROUP.find((part) => part.type === 'group')?.value ?? ',';
+const DECIMAL_MARK = GROUP.find((part) => part.type === 'decimal')?.value ?? '.';
+
+/**
+ * Reads the number in a piece of text, or null for text that is not one: `—`,
+ * `Met`, an empty pill.
+ */
+export function readNumber(text: string): Written | null {
+  const escape = (mark: string): string => mark.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const pattern = new RegExp(
+    `^(\\D*?)(\\d[\\d${escape(GROUP_MARK)}]*(?:${escape(DECIMAL_MARK)}\\d+)?)(\\D*)$`,
+    'u',
+  );
+  const match = pattern.exec(text);
+
+  if (match === null) {
+    return null;
+  }
+
+  const [, before = '', digits = '', after = ''] = match;
+  const [whole = '', fraction = ''] = digits.split(DECIMAL_MARK);
+  const value = Number(`${whole.replaceAll(GROUP_MARK, '')}.${fraction === '' ? '0' : fraction}`);
+  const format = new Intl.NumberFormat(DATE_LOCALE, {
+    minimumFractionDigits: fraction.length,
+    maximumFractionDigits: fraction.length,
+    useGrouping: whole.includes(GROUP_MARK),
+  });
+
+  return { value, write: (each) => `${before}${format.format(each)}${after}` };
+}
+
+/**
+ * Where a number counts up from: the smallest with as many digits, so it is
+ * as wide from the first frame and nothing beside it is pushed along as it
+ * counts. A number under ten counts from nought.
+ */
+export function countsFrom(value: number): number {
+  const digits = Math.floor(Math.log10(Math.max(1, Math.abs(value)))) + 1;
+
+  return value < 10 ? 0 : 10 ** (digits - 1);
+}
+
+interface Counting {
+  /** What the number reads, once it has counted. */
+  readonly final: string;
+  /** What was last written while counting, to tell React's writing from ours. */
+  written: string;
+  stop?: () => void;
+}
+
+const counting = new WeakMap<Element, Counting>();
+
+function textOf(element: Element): Text | null {
+  const node = element.firstChild;
+
+  return node !== null && node.nodeType === Node.TEXT_NODE ? (node as Text) : null;
+}
+
+/** What a number will read once it has counted: React's text, unless it was ours. */
+function finalOf(element: Element, node: Text): string {
+  const now = node.nodeValue ?? '';
+  const kept = counting.get(element);
+
+  return kept?.written === now ? kept.final : now;
+}
+
+/** Writes a number at where it will count from, and keeps what it really reads. */
+function holdCount(element: Element): void {
+  const node = textOf(element);
+
+  if (node === null) {
+    return;
+  }
+
+  const final = finalOf(element, node);
+  const reading = readNumber(final);
+
+  if (reading === null) {
+    return;
+  }
+
+  counting.get(element)?.stop?.();
+
+  const written = reading.write(countsFrom(reading.value));
+
+  node.nodeValue = written;
+  counting.set(element, { final, written });
+}
+
+function finishCount(element: Element): void {
+  const node = textOf(element);
+
+  if (node === null) {
+    return;
+  }
+
+  const final = finalOf(element, node);
+
+  counting.get(element)?.stop?.();
+  counting.delete(element);
+  node.nodeValue = final;
+}
+
+/** Counts from one value to what the element reads. */
+function countBetween(
+  element: Element,
+  counted: { readonly from: number; readonly delayMs: number; readonly duration: DurationName },
+): void {
+  const node = textOf(element);
+
+  if (node === null) {
+    return;
+  }
+
+  const final = finalOf(element, node);
+  const reading = readNumber(final);
+
+  counting.get(element)?.stop?.();
+
+  if (reading === null || reading.value === counted.from) {
+    counting.delete(element);
+    node.nodeValue = final;
+
+    return;
+  }
+
+  const state: Counting = { final, written: reading.write(counted.from) };
+  /** Whether React has written there since, which ends the count where it is. */
+  const isOurs = (): boolean => node.nodeValue === state.written;
+
+  node.nodeValue = state.written;
+  counting.set(element, state);
+
+  const controls = tweenNumber(counted.from, reading.value, {
+    duration: motionDurationMs[counted.duration] / 1000,
+    delay: counted.delayMs / 1000,
+    ease: [...motionEasing.land],
+    onUpdate: (value) => {
+      if (!isOurs()) return;
+
+      state.written = reading.write(value);
+      node.nodeValue = state.written;
+    },
+    onComplete: () => {
+      if (isOurs()) node.nodeValue = final;
+      if (counting.get(element) === state) counting.delete(element);
+    },
+  });
+
+  state.stop = () => {
+    controls.stop();
+  };
+}
+
+function countUp(element: Element, delayMs: number): void {
+  const node = textOf(element);
+  const reading = node === null ? null : readNumber(finalOf(element, node));
+
+  if (reading !== null) {
+    countBetween(element, { from: countsFrom(reading.value), delayMs, duration: 'count' });
+  }
+}
+
+/**
+ * Counts a number from what it read to what it reads now: a figure the tab was
+ * just told is different, ticking over to it.
+ */
+export function recount(element: HTMLElement, fromText: string): void {
+  const from = readNumber(fromText);
+
+  if (prefersLessMotion() || from === null) {
+    return;
+  }
+
+  countBetween(element, { from: from.value, delayMs: 0, duration: 'land' });
+}
+
+/** A number that counts from what it read to what it reads, each time that changes. */
+export function useRecounts(ref: React.RefObject<HTMLElement | null>, text: string): void {
+  const shown = useRef(text);
+
+  useLayoutEffect(() => {
+    const before = shown.current;
+
+    shown.current = text;
+
+    if (ref.current !== null && before !== text) {
+      recount(ref.current, before);
+    }
+  }, [ref, text]);
+}
+
+/*
+ * Sliding.
+ */
+
+/**
+ * Moves a marker from where it was to where it is drawn now, across and to its
+ * new width: the picked part of a switch sliding under the part picked next.
+ */
+export function glide(element: HTMLElement, from: { left: number; width: number }): void {
+  halt(element);
+
+  const to = { left: element.offsetLeft, width: element.offsetWidth };
+
+  if (prefersLessMotion() || (from.left === to.left && from.width === to.width)) {
+    settle(element);
+
+    return;
+  }
+
+  const fromStyles = { left: `${String(from.left)}px`, width: `${String(from.width)}px` };
+
+  applyStyles(element, fromStyles);
+  start(
+    element,
+    {
+      from: fromStyles,
+      to: { left: `${String(to.left)}px`, width: `${String(to.width)}px` },
+      way: 'arrive',
+    },
+    () => {
+      settle(element);
+    },
+  );
+}
+
+/*
+ * A stage: blocks arriving in a wave as they come into view.
+ */
+
+/** How many milliseconds of the wave one cell's width and the gap after it is. */
+const WAVE_PX = 254;
+
+/** However big the screen, the last block of a wave is moving by then. */
+const LONGEST_WAVE_MS = 720;
+
+/**
+ * Blocks arriving in a wave, each as it first comes into view.
+ *
+ * Those that come into view together go from the top-left corner of them
+ * outwards, a short step apart for each cell's width across or down, so the
+ * screen fills like light spreading over it rather than all at once or one
+ * at a time. A block further down waits until it is scrolled to, and its row
+ * arrives then.
+ */
+export interface Stage {
+  /** Waits for a block to come into view, and brings it in when it does. Answers what stops waiting. */
+  readonly watch: (element: HTMLElement) => () => void;
+  readonly stop: () => void;
+}
+
+/** A stage of its own; a screen takes one through `useStage`, which stops it when the screen closes. */
+export function createStage(): Stage {
+  let observer: IntersectionObserver | null = null;
+
+  const arrived = (entries: readonly IntersectionObserverEntry[]): void => {
+    const seen = entries.filter((entry) => entry.isIntersecting);
+
+    if (seen.length === 0) {
+      return;
+    }
+
+    const left = Math.min(...seen.map((entry) => entry.boundingClientRect.left));
+    const top = Math.min(...seen.map((entry) => entry.boundingClientRect.top));
+
+    for (const entry of seen) {
+      const across = entry.boundingClientRect.left - left;
+      const down = entry.boundingClientRect.top - top;
+      const wave = ((across + down * 0.8) / WAVE_PX) * motionDurationMs.stagger;
+
+      observer?.unobserve(entry.target);
+      enter(entry.target as HTMLElement, Math.min(wave, LONGEST_WAVE_MS));
+    }
+  };
+
+  return {
+    watch: (element) => {
+      if (prefersLessMotion() || typeof IntersectionObserver === 'undefined') {
+        return () => undefined;
+      }
+
+      observer ??= new IntersectionObserver(arrived, { rootMargin: '0px 0px -24px 0px' });
+      waitToEnter(element);
+      observer.observe(element);
+
+      return () => {
+        observer?.unobserve(element);
+      };
+    },
+    stop: () => {
+      observer?.disconnect();
+      observer = null;
+    },
+  };
+}
+
+/** A stage for one screen's blocks, for as long as the screen is open. */
+export function useStage(): Stage {
+  const [stage] = useState(createStage);
+
+  useEffect(
+    () => () => {
+      stage.stop();
+    },
+    [stage],
+  );
+
+  return stage;
+}
+
+/** A block that arrives on its stage when it first comes into view. */
+export function useEntersInTurn(ref: React.RefObject<HTMLElement | null>, stage: Stage): void {
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    return element === null ? undefined : stage.watch(element);
+  }, [ref, stage]);
 }

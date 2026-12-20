@@ -28,8 +28,10 @@ import {
 } from '../../logic/metrics/metric-ranges.js';
 import { FigureChart, type ChartRow, type ChartSeries } from '../charts/FigureLine.js';
 import { Sparkline } from '../charts/Sparkline.js';
+import { useEnters } from '../ui/index.js';
 import { prefersLessMotion } from '../ui/motion.js';
 import { ChangePill } from './ChangePill.js';
+import { CountedNumber } from './CountedNumber.js';
 import { FigureMark } from './FigureIcon.js';
 import styles from './MetricDialog.module.css';
 import { Segmented } from './Segmented.js';
@@ -65,6 +67,7 @@ export function MetricFigures({
   const [mode, setMode] = useState<Mode>('single');
   const [hidden, setHidden] = useState<ReadonlySet<MetricFigure>>(new Set());
   const picture = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const shown = figuresOf(metric.source).filter(
     (figure) => !waitsForAKey(figure, metric.figures[figure], hasSteamKey),
   );
@@ -83,6 +86,9 @@ export function MetricFigures({
     <Segmented label="Chart" options={MODES} value={mode} onChange={setMode} />
   ) : null;
 
+  // As the panel opens: the number counts, and the tiles under it rise in turn.
+  useEnters(root, { self: false });
+
   const onTile = (figure: MetricFigure): void => {
     if (combined !== null) {
       setHidden((before) => toggled(before, figure, shown));
@@ -99,7 +105,7 @@ export function MetricFigures({
   };
 
   return (
-    <>
+    <div ref={root} className={styles.figuresRoot}>
       {combined === null ? (
         <PickedFigure
           ref={picture}
@@ -139,7 +145,7 @@ export function MetricFigures({
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -215,7 +221,7 @@ function PickedFigure({
         <div className={styles.pickedFigure}>
           <h3 className={styles.pickedLabel}>{label}</h3>
           <div className={styles.valueRow}>
-            <span className={styles.pickedValue}>{formatFigure(value)}</span>
+            <CountedNumber className={styles.pickedValue} text={formatFigure(value)} />
             <ChangePill
               change={changeIn(history, range, figure)}
               figure={figure}
@@ -400,16 +406,21 @@ function FigureButton({
       aria-pressed={isPicked}
       title={describeTile({ isLeftOut, isCombined, isPicked })}
       onClick={onPick}
+      data-enter="rise"
     >
       <span className={styles.figureTop}>
         <FigureMark figure={figure} size="small" />
         <span className={styles.figureLabel}>{describeMetricFigure(figure)}</span>
       </span>
       <span className={styles.valueRow}>
-        <span className={styles.figureValue}>{formatFigure(value)}</span>
+        <CountedNumber className={styles.figureValue} text={formatFigure(value)} />
         <ChangePill change={changeIn(history, range, figure)} figure={figure} span={range.span} />
       </span>
-      <Sparkline points={pointsIn(history, range, figure)} className={styles.figureLine} />
+      <Sparkline
+        points={pointsIn(history, range, figure)}
+        className={styles.figureLine}
+        drawKey={range.id}
+      />
     </button>
   );
 }

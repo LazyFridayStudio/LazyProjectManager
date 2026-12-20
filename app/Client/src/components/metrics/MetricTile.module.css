@@ -33,7 +33,34 @@
 
 .tile:hover {
   border-color: color-mix(in srgb, var(--figure) 60%, var(--color-divider));
-  box-shadow: var(--shadow-md);
+  /* Lit from under in its own colour, as if the figure were the light it gives off. */
+  box-shadow:
+    var(--shadow-md),
+    0 10px 32px -14px color-mix(in srgb, var(--figure) 55%, transparent);
+}
+
+.tile:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/*
+ * A band of light in the tile's own colour, passing once across it as it
+ * lands. Unseen at rest: only its arrival moves it.
+ */
+.sheen {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in srgb, var(--figure) 16%, transparent) 46%,
+    color-mix(in srgb, var(--figure) 26%, transparent) 50%,
+    color-mix(in srgb, var(--figure) 16%, transparent) 54%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tile:focus-visible {
@@ -174,6 +201,8 @@
   font-family: var(--font-heading);
   font-size: var(--font-size-title);
   font-weight: 600;
+  /* Every digit as wide as the next, so the number holds still as it counts. */
+  font-variant-numeric: tabular-nums;
   line-height: 1.05;
   color: var(--color-text-strong);
 }
@@ -273,6 +302,7 @@
 .splitShare {
   font-family: var(--font-heading);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-strong);
 }
 
