@@ -20,8 +20,9 @@ export const blockWidthSchema = z.number().int().min(BLOCK_WIDTH.least).max(BLOC
 export const blockHeightSchema = z.number().int().min(BLOCK_HEIGHT.least).max(BLOCK_HEIGHT.most);
 
 /**
- * The most columns a layout may use: more than the widest screen fits at the
- * least a column may be, so a layout is never refused for being made on one.
+ * The Metrics tab's columns: every screen draws the grid twelve columns wide,
+ * scaled to the width it has, so a layout is the same on all of them. No block
+ * reaches past the last column.
  */
 export const MOST_GRID_COLUMNS = 12;
 

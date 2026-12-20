@@ -58,7 +58,8 @@
   max-width: 60%;
   overflow: hidden;
   font-family: var(--font-heading);
-  font-size: var(--font-size-h2);
+  /* A heading's size, smaller on a screen whose rows are too short for it. */
+  font-size: clamp(var(--font-size-small), 62cqh, var(--font-size-h2));
   font-weight: var(--font-heading-weight);
   line-height: var(--font-heading-line-height);
   white-space: nowrap;
@@ -94,14 +95,17 @@
 /* A section's title, at the foot of its block, so it sits on what it heads. */
 .heading {
   align-items: flex-end;
-  padding: 0 10px 8px;
+  padding: 0 10px;
 }
 
 .headingText {
   margin: 0;
+  /* Off the foot of its block, by less on a screen whose rows are short. */
+  padding-bottom: min(8px, 12cqh);
   overflow: hidden;
   font-family: var(--font-heading);
-  font-size: var(--font-size-h2);
+  /* Smaller on a screen whose rows are too short for it, so it never runs into the row above. */
+  font-size: clamp(var(--font-size-small), 62cqh, var(--font-size-h2));
   font-weight: var(--font-heading-weight);
   line-height: var(--font-heading-line-height);
   white-space: nowrap;
@@ -220,6 +224,13 @@
 /* A goal one row tall keeps its number and its bar, and gives up its name's mark. */
 @container (max-height: 80px) {
   .goalTop > :first-child {
+    display: none;
+  }
+}
+
+/* Shorter still, on a smaller screen, its name goes too. */
+@container (max-height: 64px) {
+  .goalTop {
     display: none;
   }
 }

@@ -13,11 +13,12 @@
 }
 
 /*
- * Every block on one grid of equal cells: as many columns as fit at a width a
- * picture still reads at, and rows short enough that a block is stretched a
- * little at a time. Each block is put in the cells it was given, gaps and all,
- * so the blocks stand level whatever is in them. The column count is measured
- * rather than left to `auto-fill`, so a block can be told where it sits.
+ * Every block on one grid of equal cells: twelve columns on every screen, and
+ * rows short enough that a block is stretched a little at a time. The rows and
+ * the gaps are worked out from the width the grid has (`gridAt`), so the whole
+ * layout grows and shrinks with the screen and keeps its shape. Each block is
+ * put in the cells it was given, gaps and all, so the blocks stand level
+ * whatever is in them.
  */
 .frame {
   position: relative;
@@ -27,8 +28,8 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  grid-auto-rows: 76px;
-  gap: 14px;
+  grid-auto-rows: var(--row);
+  gap: var(--gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,8 +41,8 @@
   inset: 0;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  grid-auto-rows: 76px;
-  gap: 14px;
+  grid-auto-rows: var(--row);
+  gap: var(--gap);
   overflow: hidden;
   pointer-events: none;
 }
@@ -70,8 +71,8 @@
  */
 .between {
   justify-self: end;
-  width: 14px;
-  margin-right: -14px;
+  width: var(--gap);
+  margin-right: calc(-1 * var(--gap));
 }
 
 /* Where the block being carried will land: its outline, until it is put down. */
@@ -127,11 +128,16 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* A vertical divider is only lengthened: from the foot of its line, inside the gap. */
+/*
+ * A vertical divider is only lengthened: from the foot of its line, centred on
+ * the gap, and wide enough to take hold of on a small screen, where the gap is
+ * narrow.
+ */
 .between > .stretch {
-  right: 0;
+  right: 50%;
   bottom: 0;
-  width: 14px;
+  width: max(10px, var(--gap));
+  translate: 50% 0;
   height: 18px;
   cursor: ns-resize;
 }
