@@ -14,6 +14,7 @@ type CalendarDate = string;
 
 export type MetricSourceColumn =
   | 'steamWorkshop'
+  | 'steamOverview'
   | 'boardOpenClosed'
   | 'boardInProgress'
   | 'boardLongestInProgress'
@@ -38,7 +39,8 @@ export interface MetricTable {
   source: MetricSourceColumn;
   /**
    * Its id where it lives: a Workshop item's `publishedfileid`, or for a board
-   * measure the board it covers, or `all` for every board.
+   * measure the board it covers, or `all` for every board, as it is for the
+   * Workshop overview, which covers every item.
    */
   externalId: string;
   /** What the source called it at the last reading. */
@@ -53,6 +55,12 @@ export interface MetricTable {
   nextReadAt: ColumnType<Date, Date | undefined, Date>;
   failedAt: Date | null;
   failure: string | null;
+  /** Where its block is on the tab: the blocks read across the grid in this order. */
+  place: ColumnType<number, number | undefined, number>;
+  /** How many columns of the tab's grid its block covers, one to four. */
+  width: ColumnType<number, number | undefined, number>;
+  /** And how many rows, two to eight. */
+  height: ColumnType<number, number | undefined, number>;
 }
 
 /** What an item read as on one day: the day's last reading. */

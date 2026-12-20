@@ -1,5 +1,7 @@
 import {
   addBoardMeasureCommand,
+  addWorkshopOverviewCommand,
+  arrangeMetricsCommand,
   metricHistoryQuery,
   metricsQuery,
   removeMetricCommand,
@@ -93,6 +95,14 @@ export function useTrackMetrics(): MetricMutation<typeof trackMetricsCommand> {
 
 export function useAddBoardMeasure(): MetricMutation<typeof addBoardMeasureCommand> {
   return useMetricCommand(addBoardMeasureCommand);
+}
+
+export function useAddWorkshopOverview(): MetricMutation<typeof addWorkshopOverviewCommand> {
+  return useMetricCommand(addWorkshopOverviewCommand);
+}
+
+export function useArrangeMetrics(): MetricMutation<typeof arrangeMetricsCommand> {
+  return useMetricCommand(arrangeMetricsCommand);
 }
 
 export function useRemoveMetric(): MetricMutation<typeof removeMetricCommand> {

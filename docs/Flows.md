@@ -555,8 +555,22 @@ works it out from the board every time, and the worker's pass keeps the day's
 last value as its reading. A board archived under one stops being measured and
 says so on its tile; its history stays.
 
+**The overview is added up, not read.** It is a block of its own, one per
+project, but Steam is never asked about it and the worker skips it.
+`metrics.list` and `metrics.history` add up the project's items as they are
+asked: each figure on each day is the sum of every item's last reading at or
+before it, and an item with no reading yet counts its first one, so tracking
+another item moves the whole line rather than drawing a jump in it.
+
+**The tab is laid out once, for everybody.** Each block has a place and a size
+on the grid. Moving or stretching one sends the whole layout as
+`metrics.arrange`; the tab shows it at once, and keeps it until the list it
+asks for next says the same.
+
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
+> `modules/metrics/commands/add-overview.ts`, `modules/metrics/commands/arrange-metrics.ts`,
+> `@lpm/shared` `metrics/metric-blocks.ts`,
 > `modules/metrics/commands/set-steam-key.ts`,
 > `modules/metrics/reading/read-due-metrics.ts`,
 > `modules/metrics/record-reading.ts`, `modules/metrics/steam-client.ts`,

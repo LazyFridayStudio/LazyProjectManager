@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { defineQuery } from '../envelope/query-definition.js';
 import { projectSlugSchema } from '../projects/project-vocabulary.js';
+import { blockHeightSchema, blockWidthSchema } from './metric-blocks.js';
 import { figureChangeSchema, metricReadingSchema, metricSampleSchema } from './metric-history.js';
 import { metricFiguresSchema, metricSourceSchema } from './metric-vocabulary.js';
 
@@ -47,7 +48,10 @@ export const metricSummarySchema = z.object({
    * that is not about the board at all.
    */
   boardId: z.string().uuid().nullable(),
-  /** What a board measure covers, as `Main board` or `All boards`. Null for anything else. */
+  /**
+   * What a board measure covers, as `Main board` or `All boards`, or how many
+   * items the overview adds up, as `12 items`. Null for a Workshop item.
+   */
   scope: z.string().nullable(),
   /**
    * The cards behind a board measure's number, at most five, the one it is
@@ -73,6 +77,10 @@ export const metricSummarySchema = z.object({
   weekChange: figureChangeSchema.nullable(),
   /** And over 30 days. */
   monthChange: figureChangeSchema.nullable(),
+  /** How many columns of the tab's grid its block covers. */
+  width: blockWidthSchema,
+  /** And how many rows. */
+  height: blockHeightSchema,
 });
 
 export type MetricSummary = z.infer<typeof metricSummarySchema>;
@@ -95,7 +103,7 @@ export const metricsViewSchema = z.object({
   readEveryMinutes: z.number().int().positive(),
   /** The project's boards in use, for choosing what a board measure covers. */
   boards: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
-  /** In the order they were tracked. The screen sorts them as its reader asks. */
+  /** In the order the project laid them out, as its blocks read across the grid. */
   metrics: z.array(metricSummarySchema),
 });
 

@@ -32,6 +32,26 @@ export async function findMetric(
 }
 
 /**
+ * Where a block a project adds goes on its tab: after every block it has.
+ *
+ * Read inside the command's transaction, so two pastes at once can at worst
+ * share a place, and the tab breaks the tie by when each was tracked.
+ */
+export async function nextPlace(
+  database: Database | DatabaseTransaction,
+  projectId: string,
+): Promise<number> {
+  const row = await database
+    .selectFrom('metric')
+    // Null when the project has no block yet.
+    .select((builder) => builder.fn.max<number | null>('place').as('last'))
+    .where('projectId', '=', projectId)
+    .executeTakeFirstOrThrow();
+
+  return (row.last ?? -1) + 1;
+}
+
+/**
  * The project's Steam key, readable, or null when it has none.
  *
  * Read only to put in a request to Steam, and never returned from anything a

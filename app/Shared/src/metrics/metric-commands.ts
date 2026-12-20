@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { defineCommand } from '../envelope/command-definition.js';
+import { blockHeightSchema, blockWidthSchema } from './metric-blocks.js';
 import {
   boardSourceSchema,
   metricReadIntervalSchema,
@@ -64,6 +65,50 @@ export const addBoardMeasureCommand = defineCommand(
     projectId: z.string().uuid(),
     measure: boardSourceSchema,
     boardId: z.string().uuid().nullable(),
+  }),
+);
+
+/**
+ * Puts the Workshop overview on a project's Metrics tab: every Workshop item it
+ * tracks, added up, with the same figures an item has.
+ *
+ * One a project. Asking again answers the one already there.
+ */
+export const addWorkshopOverviewCommand = defineCommand(
+  'metrics.addOverview',
+  z.object({ projectId: z.string().uuid() }),
+);
+
+/** The most blocks one arranging lists: far more than a tab is ever given. */
+export const MOST_BLOCKS_ARRANGED = 500;
+
+/**
+ * Lays out a project's Metrics tab: every block, in the order it reads, each
+ * with how many columns and rows of the grid it covers.
+ *
+ * The whole tab at once rather than one move, so a drag and a stretch are the
+ * same command and what is saved is exactly what was on the screen. A block
+ * left off the list keeps its place after the ones on it, so one tracked in
+ * another tab a moment ago is not lost.
+ */
+export const arrangeMetricsCommand = defineCommand(
+  'metrics.arrange',
+  z.object({
+    projectId: z.string().uuid(),
+    blocks: z
+      .array(
+        z.object({
+          metricId: z.string().uuid(),
+          width: blockWidthSchema,
+          height: blockHeightSchema,
+        }),
+      )
+      .min(1)
+      .max(MOST_BLOCKS_ARRANGED)
+      .refine(
+        (blocks) => new Set(blocks.map((block) => block.metricId)).size === blocks.length,
+        'Each block once.',
+      ),
   }),
 );
 

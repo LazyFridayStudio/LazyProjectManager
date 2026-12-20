@@ -224,6 +224,7 @@ describe('GIVEN the migration set', () => {
         '0071-a-metric-can-measure-the-board',
         '0072-a-project-chooses-how-often-metrics-are-read',
         '0073-every-reading-is-kept-for-a-few-days',
+        '0074-metrics-sit-on-a-grid',
       ]);
       expect(provided).toEqual(names);
     });
@@ -308,6 +309,7 @@ describe('GIVEN the migration set', () => {
         '0071-a-metric-can-measure-the-board',
         '0072-a-project-chooses-how-often-metrics-are-read',
         '0073-every-reading-is-kept-for-a-few-days',
+        '0074-metrics-sit-on-a-grid',
       ]);
     });
   });
@@ -579,6 +581,18 @@ describe('GIVEN the migration set', () => {
         // The board's measures are sources too, kept once each per board the same way.
         await track('boardOpenClosed');
         await expect(track('boardOpenClosed')).rejects.toThrow(/metric_tracked_once/);
+        // And the overview, which adds the items up.
+        await track('steamOverview');
+
+        // Each block covers one to four columns of the grid, and two to eight rows.
+        const size = (width: number, height: number) =>
+          sql`
+            update metric set width = ${width}, height = ${height}
+            where id = ${metric.rows[0]?.id}
+          `.execute(database);
+        await size(4, 8);
+        await expect(size(5, 4)).rejects.toThrow(/check/);
+        await expect(size(1, 1)).rejects.toThrow(/check/);
 
         const read = (day: string) =>
           sql`
@@ -636,6 +650,33 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
+    it('THEN the tab forgets how it was laid out, and adds nothing up', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      let columns: string[] = [];
+      let definition = '';
+
+      await withTestDatabase(async (database) => {
+        const found = await sql<{ name: string }>`
+          select column_name as name from information_schema.columns
+          where table_name = 'metric'
+        `.execute(database);
+        const check = await sql<{ definition: string }>`
+          select pg_get_constraintdef(oid) as definition
+          from pg_constraint
+          where conname = 'metric_source_check'
+        `.execute(database);
+
+        columns = found.rows.map((row) => row.name);
+        definition = check.rows[0]?.definition ?? '';
+      });
+
+      expect(error).toBeUndefined();
+      expect(columns).not.toContain('place');
+      expect(columns).not.toContain('width');
+      expect(definition).not.toContain('steamOverview');
+      expect(definition).toContain('boardOpenClosed');
+    });
+
     it("THEN only the day's last reading is kept again", async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const tables = await tableNames();
@@ -1414,6 +1455,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
         await sql`
@@ -1497,6 +1539,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       const allows = '00000000-0000-4000-8000-00000000a901';
       const denies = '00000000-0000-4000-8000-00000000a902';
@@ -1563,6 +1606,7 @@ describe('GIVEN the migration set', () => {
     beforeAll(async () => {
       // Past the Overview's blocks, one of each, many boards, comments on assets,
       // card types, webhooks and metrics too, which came after tabs.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1715,6 +1759,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
         for (const [id, name, cost] of [
@@ -1784,6 +1829,7 @@ describe('GIVEN the migration set', () => {
     beforeAll(async () => {
       // Past many boards, comments on assets, card types, webhooks and
       // metrics, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1908,6 +1954,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
         for (const [id, name] of [
@@ -1988,6 +2035,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       expect(error).toBeUndefined();
@@ -2033,6 +2081,7 @@ describe('GIVEN the migration set', () => {
 
     beforeAll(async () => {
       // Back past metrics and webhooks, and then the card types themselves.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));

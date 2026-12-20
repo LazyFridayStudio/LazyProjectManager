@@ -231,8 +231,8 @@ about yesterday's.
   its last read plus the new one.
 - Readings are not events. The audit trail reads every domain event, and a line
   per reading per item would bury everything a person did. So the tab asks again
-  every five minutes on its own, and only what people do — track, remove, set
-  the key, choose the interval — is an event.
+  every five minutes on its own, and only what people do — track, remove,
+  arrange, set the key, choose the interval — is an event.
 - Steam shows subscribers, favourites and visitors to anybody. Likes, dislikes,
   comments and awards come with a Steam Web API key, which a project may be
   given. It is checked with Steam before it is kept, kept encrypted with
@@ -251,8 +251,15 @@ about yesterday's.
   already say.
 - The cards behind a board measure — the five it is mostly about — go only to a
   reader with `card.view`.
-- Viewing is `metric.view`, anybody on the project; tracking, removing, the key
-  and the interval are `metric.manage`, a lead's.
+- The Workshop overview is a `metric` too (`steamOverview`, external id `all`),
+  one per project, with nothing of its own to read: the worker skips it, and
+  the tab and its history add up the project's items. Each item counts from
+  its first reading backwards, so one tracked later is not drawn as growth.
+- The layout is the project's, the same for everybody: each `metric` has a
+  `place`, a `width` (1 to 4 columns) and a `height` (2 to 8 rows of the
+  grid), written by `metrics.arrange`. A new block goes at the end, 1 by 4.
+- Viewing is `metric.view`, anybody on the project; tracking, removing,
+  arranging, the key and the interval are `metric.manage`, a lead's.
 
 ## Decisions taken, and what would reopen them
 

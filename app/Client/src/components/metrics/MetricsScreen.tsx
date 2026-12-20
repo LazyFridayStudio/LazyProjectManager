@@ -1,35 +1,26 @@
-import { isBoardSource, type MetricSummary, type MetricsView } from '@lpm/shared';
+import type { MetricsView } from '@lpm/shared';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
 import { TILE_DAYS } from '../../logic/metrics/format-figures.js';
-import {
-  describeMetricOrder,
-  isMetricOrder,
-  METRIC_ORDERS,
-  sortBoardMeasures,
-  sortMetrics,
-  type MetricOrder,
-} from '../../logic/metrics/metric-order.js';
 import { useMetrics } from '../../logic/metrics/use-metrics.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
-import { Button, ButtonIcon, PlusIcon, Select } from '../ui/index.js';
+import { Button, ButtonIcon, PlusIcon } from '../ui/index.js';
 import { AddMetricDialog } from './AddMetricDialog.js';
 import { MetricDialog } from './MetricDialog.js';
-import { MetricTile } from './MetricTile.js';
+import { MetricGrid } from './MetricGrid.js';
 import styles from './MetricsScreen.module.css';
 
 /**
  * How the project is going: its own board, and the things it has put out.
  *
- * Measures of the board first, small, in a fixed order — open against closed,
- * what is in progress and for how long, what closed this week, what is stuck
- * or late. Then the Workshop items, a tile each with its picture, biggest
- * first. Pressing any of them opens its history, which is the part nobody
- * else keeps.
+ * A block each — a measure of the board, a Workshop item with its picture, or
+ * the overview adding the items up — on one grid, laid out as the project
+ * arranged it: moved and stretched by whoever may, the same for everybody.
+ * Pressing any of them opens its history, which is the part nobody else keeps.
  */
 export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
   const metrics = useMetrics(slug);
@@ -50,15 +41,9 @@ export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
 }
 
 function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
-  const [order, setOrder] = useState<MetricOrder>('headline');
   const [opened, setOpened] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const slug = view.project.slug;
-  const board = sortBoardMeasures(view.metrics.filter((metric) => isBoardSource(metric.source)));
-  const items = view.metrics.filter((metric) => !isBoardSource(metric.source));
-  const open = (metric: MetricSummary) => () => {
-    setOpened(metric.id);
-  };
 
   useArrivingMetric(slug, setOpened);
 
@@ -83,60 +68,28 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             )
           }
           actions={
-            <>
-              {items.length > 1 && (
-                <Select
-                  label="Order"
-                  hideLabel
-                  value={order}
-                  options={METRIC_ORDERS.map((each) => ({
-                    value: each,
-                    label: describeMetricOrder(each),
-                  }))}
-                  onChange={(event) => {
-                    if (isMetricOrder(event.target.value)) setOrder(event.target.value);
-                  }}
-                />
-              )}
-              {view.canManage && (
-                <Button
-                  tone="go"
-                  aria-label="Add metric"
-                  title="Add metric"
-                  onClick={() => {
-                    setIsAdding(true);
-                  }}
-                >
-                  <ButtonIcon>
-                    <PlusIcon size={14} />
-                  </ButtonIcon>
-                </Button>
-              )}
-            </>
+            view.canManage && (
+              <Button
+                tone="go"
+                aria-label="Add metric"
+                title="Add metric"
+                onClick={() => {
+                  setIsAdding(true);
+                }}
+              >
+                <ButtonIcon>
+                  <PlusIcon size={14} />
+                </ButtonIcon>
+              </Button>
+            )
           }
         />
 
         <div className={styles.body}>
-          {view.metrics.length === 0 && <p className={styles.empty}>Nothing tracked yet.</p>}
-
-          {board.length > 0 && (
-            <ul className={styles.boardGrid} aria-label="Board">
-              {board.map((metric) => (
-                <li key={metric.id} className={styles.cell}>
-                  <MetricTile metric={metric} onOpen={open(metric)} />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {items.length > 0 && (
-            <ul className={styles.grid} aria-label="Workshop items">
-              {sortMetrics(items, order).map((metric) => (
-                <li key={metric.id} className={styles.cell}>
-                  <MetricTile metric={metric} onOpen={open(metric)} />
-                </li>
-              ))}
-            </ul>
+          {view.metrics.length === 0 ? (
+            <p className={styles.empty}>Nothing tracked yet.</p>
+          ) : (
+            <MetricGrid view={view} onOpen={setOpened} />
           )}
         </div>
 
@@ -157,6 +110,8 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             canManage={view.canManage}
             hasSteamKey={view.steamKey !== null}
             readEveryMinutes={view.readEveryMinutes}
+            items={view.metrics.filter((metric) => metric.source === 'steamWorkshop')}
+            onOpenMetric={setOpened}
             onClose={() => {
               setOpened(null);
             }}

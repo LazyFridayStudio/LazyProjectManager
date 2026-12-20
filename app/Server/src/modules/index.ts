@@ -104,6 +104,8 @@ import {
 } from './webhooks/index.js';
 import {
   addBoardMeasureHandler,
+  addWorkshopOverviewHandler,
+  arrangeMetricsHandler,
   listMetricsHandler,
   metricHistoryHandler,
   removeMetricHandler,
@@ -318,6 +320,8 @@ export const commandHandlers: readonly CommandHandler[] = [
   removeWebhookRuleHandler,
   trackMetricsHandler,
   addBoardMeasureHandler,
+  addWorkshopOverviewHandler,
+  arrangeMetricsHandler,
   removeMetricHandler,
   setMetricReadIntervalHandler,
   setSteamKeyHandler,

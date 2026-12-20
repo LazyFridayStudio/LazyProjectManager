@@ -1,7 +1,9 @@
 import {
   describeMetricFigure,
+  describeMetricSource,
   headlineFigureOf,
   isBoardSource,
+  isOverviewSource,
   type MetricCard,
   type MetricFigure,
   type MetricSummary,
@@ -23,8 +25,8 @@ import { FigureMark } from './FigureIcon.js';
 import styles from './MetricTile.module.css';
 
 /**
- * The figures a Workshop tile shows under its line, the first three the
- * reading has.
+ * The figures a Workshop tile shows under its line, the first of these the
+ * reading has: three, or all five on a block stretched wide enough for them.
  *
  * In the order somebody looks for them after the headline. Without a Steam key
  * there are no likes, and the lifetime count fills the gap rather than leaving
@@ -38,7 +40,8 @@ const STRIP: readonly MetricFigure[] = [
   'comments',
 ];
 
-const STRIP_LENGTH = 3;
+/** The cards a board tile can name, the rest shown as its block is made taller. */
+const MOST_CARDS = 3;
 
 /** The headline's colour, set on the tile for its line and its marks to read. */
 function headlineColor(metric: MetricSummary): React.CSSProperties {
@@ -48,19 +51,29 @@ function headlineColor(metric: MetricSummary): React.CSSProperties {
 export interface MetricTileProps {
   readonly metric: MetricSummary;
   readonly onOpen: () => void;
+  /** What picks the block up to move it, for whoever may arrange the tab. */
+  readonly dragProps?: React.HTMLAttributes<HTMLButtonElement>;
 }
 
 /**
- * One block on the Metrics tab: a Workshop item, or a measure of the board.
+ * One block on the Metrics tab: a Workshop item, the overview of all of them,
+ * or a measure of the board.
  *
- * The whole tile is the button that opens it, because a card-sized target that
- * only answers on its title is how a grid of these comes to feel broken.
+ * The whole tile is the button that opens it, and for whoever may arrange the
+ * tab the whole tile is what drags it, as a card on the board is. It fills its
+ * block, and shows as much as the block has room for: stretched taller, its
+ * line has more height and a board measure names more cards; wider, a
+ * Workshop tile shows more figures.
  */
-export function MetricTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
-  return isBoardSource(metric.source) ? (
-    <BoardTile metric={metric} onOpen={onOpen} />
+export function MetricTile(props: MetricTileProps): React.JSX.Element {
+  if (isBoardSource(props.metric.source)) {
+    return <BoardTile {...props} />;
+  }
+
+  return isOverviewSource(props.metric.source) ? (
+    <OverviewTile {...props} />
   ) : (
-    <WorkshopTile metric={metric} onOpen={onOpen} />
+    <WorkshopTile {...props} />
   );
 }
 
@@ -69,9 +82,7 @@ export function MetricTile({ metric, onOpen }: MetricTileProps): React.JSX.Eleme
  * subscribers and how far they moved, the shape of its month, three more
  * figures, and — once a key gives votes — how liked it is.
  */
-function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
-  const headline = headlineFigureOf(metric.source);
-
+function WorkshopTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.Element {
   return (
     <button
       type="button"
@@ -79,6 +90,7 @@ function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
       style={headlineColor(metric)}
       aria-label={metric.title}
       onClick={onOpen}
+      {...dragProps}
     >
       <span className={styles.banner}>
         <Picture metric={metric} />
@@ -86,22 +98,62 @@ function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
       </span>
 
       <span className={styles.content}>
-        <span className={styles.headline}>
-          <FigureMark figure={headline} size="large" />
-          <span className={styles.headlineText}>
-            <span className={styles.valueRow}>
-              <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
-              <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
-            </span>
-            <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
-          </span>
-        </span>
-
+        {/* The name again, for a block too short for its picture. */}
+        <span className={styles.plainTitle}>{metric.title}</span>
+        <Headline metric={metric} />
         <MonthLine metric={metric} />
         <Strip metric={metric} />
         <Approval metric={metric} />
         <Failure metric={metric} />
       </span>
+    </button>
+  );
+}
+
+/** The headline's mark, its number and how far it moved, and what it is. */
+function Headline({ metric }: { metric: MetricSummary }): React.JSX.Element {
+  const headline = headlineFigureOf(metric.source);
+
+  return (
+    <span className={styles.headline}>
+      <FigureMark figure={headline} size="large" />
+      <span className={styles.headlineText}>
+        <span className={styles.valueRow}>
+          <span className={styles.headlineValue}>{formatFigure(metric.figures[headline])}</span>
+          <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
+        </span>
+        <span className={styles.headlineLabel}>{describeMetricFigure(headline)}</span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Every Workshop item, added up: how many there are, their subscribers
+ * together and how far that moved, the shape of their month, and the other
+ * figures added up under it. No picture — it is all of them — so it is headed
+ * as a board measure is.
+ */
+function OverviewTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className={joinClassNames(styles.tile, styles.boardTile)}
+      style={headlineColor(metric)}
+      aria-label={`${describeMetricSource(metric.source)}, ${metric.scope ?? ''}`}
+      onClick={onOpen}
+      {...dragProps}
+    >
+      <span className={styles.boardHead}>
+        <span className={styles.boardNames}>
+          <span className={styles.boardTitle}>{describeMetricSource(metric.source)}</span>
+          {metric.scope !== null && <span className={styles.boardScope}>{metric.scope}</span>}
+        </span>
+      </span>
+
+      <Headline metric={metric} />
+      <MonthLine metric={metric} />
+      <Strip metric={metric} />
     </button>
   );
 }
@@ -113,10 +165,9 @@ function WorkshopTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
  * Open vs closed draws how much of the work is done, as a bar; the others draw
  * their month, which is what says whether a number is usual.
  */
-function BoardTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
+function BoardTile({ metric, onOpen, dragProps }: MetricTileProps): React.JSX.Element {
   const headline = headlineFigureOf(metric.source);
   const value = metric.figures[headline];
-  const [first] = metric.cards;
 
   return (
     <button
@@ -125,6 +176,7 @@ function BoardTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
       style={headlineColor(metric)}
       aria-label={metric.scope === null ? metric.title : `${metric.title}, ${metric.scope}`}
       onClick={onOpen}
+      {...dragProps}
     >
       <span className={styles.boardHead}>
         <FigureMark figure={headline} />
@@ -140,13 +192,16 @@ function BoardTile({ metric, onOpen }: MetricTileProps): React.JSX.Element {
         <ChangePill change={metric.monthChange} figure={headline} span={TILE_SPAN} />
       </span>
 
-      {metric.source === 'boardOpenClosed' ? (
-        <DoneBar metric={metric} />
-      ) : (
-        <MonthLine metric={metric} />
-      )}
+      {metric.source === 'boardOpenClosed' && <DoneBar metric={metric} />}
+      <MonthLine metric={metric} />
 
-      {first !== undefined && <FirstCard metric={metric} card={first} />}
+      {metric.cards.length > 0 && (
+        <span className={styles.cards}>
+          {metric.cards.slice(0, MOST_CARDS).map((card) => (
+            <FirstCard key={card.id} metric={metric} card={card} />
+          ))}
+        </span>
+      )}
       <Failure metric={metric} />
     </button>
   );
@@ -183,11 +238,15 @@ function Picture({ metric }: { metric: MetricSummary }): React.JSX.Element {
  */
 function MonthLine({ metric }: { metric: MetricSummary }): React.JSX.Element {
   if (metric.trend.length >= 2) {
-    return <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />;
+    return (
+      <span className={styles.lineBox}>
+        <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />
+      </span>
+    );
   }
 
   return (
-    <span className={styles.firstDay}>
+    <span className={joinClassNames(styles.lineBox, styles.firstDay)}>
       <Sparkline points={metric.trend.map(dayPoint)} className={styles.line} />
       <span className={styles.firstDayNote}>
         {metric.trend.length === 0 ? 'No readings yet' : 'Day 1'}
@@ -196,12 +255,9 @@ function MonthLine({ metric }: { metric: MetricSummary }): React.JSX.Element {
   );
 }
 
-/** Three of the other figures, each with its mark, as short as it reads. */
+/** Three of the other figures, or five on a wide block, each with its mark, as short as it reads. */
 function Strip({ metric }: { metric: MetricSummary }): React.JSX.Element | null {
-  const figures = STRIP.filter((figure) => metric.figures[figure] !== undefined).slice(
-    0,
-    STRIP_LENGTH,
-  );
+  const figures = STRIP.filter((figure) => metric.figures[figure] !== undefined);
 
   if (figures.length === 0) {
     return null;
@@ -315,9 +371,9 @@ function SplitSide({ part }: { part: SplitPart }): React.JSX.Element {
 }
 
 /**
- * The card a measure is mostly about: the longest in progress, the latest, the
- * most late. Its title only — a tile is too narrow for the key as well, and the
- * key is a hover away, and on every row of the opened panel.
+ * A card a measure is about — the first is the longest in progress, the
+ * latest, the most late. Its title only: a tile is too narrow for the key as
+ * well, and the key is a hover away, and on every row of the opened panel.
  */
 function FirstCard({
   metric,

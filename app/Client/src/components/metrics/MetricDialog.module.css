@@ -76,6 +76,12 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Where the overview's numbers come from: the items listed under it, so not a link. */
+.sourceNote {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
 /* Taking it off the tab, and closing: together in the corner, close last. */
 .headActions {
   display: flex;
@@ -384,6 +390,27 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
+}
+
+/* An item the overview adds up: a row like a card's, that opens the item. */
+.itemButton {
+  width: 100%;
+  align-items: center;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Its share of every subscriber the overview counts, as a bar rather than a number. */
+.itemShare {
+  flex: 0 1 96px;
+  height: 6px;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--color-accent), var(--color-accent)) 0 0 / var(--share) 100% no-repeat,
+    var(--color-hairline);
 }
 
 /* When it started and how fresh it is, at the foot, where it is there if wanted. */

@@ -319,9 +319,8 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       expect(response.statusCode).toBe(200);
       expect(view.canManage).toBe(true);
       expect(view.steamKey).toBeNull();
-      // Tracked together, so by name: Core before Main Bar.
+      // At the end of the tab, in the order pasted, each the size every block starts at.
       expect(view.metrics).toMatchObject([
-        { externalId: CORE, title: '[LFS] UI Rethemed - Core' },
         {
           source: 'steamWorkshop',
           externalId: MAIN_BAR,
@@ -332,11 +331,14 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
           figures: { subscribers: 28_953, lifetimeSubscribers: 36_953, visitors: 14_299 },
           trend: [{ day: readingDayOf(new Date()), value: 28_953 }],
           weekChange: null,
+          width: 1,
+          height: 4,
         },
+        { externalId: CORE, title: '[LFS] UI Rethemed - Core', width: 1, height: 4 },
       ]);
-      expect(view.metrics[1]?.readAt).not.toBeNull();
+      expect(view.metrics[0]?.readAt).not.toBeNull();
       // Without a key, the figures only a key brings are not claimed at all.
-      expect(view.metrics[1]?.figures).not.toHaveProperty('likes');
+      expect(view.metrics[0]?.figures).not.toHaveProperty('likes');
     });
 
     it('THEN Steam is asked once for both, on the endpoint anybody may use', async () => {
@@ -1033,6 +1035,230 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       expect(tile?.figures).toEqual({ blockedCards: 1 });
       // A member opens cards, so the card behind the number is named for them.
       expect(tile?.cards.map((card) => card.id)).toEqual([stuck]);
+    });
+  });
+
+  describe('WHEN a lead adds the Workshop overview', () => {
+    async function overview() {
+      const tile = (await readTab()).metrics.find((metric) => metric.source === 'steamOverview');
+
+      if (tile === undefined) {
+        throw new Error('The overview is not on the tab.');
+      }
+
+      return tile;
+    }
+
+    it('THEN its tile is every item added up, and says how many items that is', async () => {
+      await track(MAIN_BAR, CORE);
+
+      const response = await command('metrics.addOverview', { projectId });
+      const tile = await overview();
+
+      expect(response.statusCode).toBe(200);
+      expect(tile).toMatchObject({
+        title: 'Workshop overview',
+        scope: '2 items',
+        url: null,
+        lastFailure: null,
+        figures: {
+          subscribers: 28_953 + 40_120,
+          lifetimeSubscribers: 28_953 + 8000 + 40_120 + 8000,
+          favourites: 277 * 2,
+          visitors: 14_299 * 2,
+        },
+      });
+      expect(tile.readAt).not.toBeNull();
+    });
+
+    it('THEN its line is the items added up a day at a time, one tracked later counting from its first reading', async () => {
+      const today = readingDayOf(new Date());
+      const mainBar = await trackOne(MAIN_BAR);
+
+      await recordEarlier(mainBar, shiftDay(today, -2), 28_500);
+      await recordEarlier(mainBar, shiftDay(today, -1), 28_700);
+      await track(CORE);
+      await command('metrics.addOverview', { projectId });
+
+      const tile = await overview();
+
+      // Core was tracked today, and counts as today's reading on the days before it.
+      expect(tile.trend).toEqual([
+        { day: shiftDay(today, -2), value: 28_500 + 40_120 },
+        { day: shiftDay(today, -1), value: 28_700 + 40_120 },
+        { day: today, value: 28_953 + 40_120 },
+      ]);
+      expect(tile.monthChange?.change).toBe(28_953 - 28_500);
+    });
+
+    it('THEN its opened history is the items’ readings and samples, added up', async () => {
+      const today = readingDayOf(new Date());
+      const mainBar = await trackOne(MAIN_BAR);
+
+      await recordEarlier(mainBar, shiftDay(today, -1), 28_700);
+      await track(CORE);
+      await command('metrics.addOverview', { projectId });
+
+      const history = await query<MetricHistoryView>(
+        `metrics.history?metricId=${(await overview()).id}`,
+      );
+
+      expect(history.readings.map((reading) => [reading.day, reading.figures.subscribers])).toEqual(
+        [
+          [shiftDay(today, -1), 68_820],
+          [today, 69_073],
+        ],
+      );
+      expect(history.samples.at(-1)?.figures.subscribers).toBe(69_073);
+    });
+
+    it('THEN it is added once, and the worker never asks Steam about it', async () => {
+      await track(MAIN_BAR, CORE);
+
+      const first = (await command('metrics.addOverview', { projectId })).json<{ id: string }>();
+      const again = (await command('metrics.addOverview', { projectId })).json<{ id: string }>();
+      const tabs = (await readTab()).metrics.filter((metric) => metric.source === 'steamOverview');
+
+      expect(again.id).toBe(first.id);
+      expect(tabs).toHaveLength(1);
+      // The two items, due again in a century; the overview is never claimed.
+      expect(await readAt(new Date('2099-01-01T00:00:00Z'))).toBe(2);
+    });
+
+    it('THEN somebody on the project who is not a lead may not add it', async () => {
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      expect((await command('metrics.addOverview', { projectId }, member)).statusCode).toBe(403);
+    });
+  });
+
+  describe('WHEN a lead arranges the tab', () => {
+    async function layout() {
+      return (await readTab()).metrics.map((metric) => ({
+        id: metric.id,
+        width: metric.width,
+        height: metric.height,
+      }));
+    }
+
+    async function threeBlocks() {
+      await track(MAIN_BAR, CORE);
+      await command('metrics.addOverview', { projectId });
+
+      const [mainBar, core, overview] = (await layout()).map((block) => block.id);
+
+      if (mainBar === undefined || core === undefined || overview === undefined) {
+        throw new Error('The tab does not have three blocks.');
+      }
+
+      return { mainBar, core, overview };
+    }
+
+    it('THEN every block keeps the place and the size it was given', async () => {
+      const { mainBar, core, overview } = await threeBlocks();
+
+      const response = await command('metrics.arrange', {
+        projectId,
+        blocks: [
+          { metricId: overview, width: 2, height: 4 },
+          { metricId: core, width: 1, height: 6 },
+          { metricId: mainBar, width: 1, height: 4 },
+        ],
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(await layout()).toEqual([
+        { id: overview, width: 2, height: 4 },
+        { id: core, width: 1, height: 6 },
+        { id: mainBar, width: 1, height: 4 },
+      ]);
+    });
+
+    it('THEN a block left off the list follows the ones on it, in the order it had', async () => {
+      const { mainBar, core, overview } = await threeBlocks();
+
+      await command('metrics.arrange', {
+        projectId,
+        blocks: [{ metricId: overview, width: 1, height: 4 }],
+      });
+
+      expect((await layout()).map((block) => block.id)).toEqual([overview, mainBar, core]);
+    });
+
+    it('THEN a block added afterwards goes at the end', async () => {
+      const { mainBar, core, overview } = await threeBlocks();
+
+      await command('metrics.arrange', {
+        projectId,
+        blocks: [
+          { metricId: overview, width: 1, height: 4 },
+          { metricId: core, width: 1, height: 4 },
+          { metricId: mainBar, width: 1, height: 4 },
+        ],
+      });
+      await command('metrics.addBoardMeasure', {
+        projectId,
+        measure: 'boardOpenClosed',
+        boardId: null,
+      });
+
+      expect((await readTab()).metrics.map((metric) => metric.source)).toEqual([
+        'steamOverview',
+        'steamWorkshop',
+        'steamWorkshop',
+        'boardOpenClosed',
+      ]);
+    });
+
+    it('THEN a block that is not this project’s refuses the whole arrangement', async () => {
+      const { mainBar, core } = await threeBlocks();
+      const before = await layout();
+
+      const response = await command('metrics.arrange', {
+        projectId,
+        blocks: [
+          { metricId: core, width: 2, height: 4 },
+          { metricId: '018f8888-0000-7000-8000-00000000dead', width: 1, height: 4 },
+          { metricId: mainBar, width: 1, height: 4 },
+        ],
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(await layout()).toEqual(before);
+    });
+
+    it('THEN a size off the grid, or a block listed twice, is refused on the field', async () => {
+      const { mainBar } = await threeBlocks();
+
+      const tooWide = await command('metrics.arrange', {
+        projectId,
+        blocks: [{ metricId: mainBar, width: 5, height: 4 }],
+      });
+      const twice = await command('metrics.arrange', {
+        projectId,
+        blocks: [
+          { metricId: mainBar, width: 1, height: 4 },
+          { metricId: mainBar, width: 2, height: 4 },
+        ],
+      });
+
+      expect(tooWide.statusCode).toBe(422);
+      expect(twice.statusCode).toBe(422);
+    });
+
+    it('THEN somebody on the project who is not a lead may not arrange it', async () => {
+      const { mainBar } = await threeBlocks();
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      expect(
+        (
+          await command(
+            'metrics.arrange',
+            { projectId, blocks: [{ metricId: mainBar, width: 2, height: 4 }] },
+            member,
+          )
+        ).statusCode,
+      ).toBe(403);
     });
   });
 });

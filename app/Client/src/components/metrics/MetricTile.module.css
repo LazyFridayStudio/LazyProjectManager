@@ -1,13 +1,21 @@
 /*
  * A tracked item: its picture across the top with its name laid over the foot
  * of it, and what it is doing underneath.
+ *
+ * It fills its block of the grid, and is a container its parts ask the size
+ * of: a short block drops the picture and the figures under the line, a tall
+ * one gives the line the room, a wide one shows more figures.
  */
 .tile {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   padding: 0;
   overflow: hidden;
   box-sizing: border-box;
+  container-type: size;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-inset-highlight);
@@ -43,11 +51,17 @@
   }
 }
 
-/* 16:9, the shape every picture in the product is given. */
+/*
+ * 16:9 of the block's width, the shape every picture in the product is given,
+ * giving way first when the block is short of room.
+ */
 .banner {
   position: relative;
   display: block;
-  aspect-ratio: 16 / 9;
+  flex: 0 1 calc(100cqw * 9 / 16);
+  min-height: 0;
+  /* Never more than half the tile, so a block stretched wide keeps room for what the item is doing. */
+  max-height: 50cqh;
   overflow: hidden;
   background: var(--color-panel);
 }
@@ -114,13 +128,28 @@
 .content {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 0 auto;
   gap: 12px;
+  min-height: 0;
   padding: 6px 14px 14px;
+}
+
+/* The name, for a block too short to show the picture it is laid over. */
+.plainTitle {
+  display: none;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .headline {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
 }
@@ -155,14 +184,22 @@
   color: var(--color-label);
 }
 
+/* The line takes whatever height the block has left, so a taller block is a taller line. */
+.lineBox {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 44px;
+  min-height: 28px;
+}
+
 .line {
-  height: 52px;
+  flex: 1;
+  height: auto;
+  min-height: 0;
   color: var(--figure);
 }
 
 .firstDay {
-  display: flex;
-  flex-direction: column;
   gap: 2px;
 }
 
@@ -175,10 +212,15 @@
 /* Three figures side by side, ruled off from the line above them. */
 .strip {
   display: grid;
+  flex: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--color-hairline);
+}
+
+.strip > :nth-child(n + 4) {
+  display: none;
 }
 
 /*
@@ -217,6 +259,7 @@
 /* A share over a bar split the same way: how liked an item is, how much work is done. */
 .split {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 5px;
 }
@@ -264,6 +307,7 @@
 
 .boardHead {
   display: flex;
+  flex: none;
   align-items: flex-start;
   gap: 10px;
 }
@@ -293,6 +337,7 @@
 
 .boardValue {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 6px;
@@ -303,18 +348,26 @@
   color: var(--color-text-muted);
 }
 
-.boardTile .line {
-  height: 36px;
+/* The cards the number is about, ruled off from the line: one, and more as the block grows. */
+.cards {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-hairline);
 }
 
-/* The card the number is about, on one line: its key, its title, its days. */
+.cards > :nth-child(n + 2) {
+  display: none;
+}
+
+/* One card, on one line: its title and its days. */
 .card {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-hairline);
   font-size: var(--font-size-small);
 }
 
@@ -332,4 +385,70 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-micro);
   color: var(--color-text-muted);
+}
+
+/*
+ * What a block shows at its size. Stretched wide, the strip has room for all
+ * five of its figures; taller, a board measure names more of its cards.
+ */
+@container (min-width: 440px) {
+  .strip {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .strip > :nth-child(n + 4) {
+    display: grid;
+  }
+}
+
+@container (min-height: 400px) {
+  .cards > :nth-child(2) {
+    display: flex;
+  }
+}
+
+@container (min-height: 470px) {
+  .cards > :nth-child(3) {
+    display: flex;
+  }
+}
+
+/*
+ * Short of room, the figures under the line and how liked it is go before the
+ * line does: sooner under a picture, which takes half the block.
+ */
+@container (max-height: 320px) {
+  .tile:not(.boardTile) .strip,
+  .tile:not(.boardTile) .split {
+    display: none;
+  }
+}
+
+@container (max-height: 220px) {
+  .strip {
+    display: none;
+  }
+}
+
+/* Shorter still, the picture goes too, and the name is written out instead. */
+@container (max-height: 250px) {
+  .banner {
+    display: none;
+  }
+
+  .plainTitle {
+    display: block;
+  }
+
+  .content {
+    padding-top: 12px;
+  }
+}
+
+/* At the least a block can be, a board measure keeps its number and its line. */
+@container (max-height: 190px) {
+  .cards,
+  .boardScope {
+    display: none;
+  }
 }

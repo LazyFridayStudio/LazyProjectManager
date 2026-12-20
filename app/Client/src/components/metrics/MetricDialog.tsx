@@ -1,9 +1,16 @@
-import { describeMetricSource, isBoardSource, readingDayOf, type MetricSummary } from '@lpm/shared';
+import {
+  describeMetricSource,
+  isBoardSource,
+  isOverviewSource,
+  readingDayOf,
+  type MetricSummary,
+} from '@lpm/shared';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
-import { describeCardDays } from '../../logic/metrics/format-figures.js';
+import { joinClassNames } from '../../lib/join-class-names.js';
+import { describeCardDays, formatFigure } from '../../logic/metrics/format-figures.js';
 import {
   DEFAULT_RANGE_ID,
   rangeById,
@@ -32,6 +39,10 @@ export interface MetricDialogProps {
   readonly hasSteamKey: boolean;
   /** How often the project reads Steam: a range shorter than that is not offered. */
   readonly readEveryMinutes: number;
+  /** The project's Workshop items, which the overview lists as what it adds up. */
+  readonly items: readonly MetricSummary[];
+  /** Opens another block in this one's place: an item the overview lists. */
+  readonly onOpenMetric: (metricId: string) => void;
   readonly onClose: () => void;
 }
 
@@ -50,6 +61,8 @@ export function MetricDialog({
   canManage,
   hasSteamKey,
   readEveryMinutes,
+  items,
+  onOpenMetric,
   onClose,
 }: MetricDialogProps): React.JSX.Element {
   const dialog = useModalDialog(onClose);
@@ -72,6 +85,7 @@ export function MetricDialog({
 
         <History metric={metric} range={range} hasSteamKey={hasSteamKey} />
         <Cards slug={slug} metric={metric} />
+        {isOverviewSource(metric.source) && <Items items={items} onOpen={onOpenMetric} />}
         <Footer metric={metric} />
       </div>
     </dialog>
@@ -135,6 +149,11 @@ function Heading({
  * link saying the same thing twice.
  */
 function Source({ slug, metric }: { slug: string; metric: MetricSummary }): React.JSX.Element {
+  // The overview lives nowhere but here: what it adds up is listed under it.
+  if (isOverviewSource(metric.source)) {
+    return <span className={styles.sourceNote}>Steam Workshop · {metric.scope}</span>;
+  }
+
   if (metric.url !== null) {
     return (
       <a className={styles.source} href={metric.url} target="_blank" rel="noreferrer noopener">
@@ -299,6 +318,58 @@ function Cards({
               <span className={styles.cardTitle}>{card.title}</span>
               {days !== null && <span className={styles.cardDays}>{days}</span>}
             </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * What the overview adds up: every Workshop item the project tracks, the
+ * biggest first, each with its share of the whole. Pressing one opens it in
+ * the overview's place.
+ */
+function Items({
+  items,
+  onOpen,
+}: {
+  items: readonly MetricSummary[];
+  onOpen: (metricId: string) => void;
+}): React.JSX.Element | null {
+  if (items.length === 0) {
+    return null;
+  }
+
+  const subscribersOf = (item: MetricSummary): number => item.figures.subscribers ?? 0;
+  const total = items.reduce((sum, item) => sum + subscribersOf(item), 0);
+  const biggestFirst = [...items].sort(
+    (first, second) => subscribersOf(second) - subscribersOf(first),
+  );
+
+  return (
+    <ul className={styles.cards} aria-label="Items">
+      {biggestFirst.map((item) => {
+        const share = total === 0 ? 0 : subscribersOf(item) / total;
+
+        return (
+          <li key={item.id}>
+            <button
+              type="button"
+              className={joinClassNames(styles.cardLink, styles.itemButton)}
+              onClick={() => {
+                onOpen(item.id);
+              }}
+            >
+              <span className={styles.cardTitle}>{item.title}</span>
+              <span
+                className={styles.itemShare}
+                style={{ '--share': `${String(share * 100)}%` } as React.CSSProperties}
+                title={`${String(Math.round(share * 100))}% of the subscribers`}
+                aria-hidden
+              />
+              <span className={styles.cardDays}>{formatFigure(item.figures.subscribers)}</span>
+            </button>
           </li>
         );
       })}

@@ -1,4 +1,3 @@
-import type { MetricSource, MetricSummary } from '@lpm/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,96 +17,6 @@ import {
   hueOf,
   toneOfChange,
 } from './format-figures.js';
-import { isMetricOrder, sortBoardMeasures, sortMetrics } from './metric-order.js';
-
-function metric(
-  title: string,
-  subscribers: number | undefined,
-  monthGrowth: number | null,
-): MetricSummary {
-  return {
-    id: `018f8888-0000-7000-8000-${title.length.toString().padStart(12, '0')}`,
-    source: 'steamWorkshop',
-    externalId: '1',
-    title,
-    pictureUrl: null,
-    url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1',
-    boardId: null,
-    scope: null,
-    cards: [],
-    trackedAt: '2026-12-01T00:00:00.000Z',
-    readAt: null,
-    lastFailure: null,
-    figures: subscribers === undefined ? {} : { subscribers },
-    trend: [],
-    weekChange: null,
-    monthChange:
-      monthGrowth === null
-        ? null
-        : { change: monthGrowth, since: '2026-11-20', isWholeWindow: true },
-  };
-}
-
-const MAIN_BAR = metric('UI Rethemed - Main Bar', 28_953, 120);
-const ERA_LOOKS = metric('UI Rethemed - Era Looks', 14_881, 2_416);
-const CORE = metric('UI Rethemed - Core', 40_102, 3);
-const JUST_TRACKED = metric('UI Rethemed - Gizmos', undefined, null);
-
-const titles = (metrics: readonly MetricSummary[]): string[] =>
-  metrics.map((each) => each.title.replace('UI Rethemed - ', ''));
-
-describe('GIVEN the items a project tracks', () => {
-  const tracked = [MAIN_BAR, JUST_TRACKED, ERA_LOOKS, CORE];
-
-  describe('WHEN they are put in order of subscribers', () => {
-    it('THEN the biggest come first, and one with no number yet comes last', () => {
-      expect(titles(sortMetrics(tracked, 'headline'))).toEqual([
-        'Core',
-        'Main Bar',
-        'Era Looks',
-        'Gizmos',
-      ]);
-    });
-  });
-
-  describe('WHEN they are put in order of growth over the thirty days the tiles show', () => {
-    it('THEN the one moving fastest comes first, and one too new to have moved comes last', () => {
-      expect(titles(sortMetrics(tracked, 'growth'))).toEqual([
-        'Era Looks',
-        'Main Bar',
-        'Core',
-        'Gizmos',
-      ]);
-    });
-  });
-
-  describe('WHEN they are put in order of name', () => {
-    it('THEN they read alphabetically', () => {
-      expect(titles(sortMetrics(tracked, 'name'))).toEqual([
-        'Core',
-        'Era Looks',
-        'Gizmos',
-        'Main Bar',
-      ]);
-    });
-  });
-
-  describe('WHEN two are level', () => {
-    it('THEN their names decide, so the order does not shuffle between refreshes', () => {
-      const level = [metric('B', 10, 0), metric('A', 10, 0)];
-
-      expect(titles(sortMetrics(level, 'headline'))).toEqual(['A', 'B']);
-      expect(titles(sortMetrics(level, 'growth'))).toEqual(['A', 'B']);
-    });
-  });
-
-  describe('WHEN an order is read back from somewhere it was kept', () => {
-    it('THEN only the real ones are taken', () => {
-      expect(isMetricOrder('growth')).toBe(true);
-      expect(isMetricOrder('loudest')).toBe(false);
-    });
-  });
-});
 
 describe('GIVEN a figure and how it moved', () => {
   describe('WHEN it is written out', () => {
@@ -243,36 +152,7 @@ describe('GIVEN a figure and how it moved', () => {
   });
 });
 
-function boardMeasure(source: MetricSource, scope: string, boardId: string | null): MetricSummary {
-  return {
-    ...metric(source, undefined, null),
-    source,
-    title: source,
-    url: null,
-    boardId,
-    scope,
-  };
-}
-
 describe('GIVEN the measures of a project board', () => {
-  describe('WHEN they are laid out', () => {
-    it('THEN they keep the order the measures are listed in, every board before one board', () => {
-      const laidOut = sortBoardMeasures([
-        boardMeasure('boardOverdue', 'All boards', null),
-        boardMeasure('boardOpenClosed', 'QOL sprint', '018f8888-0000-7000-8000-000000000002'),
-        boardMeasure('boardOpenClosed', 'Main board', '018f8888-0000-7000-8000-000000000001'),
-        boardMeasure('boardOpenClosed', 'All boards', null),
-      ]);
-
-      expect(laidOut.map((each) => `${each.source} ${each.scope ?? ''}`)).toEqual([
-        'boardOpenClosed All boards',
-        'boardOpenClosed Main board',
-        'boardOpenClosed QOL sprint',
-        'boardOverdue All boards',
-      ]);
-    });
-  });
-
   describe('WHEN a number is written out', () => {
     it('THEN the word after it says what is counted', () => {
       expect(describeBoardUnit('boardOpenClosed', 12)).toBe('open');

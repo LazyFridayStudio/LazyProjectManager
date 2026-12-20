@@ -576,11 +576,10 @@ test.describe.serial('a studio setting up for the first time', () => {
     await sidebar.getByRole('link', { name: 'Timeline' }).click();
     await expect(page.getByRole('heading', { name: 'Timeline' })).toBeVisible();
 
-    // Empty, and saying how to fill it: what a Workshop link is for is not
-    // something a lead should have to guess on a tab with nothing on it.
+    // Empty, with the one way to fill it there for a lead to press.
     await sidebar.getByRole('link', { name: 'Metrics' }).click();
     await expect(page.getByText('Nothing tracked yet.', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Track Workshop items' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add metric' })).toBeVisible();
 
     await sidebar.getByRole('link', { name: 'Budget' }).click();
     await expect(page.getByRole('heading', { name: 'Budget', level: 1 })).toBeVisible();

@@ -1,6 +1,8 @@
 export { trackMetricsHandler } from './commands/track-metrics.js';
 
 export { addBoardMeasureHandler } from './commands/add-board-measure.js';
+export { addWorkshopOverviewHandler } from './commands/add-overview.js';
+export { arrangeMetricsHandler } from './commands/arrange-metrics.js';
 
 export { removeMetricHandler } from './commands/remove-metric.js';
 

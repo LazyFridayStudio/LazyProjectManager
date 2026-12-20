@@ -43,7 +43,7 @@ export const removeMetricHandler = defineCommandHandler({
 
         const metric = await database
           .selectFrom('metric')
-          .select(['id', 'title'])
+          .select(['id', 'title', 'source'])
           .select((builder) =>
             builder
               .selectFrom('metricReading')
@@ -66,7 +66,11 @@ export const removeMetricHandler = defineCommandHandler({
           actorId: actor.userId,
           subjectId: metric.id,
           name: metric.title,
-          about: `${howMany(Number(metric.days ?? 0), 'day', 'days')} of readings, in ${project.name}`,
+          // The overview keeps no readings: its history is the items', and stays with them.
+          about:
+            metric.source === 'steamOverview'
+              ? `In ${project.name}`
+              : `${howMany(Number(metric.days ?? 0), 'day', 'days')} of readings, in ${project.name}`,
           projectId: project.id,
         });
 

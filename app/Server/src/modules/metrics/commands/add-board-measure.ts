@@ -13,6 +13,7 @@ import type { RequestActor } from '../../../cqrs/request-context.js';
 import { BoardNotFoundError, ProjectArchivedError } from '../../../domain/index.js';
 import { authoriseWithinProject, loadProjectForWrite } from '../../projects/project-access.js';
 import { measureBoard } from '../board/measure-board.js';
+import { nextPlace } from '../metric-access.js';
 import { recordReading } from '../record-reading.js';
 
 /**
@@ -94,6 +95,7 @@ async function add(request: AddRequest): Promise<string> {
       externalId: scope,
       title,
       trackedBy: actor.userId,
+      place: await nextPlace(database, project.id),
     })
     .onConflict((conflict) => conflict.columns(['projectId', 'source', 'externalId']).doNothing())
     .returning('id')

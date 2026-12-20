@@ -1,11 +1,14 @@
 import type { Database } from '@lpm/database';
 import {
+  addUpFigures,
+  addUpReadings,
   changeOver,
   DEFAULT_METRIC_READ_INTERVAL,
   describeMetricSource,
   EVERY_BOARD,
   headlineFigureOf,
   isBoardSource,
+  isOverviewSource,
   metricsQuery,
   readingDayOf,
   seriesOf,
@@ -166,12 +169,15 @@ async function loadSummaries(
       'readAt',
       'failedAt',
       'failure',
+      'width',
+      'height',
     ])
     .where('projectId', '=', request.projectId)
+    // As the project laid the tab out. Two blocks can share a place when they
+    // were added at once; then by when they were tracked, and by name among
+    // a paste, so the tab never reshuffles between two refreshes.
+    .orderBy('place')
     .orderBy('createdAt')
-    // Items pasted together were tracked at the same moment, and an id is no
-    // order at all: by name among them, so the tab does not reshuffle a paste
-    // between two refreshes.
     .orderBy('title')
     .orderBy('id')
     .execute();
@@ -186,19 +192,60 @@ async function loadSummaries(
   });
 
   const summaries: MetricSummary[] = [];
+  const items = metrics.filter((metric) => metric.source === 'steamWorkshop');
 
   for (const metric of metrics) {
     const history = readings.get(metric.id) ?? [];
     const { source } = metric;
 
-    summaries.push(
-      isBoardSource(source)
-        ? await boardSummary(database, { metric, source, history, request })
-        : toSummary(metric, history, request.today),
-    );
+    if (isBoardSource(source)) {
+      summaries.push(await boardSummary(database, { metric, source, history, request }));
+    } else if (isOverviewSource(source)) {
+      summaries.push(overviewSummary({ metric, items, readings, today: request.today }));
+    } else {
+      summaries.push(toSummary(metric, history, request.today));
+    }
   }
 
   return summaries;
+}
+
+/**
+ * The overview as its tile draws it: every Workshop item's figures added up,
+ * and their month added up a day at a time.
+ *
+ * Read as fresh as the freshest item. Never failed: an item Steam could not
+ * read keeps its last figures in the total, and says so on its own tile.
+ */
+function overviewSummary(overview: {
+  readonly metric: MetricRow;
+  readonly items: readonly MetricRow[];
+  readonly readings: ReadonlyMap<string, readonly MetricReading[]>;
+  readonly today: string;
+}): MetricSummary {
+  const { metric, items } = overview;
+  const readAt = items.reduce<Date | null>(
+    (latest, item) =>
+      item.readAt !== null && (latest === null || item.readAt > latest) ? item.readAt : latest,
+    null,
+  );
+  const summary = toSummary(
+    {
+      ...metric,
+      figures: addUpFigures(items.map((item) => readFigures(item.figures))),
+      readAt,
+      failedAt: null,
+      failure: null,
+    },
+    addUpReadings(items.map((item) => overview.readings.get(item.id) ?? [])),
+    overview.today,
+  );
+
+  return {
+    ...summary,
+    url: null,
+    scope: items.length === 1 ? '1 item' : `${String(items.length)} items`,
+  };
 }
 
 /**
@@ -273,6 +320,8 @@ interface MetricRow {
   readonly readAt: Date | null;
   readonly failedAt: Date | null;
   readonly failure: string | null;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** One tracked item as its tile draws it: its row, and the month of readings behind it. */
@@ -309,6 +358,8 @@ function toSummary(
       days: TILE_WINDOW_DAYS,
       today,
     }),
+    width: metric.width,
+    height: metric.height,
   };
 }
 

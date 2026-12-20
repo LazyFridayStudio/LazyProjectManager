@@ -514,6 +514,28 @@ Every item is checked with Steam before anything is kept. One Steam does not
 show is a 422 on `items` naming it, and none of them is tracked; text that is
 not a link or an id is a 422 on `items.<n>`. An item already tracked is skipped.
 
+The Workshop overview adds up every item the project tracks. There is one per
+project, added with `metrics.addOverview` (`{ "projectId": "<id>" }`,
+`metric.manage`); adding it again is the first one again. Its `source` is
+`steamOverview`, its `scope` says how many items it adds up (`12 items`), its
+`url` is `null`, and its figures, line and history are the items' added
+together. Each item counts from its first reading backwards, so tracking another
+one is not drawn as growth. Steam is never asked about the overview itself.
+
+The tab is a grid, laid out once for the whole project. `metrics.list` gives the
+blocks in their order, each `width` columns (1 to 4) by `height` rows (2 to 8);
+a new one goes at the end, 1 by 4. `metrics.arrange` (`metric.manage`) sets the
+order and the sizes. A block left out keeps its size and follows the ones
+listed. An id not in the project is a 404, and the same id twice or a size out
+of range is a 422:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>",
+       "blocks":[{"metricId":"<id>","width":2,"height":4},{"metricId":"<id>","width":1,"height":4}]}' \
+  "$LPM_URL/api/c/metrics.arrange"
+```
+
 ```bash
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.list?slug=<project slug>" | jq '.data'
@@ -522,7 +544,7 @@ curl -s -H "Authorization: Bearer $LPM_KEY" \
 #   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
 #               cards: [{ id, key, title, days }], trackedAt, readAt,
 #               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
-#               weekChange, monthChange }] }
+#               weekChange, monthChange, width, height }] }  — in the order laid out
 
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data'

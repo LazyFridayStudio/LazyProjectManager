@@ -2,6 +2,7 @@ export {
   BOARD_SOURCES,
   DEFAULT_METRIC_READ_INTERVAL,
   EVERY_BOARD,
+  EVERY_ITEM,
   METRIC_FIGURES,
   METRIC_READ_INTERVALS,
   METRIC_SOURCES,
@@ -14,6 +15,7 @@ export {
   headlineFigureOf,
   isBoardSource,
   isMetricReadInterval,
+  isOverviewSource,
   metricFigureSchema,
   metricReadIntervalSchema,
   metricFiguresSchema,
@@ -51,8 +53,22 @@ export {
 } from './metric-history.js';
 
 export {
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  DEFAULT_BLOCK_SIZE,
+  addUpFigures,
+  addUpReadings,
+  addUpSamples,
+  blockHeightSchema,
+  blockWidthSchema,
+} from './metric-blocks.js';
+
+export {
+  MOST_BLOCKS_ARRANGED,
   MOST_ITEMS_TRACKED_AT_ONCE,
   addBoardMeasureCommand,
+  addWorkshopOverviewCommand,
+  arrangeMetricsCommand,
   removeMetricCommand,
   setMetricReadIntervalCommand,
   setSteamKeyCommand,

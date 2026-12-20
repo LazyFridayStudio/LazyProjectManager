@@ -23,11 +23,12 @@ export const boardSourceSchema = z.enum(BOARD_SOURCES);
 /**
  * What a metric measures, and where its numbers come from.
  *
- * A Workshop item is asked of Steam; the rest are read off the project's own
- * board. Each has its own figures, so a new one is a new entry here and in
- * `FIGURES_BY_SOURCE` rather than a new table.
+ * A Workshop item is asked of Steam; the overview adds up every Workshop item
+ * the project tracks; the rest are read off the project's own board. Each has
+ * its own figures, so a new one is a new entry here and in `FIGURES_BY_SOURCE`
+ * rather than a new table.
  */
-export const METRIC_SOURCES = ['steamWorkshop', ...BOARD_SOURCES] as const;
+export const METRIC_SOURCES = ['steamWorkshop', 'steamOverview', ...BOARD_SOURCES] as const;
 
 export type MetricSource = (typeof METRIC_SOURCES)[number];
 
@@ -35,6 +36,7 @@ export const metricSourceSchema = z.enum(METRIC_SOURCES);
 
 const SOURCE_LABELS: Readonly<Record<MetricSource, string>> = {
   steamWorkshop: 'Steam Workshop',
+  steamOverview: 'Workshop overview',
   boardOpenClosed: 'Open vs closed',
   boardInProgress: 'In progress',
   boardLongestInProgress: 'Longest in progress',
@@ -56,6 +58,18 @@ export function isBoardSource(source: MetricSource): source is BoardSource {
  * board's id, or this word for every board in the project.
  */
 export const EVERY_BOARD = 'all';
+
+/**
+ * Whether a metric is the overview: every Workshop item the project tracks,
+ * added up. Worked out from their readings whenever it is asked for, so it
+ * has none of its own and Steam is never asked about it.
+ */
+export function isOverviewSource(source: MetricSource): source is 'steamOverview' {
+  return source === 'steamOverview';
+}
+
+/** What the overview keeps as its `external_id`: every item, as there is one overview a project. */
+export const EVERY_ITEM = 'all';
 
 /**
  * Everything a metric can count, across every source.
@@ -130,25 +144,32 @@ export function describeMetricFigure(figure: MetricFigure): string {
 }
 
 /**
+ * What a Workshop item counts. Visitors beside subscribers, and the stars
+ * together, so no two figures whose colours are near each other sit side by
+ * side.
+ */
+const WORKSHOP_FIGURES: readonly MetricFigure[] = [
+  'subscribers',
+  'visitors',
+  'lifetimeSubscribers',
+  'favourites',
+  'lifetimeFavourites',
+  'likes',
+  'dislikes',
+  'comments',
+  'awards',
+];
+
+/**
  * What each source counts, in the order they are drawn.
  *
  * The first is the headline: the number on the tile, and the one its line and
  * its change are drawn for.
  */
 const FIGURES_BY_SOURCE: Readonly<Record<MetricSource, readonly MetricFigure[]>> = {
-  // Visitors beside subscribers, and the stars together, so no two figures
-  // whose colours are near each other sit side by side.
-  steamWorkshop: [
-    'subscribers',
-    'visitors',
-    'lifetimeSubscribers',
-    'favourites',
-    'lifetimeFavourites',
-    'likes',
-    'dislikes',
-    'comments',
-    'awards',
-  ],
+  steamWorkshop: WORKSHOP_FIGURES,
+  // The same figures, added up across the items.
+  steamOverview: WORKSHOP_FIGURES,
   boardOpenClosed: ['openCards', 'closedCards'],
   boardInProgress: ['cardsInProgress'],
   boardLongestInProgress: ['daysInProgress'],

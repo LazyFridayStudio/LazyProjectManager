@@ -86,6 +86,8 @@ async function claimDueMetrics(database: Database, now: Date): Promise<ClaimedMe
       where metric.next_read_at <= ${now}
         -- An archived project is read-only, and so is what it tracks.
         and project.archived_at is null
+        -- Added up from the items whenever it is asked for, so never read.
+        and metric.source <> 'steamOverview'
       order by metric.next_read_at
       limit ${MOST_ITEMS_A_PASS}
       for update of metric skip locked

@@ -15,7 +15,7 @@ import {
   type WorkshopItem,
 } from '../../../domain/index.js';
 import { authoriseWithinProject, loadProjectForWrite } from '../../projects/project-access.js';
-import { loadSteamKey } from '../metric-access.js';
+import { loadSteamKey, nextPlace } from '../metric-access.js';
 import { recordReading } from '../record-reading.js';
 import { askSteamAboutItems, SteamUnavailableError } from '../steam-client.js';
 
@@ -147,6 +147,8 @@ async function track(request: TrackRequest): Promise<string | null> {
 
   const now = new Date();
   const tracked: { id: string; title: string }[] = [];
+  // At the end of the tab, in the order pasted.
+  const firstPlace = await nextPlace(database, project.id);
 
   for (const { id, item } of request.items) {
     const metric = await database
@@ -159,6 +161,7 @@ async function track(request: TrackRequest): Promise<string | null> {
         title: item.title,
         pictureUrl: item.pictureUrl,
         trackedBy: actor.userId,
+        place: firstPlace + tracked.length,
       })
       .onConflict((conflict) => conflict.columns(['projectId', 'source', 'externalId']).doNothing())
       .returning('id')

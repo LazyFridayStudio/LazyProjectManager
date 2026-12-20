@@ -1,9 +1,13 @@
 import type { Database } from '@lpm/database';
 import {
   SAMPLES_KEPT_FOR_MINUTES,
+  addUpReadings,
+  addUpSamples,
   isBoardSource,
+  isOverviewSource,
   metricHistoryQuery,
   readingDayOf,
+  type BoardSource,
   type MetricHistoryView,
   type MetricReading,
   type MetricSample,
@@ -27,6 +31,8 @@ import { readFigures } from '../stored-figures.js';
  *
  * A board measure ends its lines on now, counted as the tile counts it, so the
  * number over the chart and the end of the line under it are the same number.
+ * The Workshop overview has no readings of its own: its history is every
+ * item's, added up.
  */
 export const metricHistoryHandler = defineQueryHandler({
   definition: metricHistoryQuery,
@@ -42,9 +48,22 @@ export const metricHistoryHandler = defineQueryHandler({
     });
 
     const now = new Date();
+    const metric = await context.database
+      .selectFrom('metric')
+      .select(['source', 'externalId'])
+      .where('id', '=', place.metricId)
+      .executeTakeFirstOrThrow();
+    const source: MetricSource = metric.source;
+
+    if (isOverviewSource(source)) {
+      return { metricId: place.metricId, ...(await addUpItems(context.database, place, now)) };
+    }
+
     const readings = await loadReadings(context.database, place.metricId);
     const samples = await loadSamples(context.database, place.metricId, now);
-    const live = await measureLive(context.database, { ...place, now });
+    const live = isBoardSource(source)
+      ? await measureLive(context.database, { ...place, source, scope: metric.externalId, now })
+      : null;
 
     if (live === null) {
       return { metricId: place.metricId, readings, samples };
@@ -95,28 +114,75 @@ async function loadSamples(
   return rows.map((row) => ({ at: row.readAt.toISOString(), figures: readFigures(row.figures) }));
 }
 
-/** A board measure's figures as the board stands now, or null for anything else. */
+/** A board measure's figures as the board stands now, or null for a board archived under it. */
 async function measureLive(
   database: Database,
-  place: { readonly metricId: string; readonly projectId: string; readonly now: Date },
+  place: {
+    readonly projectId: string;
+    readonly source: BoardSource;
+    readonly scope: string;
+    readonly now: Date;
+  },
 ): Promise<MetricReading['figures'] | null> {
-  const metric = await database
-    .selectFrom('metric')
-    .select(['source', 'externalId'])
-    .where('id', '=', place.metricId)
-    .executeTakeFirstOrThrow();
-  const source: MetricSource = metric.source;
-
-  if (!isBoardSource(source)) {
-    return null;
-  }
-
   const live = await measureBoard(database, {
     projectId: place.projectId,
-    source,
-    scope: metric.externalId,
+    source: place.source,
+    scope: place.scope,
     now: place.now,
   });
 
   return live?.figures ?? null;
+}
+
+/**
+ * Every Workshop item of the project, its days and its samples each added up:
+ * the overview's history. Three statements whatever the number of items.
+ */
+async function addUpItems(
+  database: Database,
+  place: { readonly projectId: string },
+  now: Date,
+): Promise<Omit<MetricHistoryView, 'metricId'>> {
+  const items = await database
+    .selectFrom('metric')
+    .select('id')
+    .where('projectId', '=', place.projectId)
+    .where('source', '=', 'steamWorkshop')
+    .execute();
+  const ids = items.map((item) => item.id);
+
+  if (ids.length === 0) {
+    return { readings: [], samples: [] };
+  }
+
+  const readings = await database
+    .selectFrom('metricReading')
+    .select(['metricId', 'day', 'figures'])
+    .where('metricId', 'in', ids)
+    .orderBy('day')
+    .execute();
+  const samples = await database
+    .selectFrom('metricSample')
+    .select(['metricId', 'readAt', 'figures'])
+    .where('metricId', 'in', ids)
+    .where('readAt', '>=', new Date(now.getTime() - SAMPLES_KEPT_FOR_MINUTES * 60_000))
+    .orderBy('readAt')
+    .execute();
+
+  return {
+    readings: addUpReadings(
+      ids.map((id) =>
+        readings
+          .filter((row) => row.metricId === id)
+          .map((row) => ({ day: row.day, figures: readFigures(row.figures) })),
+      ),
+    ),
+    samples: addUpSamples(
+      ids.map((id) =>
+        samples
+          .filter((row) => row.metricId === id)
+          .map((row) => ({ at: row.readAt.toISOString(), figures: readFigures(row.figures) })),
+      ),
+    ),
+  };
 }

@@ -4,6 +4,7 @@ import {
   EVERY_BOARD,
   headlineFigureOf,
   isBoardSource,
+  isOverviewSource,
   MOST_ITEMS_TRACKED_AT_ONCE,
   splitPastedItems,
   type BoardSource,
@@ -13,7 +14,11 @@ import { useId, useState } from 'react';
 
 import { describeFailure, readFieldProblems } from '../../api/failure-messages.js';
 import { joinClassNames } from '../../lib/join-class-names.js';
-import { useAddBoardMeasure, useTrackMetrics } from '../../logic/metrics/use-metrics.js';
+import {
+  useAddBoardMeasure,
+  useAddWorkshopOverview,
+  useTrackMetrics,
+} from '../../logic/metrics/use-metrics.js';
 import { Button, Select, useDisplay, useModalDialog } from '../ui/index.js';
 import { FigureMark } from './FigureIcon.js';
 import styles from './MetricsScreen.module.css';
@@ -31,8 +36,8 @@ export interface AddMetricDialogProps {
 }
 
 /**
- * Puts a block on the Metrics tab: a measure of the project's board, or a
- * Workshop item read from Steam.
+ * Puts a block on the Metrics tab: a measure of the project's board, a
+ * Workshop item read from Steam, or the overview adding the items up.
  *
  * One dialog with the two side by side, because the question somebody opens it
  * with is "what can this tab show", and the answer should be in one place.
@@ -66,7 +71,7 @@ export function AddMetricDialog({ view, onDone }: AddMetricDialogProps): React.J
         {kind === 'board' ? (
           <BoardForm view={view} onCancel={dialog.close} />
         ) : (
-          <WorkshopForm projectId={view.project.id} onCancel={dialog.close} />
+          <WorkshopForm view={view} onCancel={dialog.close} />
         )}
       </div>
     </dialog>
@@ -217,47 +222,64 @@ function Measure({
 }
 
 /**
- * Starts tracking Workshop items, as many at once as are pasted.
+ * Starts tracking Workshop items, as many at once as are pasted, and adds the
+ * overview that adds them all up.
  *
  * A box rather than a field, because the people this is for have a shelf of
  * mods, not one. Each link is read on the server against Steam before anything
  * is kept, so an id Steam does not know is refused by name instead of becoming
- * a tile that never fills in.
+ * a tile that never fills in. The overview is a box to tick under it, as a
+ * measure of the board is: there is one, and it reads nothing of its own.
  */
 function WorkshopForm({
-  projectId,
+  view,
   onCancel,
 }: {
-  projectId: string;
+  view: MetricsView;
   onCancel: () => void;
 }): React.JSX.Element {
   const track = useTrackMetrics();
+  const addOverview = useAddWorkshopOverview();
   const { showError, showInfo } = useDisplay();
   const [pasted, setPasted] = useState('');
+  const [wantsOverview, setWantsOverview] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const boxId = useId();
   const problemsId = `${boxId}-problems`;
 
+  const projectId = view.project.id;
   const items = splitPastedItems(pasted);
   const tooMany = items.length > MOST_ITEMS_TRACKED_AT_ONCE;
   const problems = problemsAboutItems(readFieldProblems(track.error));
+  const hasOverview = view.metrics.some((metric) => isOverviewSource(metric.source));
+  const addsOverview = wantsOverview && !hasOverview;
 
-  const save = (): void => {
-    track.mutate(
-      { projectId, items },
-      {
-        onSuccess: () => {
-          showInfo(items.length === 1 ? 'Tracking it.' : `Tracking ${String(items.length)} items.`);
-          onCancel();
-        },
-        onError: (error) => {
-          // Problems about the links are drawn under the box; anything else is
-          // said once, where every other failure in the product is said.
-          if (problemsAboutItems(readFieldProblems(error)).length === 0) {
-            showError(describeFailure(error));
-          }
-        },
-      },
-    );
+  const save = async (): Promise<void> => {
+    setIsSaving(true);
+
+    try {
+      if (items.length > 0) {
+        await track.mutateAsync({ projectId, items });
+      }
+
+      if (addsOverview) {
+        await addOverview.mutateAsync({ projectId });
+      }
+
+      showInfo(describeAdded(items.length, addsOverview));
+      onCancel();
+    } catch (thrown) {
+      // A mutation only ever fails with an Error; this is the compiler being told so.
+      const error = thrown instanceof Error ? thrown : new Error(String(thrown));
+
+      // Problems about the links are drawn under the box; anything else is
+      // said once, where every other failure in the product is said.
+      if (problemsAboutItems(readFieldProblems(error)).length === 0) {
+        showError(describeFailure(error));
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -265,7 +287,7 @@ function WorkshopForm({
       className={styles.dialogForm}
       onSubmit={(event) => {
         event.preventDefault();
-        save();
+        void save();
       }}
     >
       <div className={styles.pasteField}>
@@ -302,6 +324,24 @@ function WorkshopForm({
         </div>
       </div>
 
+      <fieldset className={styles.measures}>
+        <legend className={styles.measuresLegend}>Blocks</legend>
+        <label className={styles.measure}>
+          <FigureMark figure="subscribers" size="small" />
+          <span className={styles.measureName}>{describeMetricSource('steamOverview')}</span>
+          {hasOverview && <span className={styles.measureAdded}>Added</span>}
+          <input
+            type="checkbox"
+            className={styles.measureBox}
+            checked={hasOverview || wantsOverview}
+            disabled={hasOverview}
+            onChange={() => {
+              setWantsOverview((before) => !before);
+            }}
+          />
+        </label>
+      </fieldset>
+
       <div className={styles.dialogActions}>
         <Button tone="stop" onClick={onCancel}>
           Cancel
@@ -309,15 +349,35 @@ function WorkshopForm({
         <Button
           tone="go"
           type="submit"
-          busy={track.isPending}
-          busyLabel="Asking Steam…"
-          disabled={items.length === 0 || tooMany}
+          busy={isSaving}
+          busyLabel={items.length > 0 ? 'Asking Steam…' : 'Adding…'}
+          disabled={(items.length === 0 && !addsOverview) || tooMany}
         >
-          {items.length > 1 ? `Track ${String(items.length)}` : 'Track'}
+          {describeSubmit(items.length, addsOverview)}
         </Button>
       </div>
     </form>
   );
+}
+
+/** What the Workshop side's button says: tracking what was pasted, or adding the overview alone. */
+function describeSubmit(pasted: number, addsOverview: boolean): string {
+  if (pasted === 0 && addsOverview) {
+    return 'Add overview';
+  }
+
+  return pasted > 1 ? `Track ${String(pasted)}` : 'Track';
+}
+
+/** What is said once the Workshop side has added what it was asked to. */
+function describeAdded(tracked: number, addedOverview: boolean): string {
+  if (tracked === 0) {
+    return 'Added the overview.';
+  }
+
+  const tracking = tracked === 1 ? 'Tracking it' : `Tracking ${String(tracked)} items`;
+
+  return addedOverview ? `${tracking}, and added the overview.` : `${tracking}.`;
 }
 
 /**
