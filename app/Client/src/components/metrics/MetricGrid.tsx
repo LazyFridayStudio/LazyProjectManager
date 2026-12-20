@@ -11,12 +11,7 @@ import {
   type Announcements,
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
-import {
-  isBetweenColumns,
-  type LayoutBlock,
-  type MetricSummary,
-  type MetricsView,
-} from '@lpm/shared';
+import { isBetweenColumns, type MetricsView } from '@lpm/shared';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
@@ -44,6 +39,7 @@ import {
 import { cardRangeOf, offeredRange } from '../../logic/metrics/metric-ranges.js';
 import { useArrangeMetrics } from '../../logic/metrics/use-metrics.js';
 import { useDisplay, useEntersInTurn, useStage, type Stage } from '../ui/index.js';
+import { BlockBin, type Piece } from './BlockBin.js';
 import { LayoutTile, nameOfLayoutBlock } from './LayoutTile.js';
 import styles from './MetricsScreen.module.css';
 import { MetricTile } from './MetricTile.js';
@@ -54,11 +50,6 @@ const KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space'] };
 type GridRef = React.RefObject<HTMLUListElement | null>;
 
 type DragProps = React.HTMLAttributes<HTMLButtonElement>;
-
-/** What a block on the tab holds: a measure, or a block laying the measures out. */
-type Piece =
-  | { readonly kind: 'metric'; readonly metric: MetricSummary }
-  | { readonly kind: 'layout'; readonly block: LayoutBlock };
 
 /** Whether a piece is a vertical divider: a line down the gap between columns. */
 function isLine(piece: Piece | undefined): boolean {
@@ -82,12 +73,14 @@ function piecesOf(view: MetricsView): ReadonlyMap<string, Piece> {
  * a phone is no place to lay out a tab everybody else sees twelve columns wide.
  *
  * The measures and the dividers, headings, notes and goals laying them out are
- * all blocks alike. For whoever may arrange it, a block is dragged to move it —
+ * all blocks alike. The tab is only read until whoever may change it turns
+ * editing on. Then the grid's cells show, and a block is dragged to move it —
  * the whole tile, as a card is on the board — and lands in the cell under it,
  * gaps and all; whatever it lands on is pushed down out of its way. It is
- * stretched from its corner, a cell at a time, as far as its kind may be. Each
- * change is saved for the whole project as soon as it is let go, and shown at
- * once rather than when the server has answered.
+ * stretched from its corner, a cell at a time, as far as its kind may be, and
+ * taken off the tab from the bin on its other corner. Each change is saved for
+ * the whole project as soon as it is let go, and shown at once rather than when
+ * the server has answered.
  *
  * A vertical divider is drawn in the gap between two columns rather than in a
  * cell, and is dragged from one column edge to another.
@@ -97,12 +90,18 @@ function piecesOf(view: MetricsView): ReadonlyMap<string, Piece> {
  */
 export function MetricGrid({
   view,
+  isEditing,
   onOpen,
   onEditLayout,
 }: {
   view: MetricsView;
+  /**
+   * Whether the tab is being changed, by whoever may: only then are its blocks
+   * moved, stretched, opened to change and taken off. Otherwise it is read.
+   */
+  isEditing: boolean;
   onOpen: (metricId: string) => void;
-  /** Opens a divider, heading, note or goal to change, for whoever may. */
+  /** Opens a divider, heading, note or goal to change. */
   onEditLayout: (blockId: string) => void;
 }): React.JSX.Element {
   const grid = useRef<HTMLUListElement>(null);
@@ -114,12 +113,13 @@ export function MetricGrid({
     <PieceTile
       piece={piece}
       view={view}
+      isEditing={isEditing}
       onOpen={onOpen}
       onEditLayout={onEditLayout}
       dragProps={dragProps}
     />
   );
-  const canArrange = view.canManage && !size.isStacked;
+  const canArrange = isEditing && !size.isStacked;
   const landing = (active: Active): Cell | null =>
     cellOf({ active, grid: grid.current, size, blocks: arranging.before });
   const sensors = useSensors(
@@ -133,7 +133,7 @@ export function MetricGrid({
 
   return (
     <>
-      {view.canManage && size.isStacked && (
+      {isEditing && size.isStacked && (
         <p className={styles.arrangeHint}>Widen the window to arrange.</p>
       )}
 
@@ -155,7 +155,7 @@ export function MetricGrid({
         onDragCancel={arranging.putBack}
       >
         <div className={styles.frame}>
-          {arranging.isMoving && <Cells size={size} rows={bottomOf(arranging.shown)} />}
+          {canArrange && <Cells size={size} rows={bottomOf(arranging.shown)} />}
 
           {/* `display: grid` takes the list role off a `ul` in Chromium. */}
           <ul
@@ -167,17 +167,19 @@ export function MetricGrid({
           >
             {arranging.shown.map((block) => {
               const piece = byId.get(block.blockId);
+              const name = nameOf(piece, byId);
 
               return piece === undefined ? null : (
                 <MetricBlock
                   key={block.blockId}
-                  name={nameOf(piece, byId)}
+                  name={name}
                   block={block}
                   size={size}
                   canArrange={canArrange}
                   isCarried={block.blockId === arranging.carried}
                   stage={stage}
                   tile={(dragProps) => tileOf(piece, dragProps)}
+                  bin={isEditing && <BlockBin piece={piece} name={name} />}
                   onStretch={(size) => {
                     arranging.stretch(block.blockId, size);
                   }}
@@ -216,7 +218,7 @@ function drawnAt(size: GridSize): React.CSSProperties {
   } as React.CSSProperties;
 }
 
-/** The grid's empty cells, drawn under the blocks while one is moved, so it is plain where it can go. */
+/** The grid's empty cells, drawn under the blocks while the tab is arranged, so it is plain where a block can go. */
 function Cells({ size, rows }: { size: GridSize; rows: number }): React.JSX.Element {
   return (
     <span className={styles.cells} style={drawnAt(size)} aria-hidden>
@@ -228,19 +230,21 @@ function Cells({ size, rows }: { size: GridSize; rows: number }): React.JSX.Elem
 }
 
 /**
- * A block's tile: a measure's, which opens it, or a layout block's, which a
- * lead opens to change and anybody else presses through to the block a goal
- * aims at.
+ * A block's tile: a measure's, which opens it, or a layout block's, which opens
+ * to change while the tab is being edited and otherwise presses through to the
+ * block a goal aims at.
  */
 function PieceTile({
   piece,
   view,
+  isEditing,
   onOpen,
   onEditLayout,
   dragProps,
 }: {
   piece: Piece;
   view: MetricsView;
+  isEditing: boolean;
   onOpen: (metricId: string) => void;
   onEditLayout: (blockId: string) => void;
   dragProps: DragProps | undefined;
@@ -263,7 +267,7 @@ function PieceTile({
 
   const { block } = piece;
   const metric = view.metrics.find((each) => each.id === block.goal?.metricId);
-  const onPress = view.canManage
+  const onPress = isEditing
     ? () => {
         onEditLayout(block.id);
       }
@@ -519,15 +523,18 @@ interface MetricBlockProps {
   readonly stage: Stage;
   /** The block's tile, given what picks it up for whoever may arrange the tab. */
   readonly tile: (dragProps: DragProps | undefined) => React.ReactNode;
+  /** What takes it off the tab, while the tab is being edited. */
+  readonly bin: React.ReactNode;
   /** The size it is being pulled to, or null when the pull was abandoned. */
   readonly onStretch: (size: BlockSize | null) => void;
   readonly onStretched: (size: BlockSize) => void;
 }
 
 /**
- * One block: its tile, in the cells it covers, and its corner for whoever may
- * stretch it. A vertical divider is drawn in the gap after the column to its
- * left, covering none of that column's cell.
+ * One block: its tile, in the cells it covers, and while the tab is being
+ * edited, its bin and the corner it is stretched from. A vertical divider is
+ * drawn in the gap after the column to its left, covering none of that
+ * column's cell.
  */
 function MetricBlock({
   name,
@@ -537,6 +544,7 @@ function MetricBlock({
   isCarried,
   stage,
   tile,
+  bin,
   onStretch,
   onStretched,
 }: MetricBlockProps): React.JSX.Element {
@@ -558,6 +566,7 @@ function MetricBlock({
     <li
       ref={ref}
       className={joinClassNames(styles.block, block.isBetween && styles.between)}
+      data-arranged={canArrange}
       data-carried={isCarried}
       style={{
         gridColumn: block.isBetween
@@ -567,6 +576,7 @@ function MetricBlock({
       }}
     >
       {tile(canArrange ? { ...draggable.attributes, ...draggable.listeners } : undefined)}
+      {bin}
       {canArrange && (
         <StretchCorner
           name={name}
@@ -599,7 +609,10 @@ function StretchCorner({
   size,
   onStretch,
   onStretched,
-}: Omit<MetricBlockProps, 'canArrange' | 'isCarried' | 'stage' | 'tile'>): React.JSX.Element {
+}: Omit<
+  MetricBlockProps,
+  'canArrange' | 'isCarried' | 'stage' | 'tile' | 'bin'
+>): React.JSX.Element {
   const pull = useRef<Pull | null>(null);
   const sizeAt = (event: React.PointerEvent, from: Pull): BlockSize =>
     sizeAfterStretch({

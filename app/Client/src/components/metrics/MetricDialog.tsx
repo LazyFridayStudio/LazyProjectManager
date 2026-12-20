@@ -21,7 +21,6 @@ import {
 import {
   useMetricHistory,
   useReadMetricNow,
-  useRemoveMetric,
   useSetCardRange,
 } from '../../logic/metrics/use-metrics.js';
 import { formatInstantDate, formatTimeAgo } from '../../logic/projects/format-project-values.js';
@@ -39,11 +38,18 @@ import {
 import styles from './MetricDialog.module.css';
 import { MetricFigures } from './MetricFigures.js';
 import { Segmented } from './Segmented.js';
+import { useStopTracking } from './use-remove-block.js';
 
 export interface MetricDialogProps {
   readonly slug: string;
   readonly metric: MetricSummary;
+  /** Whether it may be read again now, rather than on the project's clock. */
   readonly canManage: boolean;
+  /**
+   * Whether the tab is being changed: only then is the block taken off it, or
+   * made to keep a range of its own. Otherwise the panel is only read.
+   */
+  readonly isEditing: boolean;
   readonly hasSteamKey: boolean;
   /** How often the project reads Steam: a range shorter than that is not offered. */
   readonly readEveryMinutes: number;
@@ -70,6 +76,7 @@ export function MetricDialog({
   slug,
   metric,
   canManage,
+  isEditing,
   hasSteamKey,
   readEveryMinutes,
   tabRange,
@@ -93,7 +100,12 @@ export function MetricDialog({
       data-actions="top"
     >
       <div className={styles.body}>
-        <Heading slug={slug} metric={metric} canManage={canManage} onClose={dialog.close}>
+        <Heading
+          slug={slug}
+          metric={metric}
+          may={{ readNow: canManage, remove: isEditing }}
+          onClose={dialog.close}
+        >
           <span className={styles.rangeRow}>
             <Segmented
               label="How far back"
@@ -101,7 +113,7 @@ export function MetricDialog({
               value={range.id}
               onChange={setRangeId}
             />
-            {canManage && <KeepOnCard metric={metric} picked={range} onCard={onCard} />}
+            {isEditing && <KeepOnCard metric={metric} picked={range} onCard={onCard} />}
           </span>
         </Heading>
 
@@ -134,7 +146,8 @@ function useFailureNotice(metric: MetricSummary): void {
 /**
  * The picture, the name, where it comes from — which is the link there — with
  * how far back to look under it, and the three things done to the panel
- * itself: reading it again now, taking the block off the tab, and closing.
+ * itself: reading it again now, taking the block off the tab — only while the
+ * tab is being changed — and closing.
  *
  * Side by side in the corner, as an opened asset has them, with the red one
  * just before the close button, so the close button is always in the same
@@ -143,13 +156,14 @@ function useFailureNotice(metric: MetricSummary): void {
 function Heading({
   slug,
   metric,
-  canManage,
+  may,
   onClose,
   children,
 }: {
   slug: string;
   metric: MetricSummary;
-  canManage: boolean;
+  /** Reading it again is for whoever may; taking it off, only while the tab is being changed. */
+  may: { readonly readNow: boolean; readonly remove: boolean };
   onClose: () => void;
   /** Under the name and the link: the range switch. */
   children: React.ReactNode;
@@ -175,8 +189,8 @@ function Heading({
       </div>
 
       <div className={styles.headActions}>
-        {canManage && <ReadNow metric={metric} />}
-        {canManage && <StopTracking metric={metric} onRemoved={onClose} />}
+        {may.readNow && <ReadNow metric={metric} />}
+        {may.remove && <StopTracking metric={metric} onRemoved={onClose} />}
         <Button aria-label="Close" title="Close" onClick={onClose}>
           <ButtonIcon>
             <CloseIcon size={14} />
@@ -313,37 +327,15 @@ function StopTracking({
   metric: MetricSummary;
   onRemoved: () => void;
 }): React.JSX.Element {
-  const remove = useRemoveMetric();
-  const display = useDisplay();
-  const name = metric.scope === null ? metric.title : `${metric.title} (${metric.scope})`;
+  const removal = useStopTracking(metric, onRemoved);
 
   return (
     <Button
       tone="stop"
       aria-label="Stop tracking"
       title="Stop tracking"
-      busy={remove.isPending}
-      onClick={() => {
-        void (async () => {
-          const said = await display.askToConfirm({
-            question: `Stop tracking ${name}?`,
-            consequence: 'It goes to the bin with its history, for a week.',
-            confirmLabel: 'Stop tracking',
-          });
-
-          if (!said) return;
-
-          remove.mutate(
-            { metricId: metric.id },
-            {
-              onSuccess: onRemoved,
-              onError: (error) => {
-                display.showError(describeFailure(error));
-              },
-            },
-          );
-        })();
-      }}
+      busy={removal.isPending}
+      onClick={removal.start}
     >
       <ButtonIcon>
         <TrashIcon size={14} />

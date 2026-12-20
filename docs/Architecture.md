@@ -285,7 +285,10 @@ about yesterday's.
   arranging, reading a block again now, the key, the interval and the ranges
   are `metric.manage`, a lead's. Reading now goes through the worker's own
   `readBlocks`, outside any transaction, so it writes a reading or a failure
-  exactly as a pass would.
+  exactly as a pass would. The client adds a step of its own on top: a lead's
+  tab opens to be read, as anybody's does, and the arranging and removing
+  controls show only once the lead turns editing on, for that visit. The
+  server knows nothing of it; `metric.manage` is still what it checks.
 
 ## Decisions taken, and what would reopen them
 

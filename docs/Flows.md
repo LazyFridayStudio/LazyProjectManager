@@ -536,10 +536,13 @@ reading less the first one inside the window. An item tracked four days ago says
 
 **A card shows the range it is given.** The tab's header has the range every
 card is drawn over, from the last 30 minutes to all of it, kept for the project
-(`metrics.setTabRange`) and the last 30 days until a lead picks another. An
-opened block starts on its card's range; the pin beside its switch keeps the
-range picked there on the card (`metrics.setCardRange`), which then says it
-beside its change, and pressed again the card follows the tab's once more.
+(`metrics.setTabRange`) and the last 30 days until a lead picks another. The
+switch rests folded to the range it shows, `30m` or `All`, and opens to every
+range when pressed; picking one folds it again at once, and left alone it folds
+three seconds after the pointer leaves it. An opened block starts on its card's
+range; while the tab is being edited, the pin beside its switch keeps the range
+picked there on the card (`metrics.setCardRange`), which then says it beside
+its change, and pressed again the card follows the tab's once more.
 `metrics.list` draws each card's line and change over its range: from a
 reading a day over days, from the samples over minutes. A range shorter than
 the project's interval is drawn over the shortest one that reaches as far, so a
@@ -555,8 +558,8 @@ small amber mark, with the reason on hover. The reason itself is said as a
 warning in the bottom-right corner, once when the tab shows it and once when
 the block is opened, so the figures never move to make room for it.
 
-**A lead can read one now.** The refresh beside the bin on an opened block asks
-Steam there and then, rather than waiting for the project's interval. The
+**A lead can read one now.** The refresh on an opened block asks Steam there
+and then, editing or not, rather than waiting for the project's interval. The
 overview's refresh asks about every item it adds up; a board measure's counts
 it again. If Steam doesn't answer, that is said in the corner and written on
 the block, as after any pass.
@@ -588,13 +591,23 @@ another item moves the whole line rather than drawing a jump in it.
 on the grid, which has twelve columns on every screen. The grid is drawn at the
 width the tab has, its columns, rows and gaps all scaled to it, so a layout made
 on an ultra-wide screen is the same shape on a laptop, only smaller. On a phone
-the blocks go one under another instead, and the tab is not arranged there. A block dragged lands in the cell under it, and any block it lands
-on is pushed down out of its way; nothing is pulled up into the room it left,
-so a gap stays where it was left. Moving or stretching one sends the whole
-layout as `metrics.arrange`; the tab shows it at once, and keeps it until the
-list it asks for next says the same. A block not yet given a cell is laid under
-the others in the first gap it fits, which is how a tab nobody has arranged is
-drawn.
+the blocks go one under another instead, and the tab is not arranged there. A
+block dragged lands in the cell under it, and any block it lands on is pushed
+down out of its way; nothing is pulled up into the room it left, so a gap stays
+where it was left. Moving or stretching one sends the whole layout as
+`metrics.arrange`; the tab shows it at once, and keeps it until the list it asks
+for next says the same. A block not yet given a cell is laid under the others in
+the first gap it fits, which is how a tab nobody has arranged is drawn.
+
+**It opens to be read.** A lead sees the tab as everybody else does until they
+press the pencil beside the plus. Then the grid's cells show, every block can be
+dragged and stretched, and a bin on its corner takes it off the tab, asking
+first as the one in its panel does. A divider, heading, note or goal opens to
+change, and an opened block has its bin and its pin. The range every card shows
+and the plus are there either way, as neither moves what is on the tab. The
+pencil stays lit while editing is on, and pressing it again puts the tab back
+to reading. It lasts as long as the visit: a tab looked at every day should not
+be one a stray drag rearranges for everybody.
 
 **Dividers, headings, notes and goals lay it out.** They come from the same Add
 dialog as everything else, a catalogue of what the tab can hold: Board, Steam
@@ -603,8 +616,8 @@ links, a heading's words, what a goal aims at) is asked under the grid. They
 are placed, moved and stretched like any block, as far as their kind may be. A
 goal reads its figure off its block's summary in `metrics.list`, so it is as
 fresh as the tile beside it; a figure to keep down, like blocked cards, is met
-at its target or under. Pressing one opens it to change for a lead, and opens
-the block a goal aims at for anybody else.
+at its target or under. Pressing one opens it to change while the tab is being
+edited, and otherwise opens the block a goal aims at.
 
 **A vertical divider runs between columns.** It is drawn in the gap between two
 columns rather than in a cell, so the blocks either side keep their full width
