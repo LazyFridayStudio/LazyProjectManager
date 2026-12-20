@@ -1,6 +1,9 @@
 export { trackMetricsHandler } from './commands/track-metrics.js';
 
 export { addBoardMeasureHandler } from './commands/add-board-measure.js';
+export { addLayoutBlockHandler } from './commands/add-layout-block.js';
+export { editLayoutBlockHandler } from './commands/edit-layout-block.js';
+export { removeLayoutBlockHandler } from './commands/remove-layout-block.js';
 export { addWorkshopOverviewHandler } from './commands/add-overview.js';
 export { arrangeMetricsHandler } from './commands/arrange-metrics.js';
 

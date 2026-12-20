@@ -9,12 +9,14 @@ import {
   headlineFigureOf,
   isBoardSource,
   isOverviewSource,
+  metricFigureSchema,
   metricsQuery,
   readingDayOf,
   seriesOf,
   shiftDay,
   workshopItemUrl,
   type BoardSource,
+  type LayoutBlock,
   type MetricFigures,
   type MetricReading,
   type MetricSource,
@@ -101,6 +103,7 @@ export const listMetricsHandler = defineQueryHandler({
         // A measure names its cards only to somebody who could open them.
         showCards: mayDo({ actor, role, action: 'card.view', projectLevel }),
       }),
+      layoutBlocks: await loadLayoutBlocks(context.database, project.id),
     };
   },
 });
@@ -142,6 +145,53 @@ async function loadBoards(database: Database, projectId: string): Promise<Metric
     .orderBy('position')
     .orderBy('id')
     .execute();
+}
+
+/**
+ * The project's dividers, headings, notes and goals, in the order the tab has
+ * them. A goal's figure is read off its measure's summary by whoever draws it,
+ * so nothing here is worked out twice.
+ */
+async function loadLayoutBlocks(database: Database, projectId: string): Promise<LayoutBlock[]> {
+  const rows = await database
+    .selectFrom('metricLayoutBlock')
+    .select([
+      'id',
+      'kind',
+      'text',
+      'metricId',
+      'figure',
+      'target',
+      'width',
+      'height',
+      'gridColumn',
+      'gridRow',
+    ])
+    .where('projectId', '=', projectId)
+    .orderBy('place')
+    .orderBy('createdAt')
+    .orderBy('id')
+    .execute();
+
+  return rows.map((row) => {
+    // The database holds the three together, so one set is all of them set; a
+    // figure the vocabulary no longer has is a goal that aims at nothing.
+    const figure = metricFigureSchema.safeParse(row.figure);
+
+    return {
+      id: row.id,
+      kind: row.kind,
+      text: row.text,
+      goal:
+        row.metricId !== null && row.target !== null && figure.success
+          ? { metricId: row.metricId, figure: figure.data, target: row.target }
+          : null,
+      width: row.width,
+      height: row.height,
+      column: row.gridColumn,
+      row: row.gridRow,
+    };
+  });
 }
 
 interface SummaryRequest {

@@ -1164,9 +1164,9 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       const response = await command('metrics.arrange', {
         projectId,
         blocks: [
-          { metricId: core, column: 2, row: 5, width: 1, height: 3 },
-          { metricId: overview, column: 0, row: 0, width: 2, height: 4 },
-          { metricId: mainBar, column: 2, row: 0, width: 1, height: 4 },
+          { blockId: core, column: 2, row: 5, width: 1, height: 3 },
+          { blockId: overview, column: 0, row: 0, width: 2, height: 4 },
+          { blockId: mainBar, column: 2, row: 0, width: 1, height: 4 },
         ],
       });
 
@@ -1183,7 +1183,7 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
 
       await command('metrics.arrange', {
         projectId,
-        blocks: [{ metricId: overview, column: 1, row: 2, width: 1, height: 4 }],
+        blocks: [{ blockId: overview, column: 1, row: 2, width: 1, height: 4 }],
       });
 
       expect(await layout()).toEqual([
@@ -1199,9 +1199,9 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       await command('metrics.arrange', {
         projectId,
         blocks: [
-          { metricId: overview, column: 0, row: 0, width: 1, height: 4 },
-          { metricId: core, column: 1, row: 0, width: 1, height: 4 },
-          { metricId: mainBar, column: 2, row: 0, width: 1, height: 4 },
+          { blockId: overview, column: 0, row: 0, width: 1, height: 4 },
+          { blockId: core, column: 1, row: 0, width: 1, height: 4 },
+          { blockId: mainBar, column: 2, row: 0, width: 1, height: 4 },
         ],
       });
       await command('metrics.addBoardMeasure', {
@@ -1228,15 +1228,15 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       const response = await command('metrics.arrange', {
         projectId,
         blocks: [
-          { metricId: core, column: 0, row: 0, width: 2, height: 4 },
+          { blockId: core, column: 0, row: 0, width: 2, height: 4 },
           {
-            metricId: '018f8888-0000-7000-8000-00000000dead',
+            blockId: '018f8888-0000-7000-8000-00000000dead',
             column: 2,
             row: 0,
             width: 1,
             height: 4,
           },
-          { metricId: mainBar, column: 3, row: 0, width: 1, height: 4 },
+          { blockId: mainBar, column: 3, row: 0, width: 1, height: 4 },
         ],
       });
 
@@ -1249,19 +1249,17 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
       const arrange = (blocks: readonly object[]) =>
         command('metrics.arrange', { projectId, blocks });
 
-      const tooWide = await arrange([
-        { metricId: mainBar, column: 0, row: 0, width: 5, height: 4 },
-      ]);
+      const tooWide = await arrange([{ blockId: mainBar, column: 0, row: 0, width: 5, height: 4 }]);
       const offTheEdge = await arrange([
-        { metricId: mainBar, column: 10, row: 0, width: 4, height: 4 },
+        { blockId: mainBar, column: 10, row: 0, width: 4, height: 4 },
       ]);
       const onTopOfAnother = await arrange([
-        { metricId: mainBar, column: 0, row: 0, width: 2, height: 4 },
-        { metricId: core, column: 1, row: 3, width: 1, height: 4 },
+        { blockId: mainBar, column: 0, row: 0, width: 2, height: 4 },
+        { blockId: core, column: 1, row: 3, width: 1, height: 4 },
       ]);
       const twice = await arrange([
-        { metricId: mainBar, column: 0, row: 0, width: 1, height: 4 },
-        { metricId: mainBar, column: 1, row: 0, width: 2, height: 4 },
+        { blockId: mainBar, column: 0, row: 0, width: 1, height: 4 },
+        { blockId: mainBar, column: 1, row: 0, width: 2, height: 4 },
       ]);
 
       expect(tooWide.statusCode).toBe(422);
@@ -1280,12 +1278,305 @@ describe('GIVEN a project that tracks its Steam Workshop items', () => {
             'metrics.arrange',
             {
               projectId,
-              blocks: [{ metricId: mainBar, column: 0, row: 0, width: 2, height: 4 }],
+              blocks: [{ blockId: mainBar, column: 0, row: 0, width: 2, height: 4 }],
             },
             member,
           )
         ).statusCode,
       ).toBe(403);
+    });
+  });
+
+  describe('WHEN a lead lays the tab out with dividers, headings, notes and goals', () => {
+    type Laid = MetricsView['layoutBlocks'][number];
+
+    /** Adds a block and answers it as the tab reads it: the last one laid. */
+    async function addBlock(body: Record<string, unknown>): Promise<Laid> {
+      const response = await command('metrics.addLayoutBlock', {
+        projectId,
+        ...body,
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const laid = (await readTab()).layoutBlocks.at(-1);
+
+      if (laid === undefined) {
+        throw new Error('Nothing was laid on the tab.');
+      }
+
+      return laid;
+    }
+
+    async function aimAtMainBar(target = 30_000): Promise<{ metricId: string; goal: Laid }> {
+      const metricId = await trackOne();
+      const goal = await addBlock({
+        kind: 'goal',
+        text: 'Thirty thousand',
+        goal: { metricId, figure: 'subscribers', target },
+      });
+
+      return { metricId, goal };
+    }
+
+    async function mainBarGoal() {
+      return {
+        metricId: await trackOne(),
+        figure: 'subscribers',
+        target: 100,
+      };
+    }
+
+    it('THEN each goes at the foot of the tab at the size its kind starts at', async () => {
+      const { metricId } = await aimAtMainBar();
+
+      await addBlock({ kind: 'divider', text: 'Board', width: 6 });
+      await addBlock({ kind: 'heading', text: 'This month' });
+      await addBlock({
+        kind: 'note',
+        text: 'Read on Mondays.\nAsk before changing.',
+      });
+
+      const laid = (await readTab()).layoutBlocks.map((block) => ({
+        kind: block.kind,
+        text: block.text,
+        goal: block.goal,
+        size: [block.width, block.height],
+        cell: [block.column, block.row],
+      }));
+
+      expect(laid).toEqual([
+        {
+          kind: 'goal',
+          text: 'Thirty thousand',
+          goal: { metricId, figure: 'subscribers', target: 30_000 },
+          size: [1, 2],
+          cell: [null, null],
+        },
+        { kind: 'divider', text: 'Board', goal: null, size: [6, 1], cell: [null, null] },
+        { kind: 'heading', text: 'This month', goal: null, size: [2, 1], cell: [null, null] },
+        {
+          kind: 'note',
+          text: 'Read on Mondays.\nAsk before changing.',
+          goal: null,
+          size: [1, 2],
+          cell: [null, null],
+        },
+      ]);
+    });
+
+    it('THEN one asked wider than its kind may be is as wide as it may be', async () => {
+      expect(await addBlock({ kind: 'note', text: 'Wide', width: 9 })).toMatchObject({ width: 6 });
+      expect(
+        await addBlock({
+          kind: 'goal',
+          text: '',
+          width: 12,
+          goal: await mainBarGoal(),
+        }),
+      ).toMatchObject({
+        width: 4,
+      });
+    });
+
+    it('THEN a goal with nothing to aim at, an aim on another kind, or a blank heading is refused', async () => {
+      const add = (body: Record<string, unknown>) =>
+        command('metrics.addLayoutBlock', { projectId, ...body });
+      const goal = await mainBarGoal();
+
+      expect((await add({ kind: 'goal', text: 'Aimless' })).statusCode).toBe(422);
+      expect((await add({ kind: 'divider', goal })).statusCode).toBe(422);
+      expect((await add({ kind: 'heading', text: '   ' })).statusCode).toBe(422);
+      expect(
+        (
+          await add({
+            kind: 'goal',
+            goal: { ...goal, metricId: '018f8888-0000-7000-8000-00000000dead' },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect((await readTab()).layoutBlocks).toEqual([]);
+    });
+
+    it('THEN a lead can change what one says, and what a goal aims at', async () => {
+      const { metricId, goal } = await aimAtMainBar();
+      const note = await addBlock({ kind: 'note', text: 'First draft' });
+
+      const renamed = await command('metrics.editLayoutBlock', {
+        blockId: note.id,
+        text: 'Second draft',
+      });
+      const raised = await command('metrics.editLayoutBlock', {
+        blockId: goal.id,
+        text: 'Forty thousand',
+        goal: { metricId, figure: 'subscribers', target: 40_000 },
+      });
+
+      expect(renamed.statusCode).toBe(200);
+      expect(raised.statusCode).toBe(200);
+      expect((await readTab()).layoutBlocks).toMatchObject([
+        { id: goal.id, text: 'Forty thousand', goal: { target: 40_000 } },
+        { id: note.id, text: 'Second draft', goal: null },
+      ]);
+    });
+
+    it('THEN a goal left without an aim, or a note given one, is refused', async () => {
+      const { metricId, goal } = await aimAtMainBar();
+      const note = await addBlock({ kind: 'note', text: 'Plain' });
+      const heading = await addBlock({ kind: 'heading', text: 'Top' });
+
+      const aimless = await command('metrics.editLayoutBlock', {
+        blockId: goal.id,
+        text: '',
+      });
+      const aimed = await command('metrics.editLayoutBlock', {
+        blockId: note.id,
+        text: 'Plain',
+        goal: { metricId, figure: 'subscribers', target: 5 },
+      });
+      const blank = await command('metrics.editLayoutBlock', {
+        blockId: heading.id,
+        text: '',
+      });
+
+      expect(aimless.statusCode).toBe(422);
+      expect(aimed.statusCode).toBe(422);
+      expect(blank.statusCode).toBe(422);
+    });
+
+    it('THEN taking one off leaves the rest, and it is not there to take off twice', async () => {
+      const divider = await addBlock({ kind: 'divider', text: '' });
+      const note = await addBlock({ kind: 'note', text: 'Stays' });
+
+      const removed = await command('metrics.removeLayoutBlock', {
+        blockId: divider.id,
+      });
+      const again = await command('metrics.removeLayoutBlock', {
+        blockId: divider.id,
+      });
+
+      expect(removed.statusCode).toBe(200);
+      expect(again.statusCode).toBe(404);
+      expect((await readTab()).layoutBlocks).toMatchObject([{ id: note.id }]);
+    });
+
+    it('THEN a goal goes to the bin with what it aims at, and comes back with it', async () => {
+      const { metricId, goal } = await aimAtMainBar();
+
+      await command('metrics.remove', { metricId });
+
+      expect((await readTab()).layoutBlocks).toEqual([]);
+
+      const binned = (await query<DeletedThingsView>('recovery.deletedThings')).things.find(
+        (thing) => thing.what === 'Metric',
+      );
+      const restored = await command('recovery.restore', {
+        deletedThingId: binned?.id,
+      });
+
+      expect(restored.statusCode).toBe(200);
+      expect((await readTab()).layoutBlocks).toEqual([goal]);
+    });
+
+    it('THEN they are arranged among the measures, each held to the sizes its kind may be', async () => {
+      const metricId = await trackOne();
+      const divider = await addBlock({ kind: 'divider', text: 'Below' });
+      const note = await addBlock({ kind: 'note', text: 'Beside' });
+      const arrange = (blocks: readonly object[]) =>
+        command('metrics.arrange', { projectId, blocks });
+
+      const laidOut = await arrange([
+        { blockId: metricId, column: 0, row: 0, width: 1, height: 4 },
+        { blockId: note.id, column: 1, row: 0, width: 2, height: 1 },
+        { blockId: divider.id, column: 0, row: 4, width: 12, height: 1 },
+      ]);
+      const tallDivider = await arrange([
+        { blockId: divider.id, column: 0, row: 0, width: 12, height: 2 },
+      ]);
+      const shortMeasure = await arrange([
+        { blockId: metricId, column: 0, row: 0, width: 1, height: 1 },
+      ]);
+      const wideNote = await arrange([
+        { blockId: note.id, column: 0, row: 0, width: 7, height: 1 },
+      ]);
+
+      expect(laidOut.statusCode).toBe(200);
+      expect(tallDivider.statusCode).toBe(422);
+      expect(shortMeasure.statusCode).toBe(422);
+      expect(wideNote.statusCode).toBe(422);
+
+      const view = await readTab();
+
+      expect(view.metrics).toMatchObject([{ id: metricId, column: 0, row: 0 }]);
+      // Read across the rows, as the tab is: the note beside the measure, then the divider under both.
+      expect(view.layoutBlocks).toMatchObject([
+        { id: note.id, column: 1, row: 0, width: 2, height: 1 },
+        { id: divider.id, column: 0, row: 4, width: 12, height: 1 },
+      ]);
+    });
+
+    it('THEN a block added afterwards follows every block already there, of either kind', async () => {
+      await addBlock({ kind: 'divider', text: '' });
+      await addBlock({ kind: 'divider', text: '' });
+
+      const places = await testDatabase.database
+        .selectFrom('metricLayoutBlock')
+        .select('place')
+        .orderBy('place')
+        .execute();
+      const metricId = await trackOne();
+      const metric = await testDatabase.database
+        .selectFrom('metric')
+        .select('place')
+        .where('id', '=', metricId)
+        .executeTakeFirstOrThrow();
+
+      expect(places.map((row) => row.place)).toEqual([0, 1]);
+      expect(metric.place).toBe(2);
+    });
+
+    it('THEN somebody on the project who is not a lead sees them, and may not change them', async () => {
+      const note = await addBlock({ kind: 'note', text: 'For everyone' });
+      const member = await addPerson('mira@northwind.test', 'member');
+
+      expect((await readTab(member)).layoutBlocks).toMatchObject([{ id: note.id }]);
+      expect(
+        (await command('metrics.addLayoutBlock', { projectId, kind: 'divider' }, member))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (await command('metrics.editLayoutBlock', { blockId: note.id, text: 'Mine' }, member))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (await command('metrics.removeLayoutBlock', { blockId: note.id }, member)).statusCode,
+      ).toBe(403);
+    });
+
+    it('THEN an archived project’s blocks stay as they are', async () => {
+      const note = await addBlock({ kind: 'note', text: 'Frozen' });
+
+      await command('projects.archive', { projectId });
+
+      expect(
+        (
+          await command('metrics.addLayoutBlock', {
+            projectId,
+            kind: 'divider',
+          })
+        ).statusCode,
+      ).toBe(422);
+      expect(
+        (
+          await command('metrics.editLayoutBlock', {
+            blockId: note.id,
+            text: 'Thawed',
+          })
+        ).statusCode,
+      ).toBe(422);
+      expect((await command('metrics.removeLayoutBlock', { blockId: note.id })).statusCode).toBe(
+        422,
+      );
     });
   });
 });

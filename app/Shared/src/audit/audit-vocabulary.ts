@@ -131,6 +131,9 @@ const PHRASE_BY_EVENT: Readonly<Record<string, string>> = {
   'metrics.steamKeyRemoved': "Removed the project's Steam key",
   'metrics.readIntervalSet': 'Changed how often the Metrics tab is read',
   'metrics.arranged': 'Arranged the Metrics tab',
+  'metrics.layoutBlockAdded': 'Added to the Metrics tab',
+  'metrics.layoutBlockEdited': 'Changed a block on the Metrics tab',
+  'metrics.layoutBlockRemoved': 'Took a block off the Metrics tab',
   'recovery.restored': 'Put a deleted thing back',
   'recovery.purged': 'Threw a deleted thing away for good',
 };

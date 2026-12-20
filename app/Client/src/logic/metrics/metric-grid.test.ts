@@ -1,6 +1,8 @@
+import { LAYOUT_BLOCK_LIMITS, METRIC_BLOCK_LIMITS, type BlockLimits } from '@lpm/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blocksOf,
   cellUnder,
   columnsAcross,
   isSameLayout,
@@ -13,23 +15,32 @@ import {
   type PlacedBlock,
 } from './metric-grid.js';
 
-const notYetPut = (metricId: string, width = 1, height = 4): Block => ({
-  metricId,
+const notYetPut = (blockId: string, width = 1, height = 4): Block => ({
+  blockId,
+  limits: METRIC_BLOCK_LIMITS,
   width,
   height,
   column: null,
   row: null,
 });
 
+/** A block put in a cell: a measure one column by four rows, unless it is given another shape. */
 const put = (
-  metricId: string,
+  blockId: string,
   cell: { column: number; row: number },
-  size = { width: 1, height: 4 },
-): PlacedBlock => ({ metricId, ...cell, ...size });
+  shape: { width?: number; height?: number; limits?: BlockLimits } = {},
+): PlacedBlock => ({
+  blockId,
+  limits: METRIC_BLOCK_LIMITS,
+  width: 1,
+  height: 4,
+  ...shape,
+  ...cell,
+});
 
 /** Each block as `id@column,row`, in the order they read. */
 const spots = (blocks: readonly PlacedBlock[]): string[] =>
-  blocks.map((block) => `${block.metricId}@${String(block.column)},${String(block.row)}`);
+  blocks.map((block) => `${block.blockId}@${String(block.column)},${String(block.row)}`);
 
 describe('GIVEN the width the Metrics tab has', () => {
   describe('WHEN its columns are worked out', () => {
@@ -108,7 +119,7 @@ describe('GIVEN a tab arranged with gaps in it', () => {
     it('THEN that one is pushed down, and the block stops at the grid’s right edge', () => {
       const stretched = resizeTo(
         [put('core', { column: 2, row: 0 }), put('open', { column: 2, row: 4 })],
-        { metricId: 'core', size: { width: 4, height: 6 } },
+        { blockId: 'core', size: { width: 4, height: 6 } },
         4,
       );
 
@@ -136,7 +147,7 @@ describe('GIVEN a tab arranged with gaps in it', () => {
       expect(isSameLayout(laid, TAB)).toBe(true);
       expect(isSameLayout(moveTo(laid, 'open', { column: 2, row: 3 }), TAB)).toBe(false);
       expect(
-        isSameLayout(resizeTo(laid, { metricId: 'open', size: { width: 1, height: 5 } }, 4), TAB),
+        isSameLayout(resizeTo(laid, { blockId: 'open', size: { width: 1, height: 5 } }, 4), TAB),
       ).toBe(false);
       expect(isSameLayout(laid, [...TAB, notYetPut('blocked')])).toBe(false);
     });
@@ -177,6 +188,7 @@ describe('GIVEN a block stretched from its corner', () => {
           moved: { x: 140, y: 100 },
           step,
           room: 4,
+          limits: METRIC_BLOCK_LIMITS,
         }),
       ).toEqual({ width: 2, height: 5 });
       expect(
@@ -185,6 +197,7 @@ describe('GIVEN a block stretched from its corner', () => {
           moved: { x: -100, y: -40 },
           step,
           room: 4,
+          limits: METRIC_BLOCK_LIMITS,
         }),
       ).toEqual({ width: 2, height: 4 });
     });
@@ -198,6 +211,7 @@ describe('GIVEN a block stretched from its corner', () => {
           moved: { x: 2_000, y: 2_000 },
           step,
           room: 3,
+          limits: METRIC_BLOCK_LIMITS,
         }),
       ).toEqual({ width: 3, height: 8 });
       expect(
@@ -206,6 +220,7 @@ describe('GIVEN a block stretched from its corner', () => {
           moved: { x: -2_000, y: -2_000 },
           step,
           room: 4,
+          limits: METRIC_BLOCK_LIMITS,
         }),
       ).toEqual({ width: 1, height: 2 });
     });
@@ -213,10 +228,78 @@ describe('GIVEN a block stretched from its corner', () => {
 
   describe('WHEN its corner is pressed with the arrow keys', () => {
     it('THEN each key stretches it a cell, and any other key does nothing', () => {
-      expect(sizeAfterKey({ width: 1, height: 4 }, 'ArrowRight')).toEqual({ width: 2, height: 4 });
-      expect(sizeAfterKey({ width: 1, height: 4 }, 'ArrowUp')).toEqual({ width: 1, height: 3 });
-      expect(sizeAfterKey({ width: 1, height: 2 }, 'ArrowUp')).toEqual({ width: 1, height: 2 });
-      expect(sizeAfterKey({ width: 1, height: 4 }, 'Enter')).toBeNull();
+      const measure = (width: number, height: number) => ({
+        width,
+        height,
+        limits: METRIC_BLOCK_LIMITS,
+      });
+
+      expect(sizeAfterKey(measure(1, 4), 'ArrowRight')).toEqual({ width: 2, height: 4 });
+      expect(sizeAfterKey(measure(1, 4), 'ArrowUp')).toEqual({ width: 1, height: 3 });
+      expect(sizeAfterKey(measure(1, 2), 'ArrowUp')).toEqual({ width: 1, height: 2 });
+      expect(sizeAfterKey(measure(1, 4), 'Enter')).toBeNull();
+    });
+  });
+
+  describe('WHEN it is a divider', () => {
+    const divider = { width: 4, height: 1, limits: LAYOUT_BLOCK_LIMITS.divider };
+
+    it('THEN it stays one row tall, and may stretch across the whole grid', () => {
+      expect(sizeAfterKey(divider, 'ArrowDown')).toEqual({ width: 4, height: 1 });
+      expect(
+        sizeAfterStretch({
+          from: divider,
+          moved: { x: 9_000, y: 9_000 },
+          step,
+          room: 12,
+          limits: divider.limits,
+        }),
+      ).toEqual({ width: 12, height: 1 });
+    });
+  });
+});
+
+describe('GIVEN a tab with dividers, headings, notes and goals among its measures', () => {
+  const laid = {
+    id: 'board',
+    text: 'Board',
+    goal: null,
+    width: 3,
+    height: 1,
+    column: 0,
+    row: 0,
+  };
+
+  describe('WHEN its blocks are read', () => {
+    it('THEN each is held to the sizes its kind may be', () => {
+      const blocks = blocksOf({
+        metrics: [],
+        layoutBlocks: [
+          { ...laid, kind: 'divider' },
+          { ...laid, id: 'aim', kind: 'goal', column: null, row: null },
+        ],
+      });
+
+      expect(blocks.map((block) => [block.blockId, block.limits])).toEqual([
+        ['board', LAYOUT_BLOCK_LIMITS.divider],
+        ['aim', LAYOUT_BLOCK_LIMITS.goal],
+      ]);
+    });
+  });
+
+  describe('WHEN two blocks were left in the same cell, one put back from the bin', () => {
+    it('THEN the one that reads later is drawn under the other, and the tab can still be arranged', () => {
+      const layout = layOut(
+        [
+          put('divider', { column: 0, row: 4 }, { width: 3, height: 1 }),
+          put('restored', { column: 1, row: 2 }),
+          put('main', { column: 0, row: 0 }),
+        ],
+        3,
+      );
+
+      expect(spots(layout.blocks)).toEqual(['main@0,0', 'restored@1,2', 'divider@0,6']);
+      expect(layout.isAsLaidOut).toBe(true);
     });
   });
 });

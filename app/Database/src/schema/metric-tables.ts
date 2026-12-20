@@ -73,6 +73,32 @@ export interface MetricTable {
   gridRow: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
+export type LayoutBlockKindColumn = 'divider' | 'heading' | 'note' | 'goal';
+
+/**
+ * A divider, a heading, a note or a goal on a project's Metrics tab: laid
+ * among its metrics on the same grid, but measuring nothing itself.
+ */
+export interface MetricLayoutBlockTable {
+  id: Generated<string>;
+  accountId: string;
+  projectId: string;
+  kind: LayoutBlockKindColumn;
+  /** A divider's label, a heading, a note's words, or what a goal is called. */
+  text: ColumnType<string, string | undefined, string>;
+  /** A goal's block, figure and target; null for every other kind, and set together. */
+  metricId: string | null;
+  figure: string | null;
+  target: number | null;
+  place: ColumnType<number, number | undefined, number>;
+  width: ColumnType<number, number | undefined, number>;
+  height: ColumnType<number, number | undefined, number>;
+  gridColumn: ColumnType<number | null, number | null | undefined, number | null>;
+  gridRow: ColumnType<number | null, number | null | undefined, number | null>;
+  createdBy: string | null;
+  createdAt: CreatedAt;
+}
+
 /** What an item read as on one day: the day's last reading. */
 export interface MetricReadingTable {
   metricId: string;

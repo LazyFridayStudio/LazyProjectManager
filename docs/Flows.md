@@ -571,9 +571,20 @@ list it asks for next says the same. A block not yet given a cell is laid under
 the others in the first gap it fits, which is how a tab nobody has arranged is
 drawn.
 
+**Dividers, headings, notes and goals lay it out.** They come from the same Add
+dialog as everything else, a catalogue of what the tab can hold: Board, Steam
+Workshop, Layout. Several can be picked at once, and what each still needs (the
+links, a heading's words, what a goal aims at) is asked under the grid. They
+are placed, moved and stretched like any block, as far as their kind may be. A
+goal reads its figure off its block's summary in `metrics.list`, so it is as
+fresh as the tile beside it; a figure to keep down, like blocked cards, is met
+at its target or under. Pressing one opens it to change for a lead, and opens
+the block a goal aims at for anybody else.
+
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
 > `modules/metrics/commands/add-overview.ts`, `modules/metrics/commands/arrange-metrics.ts`,
+> `modules/metrics/commands/add-layout-block.ts`, `@lpm/shared` `metrics/layout-blocks.ts`,
 > `@lpm/shared` `metrics/metric-blocks.ts`,
 > `modules/metrics/commands/set-steam-key.ts`,
 > `modules/metrics/reading/read-due-metrics.ts`,

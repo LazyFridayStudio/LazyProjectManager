@@ -10,6 +10,7 @@ import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
 import { Button, ButtonIcon, PlusIcon } from '../ui/index.js';
 import { AddMetricDialog } from './AddMetricDialog.js';
+import { LayoutBlockDialog } from './LayoutBlockDialog.js';
 import { MetricDialog } from './MetricDialog.js';
 import { MetricGrid } from './MetricGrid.js';
 import styles from './MetricsScreen.module.css';
@@ -19,8 +20,9 @@ import styles from './MetricsScreen.module.css';
  *
  * A block each — a measure of the board, a Workshop item with its picture, or
  * the overview adding the items up — on one grid, laid out as the project
- * arranged it: moved and stretched by whoever may, the same for everybody.
- * Pressing any of them opens its history, which is the part nobody else keeps.
+ * arranged it: moved and stretched by whoever may, the same for everybody,
+ * with dividers, headings, notes and goals among them. Pressing a measure
+ * opens its history, which is the part nobody else keeps.
  */
 export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
   const metrics = useMetrics(slug);
@@ -42,6 +44,7 @@ export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
 
 function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
   const [opened, setOpened] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const slug = view.project.slug;
 
@@ -51,6 +54,7 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
   // tab was last refreshed with, and closes itself if the item is removed in
   // another tab while it is open.
   const openedMetric = view.metrics.find((metric) => metric.id === opened);
+  const editedBlock = view.layoutBlocks.find((block) => block.id === editing);
 
   return (
     <ProjectShell project={view.project} active="metrics">
@@ -86,10 +90,10 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
         />
 
         <div className={styles.body}>
-          {view.metrics.length === 0 ? (
+          {view.metrics.length === 0 && view.layoutBlocks.length === 0 ? (
             <p className={styles.empty}>Nothing tracked yet.</p>
           ) : (
-            <MetricGrid view={view} onOpen={setOpened} />
+            <MetricGrid view={view} onOpen={setOpened} onEditLayout={setEditing} />
           )}
         </div>
 
@@ -98,6 +102,17 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             view={view}
             onDone={() => {
               setIsAdding(false);
+            }}
+          />
+        )}
+
+        {editedBlock !== undefined && (
+          <LayoutBlockDialog
+            key={editedBlock.id}
+            block={editedBlock}
+            metrics={view.metrics}
+            onDone={() => {
+              setEditing(null);
             }}
           />
         )}

@@ -523,23 +523,50 @@ together. Each item counts from its first reading backwards, so tracking another
 one is not drawn as growth. Steam is never asked about the overview itself.
 
 The tab is a grid, laid out once for the whole project. Each block sits at a
-`column` and a `row`, counted from 0, and covers `width` columns (1 to 4) and
-`height` rows (2 to 8). Blocks can leave gaps between them but never overlap.
-`metrics.list` gives the blocks in reading order (across each row, top to
-bottom). A block that hasn't been placed yet, such as a new one, has `column`
-and `row` of `null`; the tab lays it under the placed blocks, in the first gap
-it fits, 1 by 4.
+`column` and a `row`, counted from 0, and covers `width` columns and `height`
+rows. Blocks can leave gaps between them but never overlap. `metrics.list`
+gives the blocks in reading order (across each row, top to bottom). A block
+that hasn't been placed yet, such as a new one, has `column` and `row` of
+`null`; the tab lays it under the placed blocks, in the first gap it fits.
 
-`metrics.arrange` (`metric.manage`) sets every block's cell and size. A block
-left out loses its cell and is laid at the foot of the tab. An id not in the
-project is a 404. The same id twice, a size out of range, a block past column 12
-(`column + width` over 12), or two blocks covering the same cell is a 422:
+Besides what it measures, a tab can hold four kinds of layout block, in
+`layoutBlocks`:
+
+| Kind      | What it is                                     | Width | Height | Starts as |
+| --------- | ---------------------------------------------- | ----- | ------ | --------- |
+| `divider` | A dashed line, its `text` a label at the start | 1–12  | 1      | 4 × 1     |
+| `heading` | A section title; `text` is required            | 1–12  | 1–2    | 2 × 1     |
+| `note`    | A few lines of `text` (500 characters at most) | 1–6   | 1–8    | 1 × 2     |
+| `goal`    | One figure of one block against a `target`     | 1–4   | 1–8    | 1 × 2     |
+
+A measure is 1–4 by 2–8 and starts 1 × 4. All of them are `metric.manage`.
+`metrics.addLayoutBlock` takes `{ projectId, kind, text, width?, goal? }`;
+`width` is clamped to what the kind may be. A goal must have
+`goal: { metricId, figure, target }` and nothing else may; a goal aimed at a
+block not on this project's tab is a 404. `metrics.editLayoutBlock` takes
+`{ blockId, text, goal? }` and keeps the kind, cell and size.
+`metrics.removeLayoutBlock` takes `{ blockId }` and deletes it outright: a
+layout block is not binned. A goal goes with the block it aims at, to the bin
+and back.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","kind":"goal","text":"",
+       "goal":{"metricId":"<id>","figure":"subscribers","target":30000}}' \
+  "$LPM_URL/api/c/metrics.addLayoutBlock"
+```
+
+`metrics.arrange` (`metric.manage`) sets every block's cell and size, measures
+and layout blocks alike, by `blockId`. A block left out loses its cell and is
+laid at the foot of the tab. An id not in the project is a 404. The same id
+twice, a size its kind may not be, a block past column 12 (`column + width` over
+12), or two blocks covering the same cell is a 422:
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
   -d '{"commandId":"<a fresh uuid>","projectId":"<id>",
-       "blocks":[{"metricId":"<id>","column":0,"row":0,"width":2,"height":4},
-                 {"metricId":"<id>","column":2,"row":5,"width":1,"height":4}]}' \
+       "blocks":[{"blockId":"<metric id>","column":0,"row":0,"width":2,"height":4},
+                 {"blockId":"<divider id>","column":0,"row":4,"width":12,"height":1}]}' \
   "$LPM_URL/api/c/metrics.arrange"
 ```
 
@@ -551,7 +578,9 @@ curl -s -H "Authorization: Bearer $LPM_KEY" \
 #   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
 #               cards: [{ id, key, title, days }], trackedAt, readAt,
 #               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
-#               weekChange, monthChange, column, row, width, height }] }  — in reading order
+#               weekChange, monthChange, column, row, width, height }],  — in reading order
+#   layoutBlocks: [{ id, kind, text, goal: { metricId, figure, target } | null,
+#                    column, row, width, height }] }  — in reading order
 
 curl -s -H "Authorization: Bearer $LPM_KEY" \
   "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data'

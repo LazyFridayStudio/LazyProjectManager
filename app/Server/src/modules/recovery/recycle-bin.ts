@@ -301,6 +301,12 @@ const RECIPES = {
       // Every day it was read. The part nobody could put back by hand, because
       // Steam keeps no history to ask.
       { table: 'metric_reading', by: 'metric_id' },
+      // Every goal aimed at it, which went with it and comes back with it.
+      {
+        table: 'metric_layout_block',
+        by: 'metric_id',
+        forgets: [{ column: 'created_by', table: 'app_user' }],
+      },
     ],
   },
   // Typed against the wire's own list rather than inferred from these keys,

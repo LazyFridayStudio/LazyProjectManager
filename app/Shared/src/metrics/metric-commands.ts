@@ -3,12 +3,16 @@ import { z } from 'zod';
 import { defineCommand } from '../envelope/command-definition.js';
 import {
   blockColumnSchema,
-  blockHeightSchema,
   blockRowSchema,
   blocksOverlap,
-  blockWidthSchema,
   MOST_GRID_COLUMNS,
 } from './metric-blocks.js';
+import {
+  goalSchema,
+  LAYOUT_BLOCK_MOST,
+  layoutBlockKindSchema,
+  layoutTextSchema,
+} from './layout-blocks.js';
 import {
   boardSourceSchema,
   metricReadIntervalSchema,
@@ -90,8 +94,55 @@ export const addWorkshopOverviewCommand = defineCommand(
 export const MOST_BLOCKS_ARRANGED = 500;
 
 /**
- * Lays out a project's Metrics tab: every block, where it sits on the grid and
- * how many columns and rows it covers.
+ * Puts a layout block on a project's Metrics tab: a divider, a heading, a note
+ * or a goal. It starts at its kind's size, or as wide as asked, and is laid
+ * under the blocks already placed until somebody moves it.
+ *
+ * A goal says what it aims at; no other kind does. A heading says something.
+ */
+export const addLayoutBlockCommand = defineCommand(
+  'metrics.addLayoutBlock',
+  z
+    .object({
+      projectId: z.string().uuid(),
+      kind: layoutBlockKindSchema,
+      text: layoutTextSchema.default(''),
+      width: z.number().int().min(1).max(MOST_GRID_COLUMNS).optional(),
+      goal: goalSchema.optional(),
+    })
+    .refine((block) => (block.kind === 'goal') === (block.goal !== undefined), {
+      message: 'Only a goal says what it aims at, and a goal must.',
+      path: ['goal'],
+    })
+    .refine((block) => block.kind !== 'heading' || block.text !== '', {
+      message: 'Write the heading.',
+      path: ['text'],
+    }),
+);
+
+/**
+ * Changes what a layout block says, and what a goal aims at. Its kind, its
+ * cell and its size stay: the size is changed by arranging the tab.
+ */
+export const editLayoutBlockCommand = defineCommand(
+  'metrics.editLayoutBlock',
+  z.object({
+    blockId: z.string().uuid(),
+    text: layoutTextSchema,
+    goal: goalSchema.optional(),
+  }),
+);
+
+/** Takes a layout block off the tab. Not binned: there is nothing in one a click cannot make again. */
+export const removeLayoutBlockCommand = defineCommand(
+  'metrics.removeLayoutBlock',
+  z.object({ blockId: z.string().uuid() }),
+);
+
+/**
+ * Lays out a project's Metrics tab: every block — a measure or a layout block,
+ * by its id — where it sits on the grid and how many columns and rows it
+ * covers, within what its kind may be.
  *
  * The whole tab at once rather than one move, so a drag and a stretch are the
  * same command and what is saved is exactly what was on the screen. Blocks may
@@ -107,11 +158,11 @@ export const arrangeMetricsCommand = defineCommand(
       .array(
         z
           .object({
-            metricId: z.string().uuid(),
+            blockId: z.string().uuid(),
             column: blockColumnSchema,
             row: blockRowSchema,
-            width: blockWidthSchema,
-            height: blockHeightSchema,
+            width: z.number().int().min(1).max(LAYOUT_BLOCK_MOST.width),
+            height: z.number().int().min(1).max(LAYOUT_BLOCK_MOST.height),
           })
           .refine((block) => block.column + block.width <= MOST_GRID_COLUMNS, {
             message: 'Off the edge of the grid.',
@@ -121,7 +172,7 @@ export const arrangeMetricsCommand = defineCommand(
       .min(1)
       .max(MOST_BLOCKS_ARRANGED)
       .refine(
-        (blocks) => new Set(blocks.map((block) => block.metricId)).size === blocks.length,
+        (blocks) => new Set(blocks.map((block) => block.blockId)).size === blocks.length,
         'Each block once.',
       )
       .refine(

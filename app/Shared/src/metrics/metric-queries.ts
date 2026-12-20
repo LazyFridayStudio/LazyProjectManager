@@ -8,6 +8,7 @@ import {
   blockRowSchema,
   blockWidthSchema,
 } from './metric-blocks.js';
+import { layoutBlockSchema } from './layout-blocks.js';
 import { figureChangeSchema, metricReadingSchema, metricSampleSchema } from './metric-history.js';
 import { metricFiguresSchema, metricSourceSchema } from './metric-vocabulary.js';
 
@@ -118,6 +119,8 @@ export const metricsViewSchema = z.object({
   boards: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   /** In the order the project laid them out, as its blocks read across the grid. */
   metrics: z.array(metricSummarySchema),
+  /** The dividers, headings, notes and goals laid among them, in the same order. */
+  layoutBlocks: z.array(layoutBlockSchema),
 });
 
 export type MetricsView = z.infer<typeof metricsViewSchema>;

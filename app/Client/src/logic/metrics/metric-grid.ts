@@ -1,4 +1,10 @@
-import { BLOCK_HEIGHT, BLOCK_WIDTH, blocksOverlap, type MetricSummary } from '@lpm/shared';
+import {
+  blocksOverlap,
+  LAYOUT_BLOCK_LIMITS,
+  METRIC_BLOCK_LIMITS,
+  type BlockLimits,
+  type MetricsView,
+} from '@lpm/shared';
 
 /**
  * The Metrics tab's grid: columns at least this wide, as many as fit, and rows
@@ -21,27 +27,48 @@ export interface Cell {
   readonly row: number;
 }
 
-/** One block of the tab: which metric, how big, and where it was put, if it was. */
+/**
+ * One block of the tab — a measure, or a divider, heading, note or goal — how
+ * big it is, how big its kind may be, and where it was put, if it was.
+ */
 export interface Block extends BlockSize {
-  readonly metricId: string;
+  readonly blockId: string;
+  readonly limits: BlockLimits;
   readonly column: number | null;
   readonly row: number | null;
 }
 
 /** A block where the tab draws it. */
 export interface PlacedBlock extends BlockSize, Cell {
-  readonly metricId: string;
+  readonly blockId: string;
+  readonly limits: BlockLimits;
 }
 
-/** The blocks, as the project laid them out. */
-export function blocksOf(metrics: readonly MetricSummary[]): Block[] {
-  return metrics.map((metric) => ({
-    metricId: metric.id,
-    width: metric.width,
-    height: metric.height,
-    column: metric.column,
-    row: metric.row,
-  }));
+/**
+ * The blocks, as the project laid them out: its measures, then the blocks that
+ * lay them out. The order only tells where a block not put anywhere yet goes.
+ */
+export function blocksOf(view: Pick<MetricsView, 'metrics' | 'layoutBlocks'>): Block[] {
+  const toBlock = (
+    block: {
+      readonly id: string;
+      readonly column: number | null;
+      readonly row: number | null;
+    } & BlockSize,
+    limits: BlockLimits,
+  ): Block => ({
+    blockId: block.id,
+    limits,
+    width: block.width,
+    height: block.height,
+    column: block.column,
+    row: block.row,
+  });
+
+  return [
+    ...view.metrics.map((metric) => toBlock(metric, METRIC_BLOCK_LIMITS)),
+    ...view.layoutBlocks.map((block) => toBlock(block, LAYOUT_BLOCK_LIMITS[block.kind])),
+  ];
 }
 
 /** How many columns fit across this many pixels: one at the least, on a phone. */
@@ -69,6 +96,10 @@ export interface Layout {
  * them, in the first gap it fits, so the tab is never drawn with a hole where
  * a new block could have gone.
  *
+ * Two blocks that came to share a cell — one put back from the bin where
+ * another has gone since — are drawn with the later one pushed down, in the
+ * order they read, so nothing is ever drawn on top of anything.
+ *
  * On a grid too narrow for the layout, each block is pulled in from the right
  * edge and the ones it then lands on are pushed down, which on a phone is
  * every block, one under another, in the order they read.
@@ -76,7 +107,8 @@ export interface Layout {
 export function layOut(blocks: readonly Block[], columns: number): Layout {
   const put = blocks.filter(isPut);
   const isAsLaidOut = put.every((block) => block.column + block.width <= columns);
-  const placed = isAsLaidOut ? put : fitted(put, columns);
+  // Pulling in moves nothing on a grid wide enough; settling still does.
+  const placed = fitted(put, columns);
   const notYet = blocks.filter((block) => !isPut(block));
 
   return { blocks: inReadingOrder(packAfter(placed, notYet, columns)), isAsLaidOut };
@@ -171,10 +203,10 @@ function clearOf(block: PlacedBlock, others: readonly PlacedBlock[]): PlacedBloc
  * left, which is what lets a block be parked anywhere.
  */
 function settledAround(blocks: readonly PlacedBlock[], heldId: string): PlacedBlock[] {
-  const held = blocks.filter((block) => block.metricId === heldId);
+  const held = blocks.filter((block) => block.blockId === heldId);
   const settled = [...held];
 
-  for (const block of inReadingOrder(blocks.filter((each) => each.metricId !== heldId))) {
+  for (const block of inReadingOrder(blocks.filter((each) => each.blockId !== heldId))) {
     settled.push(clearOf(block, settled));
   }
 
@@ -182,14 +214,10 @@ function settledAround(blocks: readonly PlacedBlock[], heldId: string): PlacedBl
 }
 
 /** A block put in another cell, the blocks it lands on pushed down out of its way. */
-export function moveTo(
-  blocks: readonly PlacedBlock[],
-  metricId: string,
-  cell: Cell,
-): PlacedBlock[] {
+export function moveTo(blocks: readonly PlacedBlock[], blockId: string, cell: Cell): PlacedBlock[] {
   return settledAround(
-    blocks.map((block) => (block.metricId === metricId ? { ...block, ...cell } : block)),
-    metricId,
+    blocks.map((block) => (block.blockId === blockId ? { ...block, ...cell } : block)),
+    blockId,
   );
 }
 
@@ -199,18 +227,18 @@ export function moveTo(
  */
 export function resizeTo(
   blocks: readonly PlacedBlock[],
-  stretched: { readonly metricId: string; readonly size: BlockSize },
+  stretched: { readonly blockId: string; readonly size: BlockSize },
   columns: number,
 ): PlacedBlock[] {
-  const { metricId, size } = stretched;
+  const { blockId, size } = stretched;
 
   return settledAround(
     blocks.map((block) =>
-      block.metricId === metricId
+      block.blockId === blockId
         ? { ...block, ...size, width: Math.max(1, Math.min(size.width, columns - block.column)) }
         : block,
     ),
-    metricId,
+    blockId,
   );
 }
 
@@ -238,12 +266,12 @@ export function cellUnder(carried: {
 
 /** Whether two layouts put the same blocks in the same cells at the same sizes. */
 export function isSameLayout(first: readonly Block[], second: readonly Block[]): boolean {
-  const others = new Map(second.map((block) => [block.metricId, block]));
+  const others = new Map(second.map((block) => [block.blockId, block]));
 
   return (
     first.length === second.length &&
     first.every((block) => {
-      const other = others.get(block.metricId);
+      const other = others.get(block.blockId);
 
       return (
         other?.column === block.column &&
@@ -255,11 +283,11 @@ export function isSameLayout(first: readonly Block[], second: readonly Block[]):
   );
 }
 
-/** A size kept inside what the grid allows. */
-export function withinTheGrid(size: BlockSize): BlockSize {
+/** A size kept inside what a block of its kind may be. */
+export function withinTheGrid(size: BlockSize, limits: BlockLimits): BlockSize {
   return {
-    width: Math.min(Math.max(size.width, BLOCK_WIDTH.least), BLOCK_WIDTH.most),
-    height: Math.min(Math.max(size.height, BLOCK_HEIGHT.least), BLOCK_HEIGHT.most),
+    width: Math.min(Math.max(size.width, limits.width.least), limits.width.most),
+    height: Math.min(Math.max(size.height, limits.height.least), limits.height.most),
   };
 }
 
@@ -276,13 +304,17 @@ export function sizeAfterStretch(stretch: {
   readonly step: { readonly across: number; readonly down: number };
   /** The columns from the block's left edge to the grid's right one: it stops there. */
   readonly room: number;
+  readonly limits: BlockLimits;
 }): BlockSize {
-  const { from, moved, step, room } = stretch;
+  const { from, moved, step, room, limits } = stretch;
 
-  return withinTheGrid({
-    width: Math.min(from.width + Math.round(moved.x / step.across), room),
-    height: from.height + Math.round(moved.y / step.down),
-  });
+  return withinTheGrid(
+    {
+      width: Math.min(from.width + Math.round(moved.x / step.across), room),
+      height: from.height + Math.round(moved.y / step.down),
+    },
+    limits,
+  );
 }
 
 /** The arrow keys, and the cell each one steps to: what moves and stretches a block from the keyboard. */
@@ -299,12 +331,18 @@ export function arrowStep(key: string): { readonly x: number; readonly y: number
 }
 
 /** The size an arrow key on a block's corner makes it, or null for any other key. */
-export function sizeAfterKey(size: BlockSize, key: string): BlockSize | null {
+export function sizeAfterKey(
+  block: BlockSize & { readonly limits: BlockLimits },
+  key: string,
+): BlockSize | null {
   const change = arrowStep(key);
 
   if (change === null) {
     return null;
   }
 
-  return withinTheGrid({ width: size.width + change.x, height: size.height + change.y });
+  return withinTheGrid(
+    { width: block.width + change.x, height: block.height + change.y },
+    block.limits,
+  );
 }

@@ -74,13 +74,36 @@ export {
   MOST_BLOCKS_ARRANGED,
   MOST_ITEMS_TRACKED_AT_ONCE,
   addBoardMeasureCommand,
+  addLayoutBlockCommand,
   addWorkshopOverviewCommand,
   arrangeMetricsCommand,
+  editLayoutBlockCommand,
+  removeLayoutBlockCommand,
   removeMetricCommand,
   setMetricReadIntervalCommand,
   setSteamKeyCommand,
   trackMetricsCommand,
 } from './metric-commands.js';
+
+export {
+  LAYOUT_BLOCK_KINDS,
+  LAYOUT_BLOCK_LABELS,
+  LAYOUT_BLOCK_LIMITS,
+  LAYOUT_BLOCK_MOST,
+  LAYOUT_BLOCK_SIZES,
+  METRIC_BLOCK_LIMITS,
+  MOST_LAYOUT_TEXT,
+  describeLayoutBlockKind,
+  goalSchema,
+  isWithinLimits,
+  layoutBlockKindSchema,
+  layoutBlockSchema,
+  layoutTextSchema,
+  type BlockLimits,
+  type Goal,
+  type LayoutBlock,
+  type LayoutBlockKind,
+} from './layout-blocks.js';
 
 export {
   metricHistoryQuery,

@@ -1,9 +1,12 @@
 import {
   addBoardMeasureCommand,
+  addLayoutBlockCommand,
   addWorkshopOverviewCommand,
   arrangeMetricsCommand,
+  editLayoutBlockCommand,
   metricHistoryQuery,
   metricsQuery,
+  removeLayoutBlockCommand,
   removeMetricCommand,
   setMetricReadIntervalCommand,
   setSteamKeyCommand,
@@ -99,6 +102,18 @@ export function useAddBoardMeasure(): MetricMutation<typeof addBoardMeasureComma
 
 export function useAddWorkshopOverview(): MetricMutation<typeof addWorkshopOverviewCommand> {
   return useMetricCommand(addWorkshopOverviewCommand);
+}
+
+export function useAddLayoutBlock(): MetricMutation<typeof addLayoutBlockCommand> {
+  return useMetricCommand(addLayoutBlockCommand);
+}
+
+export function useEditLayoutBlock(): MetricMutation<typeof editLayoutBlockCommand> {
+  return useMetricCommand(editLayoutBlockCommand);
+}
+
+export function useRemoveLayoutBlock(): MetricMutation<typeof removeLayoutBlockCommand> {
+  return useMetricCommand(removeLayoutBlockCommand);
 }
 
 export function useArrangeMetrics(): MetricMutation<typeof arrangeMetricsCommand> {

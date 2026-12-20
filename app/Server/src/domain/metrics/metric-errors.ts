@@ -13,6 +13,16 @@ export class MetricNotFoundError extends DomainError {
 }
 
 /**
+ * The block is not on a Metrics tab this person reaches: a divider, heading,
+ * note or goal on somebody else's project, or one taken off already.
+ */
+export class LayoutBlockNotFoundError extends DomainError {
+  constructor() {
+    super('NOT_FOUND', 'That block is not on this tab.');
+  }
+}
+
+/**
  * Steam would not answer, or would not show what was asked for.
  *
  * Refused on the field it was about, in words whoever pasted it can act on: an

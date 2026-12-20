@@ -1,7 +1,7 @@
 import type { Database, DatabaseTransaction } from '@lpm/database';
 
 import { requireActor, type RequestContext } from '../../cqrs/request-context.js';
-import { MetricNotFoundError } from '../../domain/index.js';
+import { LayoutBlockNotFoundError, MetricNotFoundError } from '../../domain/index.js';
 import { decryptSecret } from '../../security/secret-box.js';
 
 /**
@@ -32,7 +32,32 @@ export async function findMetric(
 }
 
 /**
- * Where a block a project adds goes on its tab: after every block it has.
+ * Which project a divider, heading, note or goal is on, found the way
+ * {@link findMetric} finds a measure.
+ */
+export async function findLayoutBlock(
+  context: RequestContext,
+  handlerName: string,
+  blockId: string,
+): Promise<{ readonly blockId: string; readonly projectId: string }> {
+  const actor = requireActor(context, handlerName);
+  const row = await context.database
+    .selectFrom('metricLayoutBlock')
+    .select(['id', 'projectId'])
+    .where('id', '=', blockId)
+    .where('accountId', '=', actor.accountId)
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    throw new LayoutBlockNotFoundError();
+  }
+
+  return { blockId: row.id, projectId: row.projectId };
+}
+
+/**
+ * Where a block a project adds goes on its tab: after every block it has,
+ * measures and layout blocks alike.
  *
  * Read inside the command's transaction, so two pastes at once can at worst
  * share a place, and the tab breaks the tie by when each was tracked.
@@ -41,14 +66,19 @@ export async function nextPlace(
   database: Database | DatabaseTransaction,
   projectId: string,
 ): Promise<number> {
-  const row = await database
+  const measures = await database
     .selectFrom('metric')
     // Null when the project has no block yet.
     .select((builder) => builder.fn.max<number | null>('place').as('last'))
     .where('projectId', '=', projectId)
     .executeTakeFirstOrThrow();
+  const layout = await database
+    .selectFrom('metricLayoutBlock')
+    .select((builder) => builder.fn.max<number | null>('place').as('last'))
+    .where('projectId', '=', projectId)
+    .executeTakeFirstOrThrow();
 
-  return (row.last ?? -1) + 1;
+  return Math.max(measures.last ?? -1, layout.last ?? -1) + 1;
 }
 
 /**

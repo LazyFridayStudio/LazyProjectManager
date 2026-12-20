@@ -77,6 +77,14 @@ export function toneOfChange(change: number, figure: MetricFigure): 'good' | 'ba
 }
 
 /**
+ * Whether a figure is one to keep down — dislikes, blocked or overdue cards,
+ * days a card has sat in progress — rather than one to raise.
+ */
+export function isLowerBetter(figure: MetricFigure): boolean {
+  return RISING_IS_GOOD[figure] === false;
+}
+
+/**
  * Whether a figure going up is good news. Null for one that is neither: more
  * open cards is a busy week as often as a bad one, and nobody should be told
  * off in red for taking work on.

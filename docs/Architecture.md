@@ -260,8 +260,15 @@ about yesterday's.
   (2 to 8 rows of the grid), written by `metrics.arrange`, and a `place`, the
   order it reads in. Blocks are put anywhere, gaps and all, and never overlap.
   A new block has no cell until the tab is next arranged: the tab lays it
-  under the others, 1 by 4. A screen too narrow for the layout draws it as
-  near as fits and is not used to rearrange it.
+  under the others. A screen too narrow for the layout draws it as near as
+  fits and is not used to rearrange it.
+- Dividers, headings, notes and goals are `metric_layout_block` rows, on the
+  same grid with the same cell, size and `place`, and each kind held to its
+  own sizes (a divider one row, up to twelve wide). They measure nothing. A
+  goal names a `metric_id`, a figure and a target, and cascades with its metric:
+  it goes to the bin as part of the metric and comes back with it, possibly
+  onto a cell taken since, so the tab pushes the later of two overlapping
+  blocks down. A layout block on its own is deleted, not binned.
 - Viewing is `metric.view`, anybody on the project; tracking, removing,
   arranging, the key and the interval are `metric.manage`, a lead's.
 

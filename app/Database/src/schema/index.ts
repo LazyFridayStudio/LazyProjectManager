@@ -36,7 +36,9 @@ export type {
 } from './webhook-tables.js';
 
 export type {
+  LayoutBlockKindColumn,
   MetricFiguresColumn,
+  MetricLayoutBlockTable,
   MetricReadingTable,
   MetricSampleTable,
   MetricSourceColumn,

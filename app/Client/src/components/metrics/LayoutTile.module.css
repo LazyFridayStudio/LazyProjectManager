@@ -1,0 +1,205 @@
+/*
+ * The blocks that lay the Metrics tab out. Each fills its block of the grid
+ * and is a container its parts ask the size of, as a tile is.
+ */
+.shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  container-type: size;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* For whoever can press it: a dashed edge under the pointer says it is one block among the rest. */
+.pressable {
+  cursor: pointer;
+  transition:
+    border-color var(--motion-hint) var(--motion-ease),
+    background var(--motion-hint) var(--motion-ease);
+}
+
+.pressable:hover {
+  border-color: var(--color-divider);
+}
+
+.pressable:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A dashed line across the middle of its row, its label at the start. */
+.divider {
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+}
+
+.pressable.divider {
+  border-style: dashed;
+  border-color: transparent;
+}
+
+.pressable.divider:hover {
+  border-color: var(--color-divider);
+}
+
+.dividerLabel {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-label);
+}
+
+.dividerLine {
+  flex: 1;
+  min-width: 24px;
+  border-top: 2px dashed var(--color-divider);
+}
+
+/* A section's title, at the foot of its block, so it sits on what it heads. */
+.heading {
+  align-items: flex-end;
+  padding: 0 10px 8px;
+}
+
+.headingText {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-heading-weight);
+  line-height: var(--font-heading-line-height);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-strong);
+}
+
+/* A note and a goal sit on a panel, as a tile does: things to read, rather than lines between them. */
+.note,
+.goal {
+  border-color: var(--color-divider);
+  box-shadow: var(--panel-inset-highlight);
+  background: var(--color-surface);
+}
+
+.pressable.note:hover,
+.pressable.goal:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-divider));
+}
+
+.note {
+  padding: 12px 14px;
+}
+
+.noteText {
+  display: block;
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  line-height: var(--font-line-height-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+.noteEmpty {
+  color: var(--color-text-faint);
+}
+
+/* The goal's name, then where it is against where it is going, then the bar. */
+.goal {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.goalTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.goalName {
+  overflow: hidden;
+  font-size: var(--font-size-micro);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-muted);
+}
+
+.goalFigures {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.goalValue {
+  font-family: var(--font-heading);
+  font-size: clamp(var(--font-size-h3), 22cqh, var(--font-size-display));
+  font-weight: var(--font-heading-weight);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-strong);
+}
+
+.goalTarget {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-faint);
+}
+
+.goalVerdict {
+  flex: none;
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.goalVerdict[data-met='true'] {
+  color: var(--color-ok);
+}
+
+.goalBar {
+  display: block;
+  flex: none;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--figure) 16%, transparent);
+}
+
+.goalFill {
+  display: block;
+  width: calc(var(--share) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--figure);
+}
+
+/* A goal one row tall keeps its number and its bar, and gives up its name's mark. */
+@container (max-height: 80px) {
+  .goalTop > :first-child {
+    display: none;
+  }
+}
