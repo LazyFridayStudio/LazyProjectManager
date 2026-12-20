@@ -83,13 +83,70 @@
   transform: none;
 }
 
-.block[data-carried='true'] > .stretch {
+.block[data-carried='true'] > .stretch,
+.block[data-carried='true'] > .bin {
   visibility: hidden;
 }
 
+/* While the tab is being edited, a block is something to take hold of. */
+.block[data-arranged='true'] > :first-child {
+  cursor: grab;
+}
+
 /*
- * The corner a block is stretched from. Shown when the block is pointed at or
- * a key is in it, and always on a screen with no pointer to hover with.
+ * A block's bin, while the tab is being edited: over its top corner rather than
+ * in it, so it covers none of what the block shows. Quiet until it is pointed
+ * at, as there is one on every block, and red then, as everything that takes
+ * something away is.
+ */
+.bin {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--color-control-border);
+  border-radius: 999px;
+  background: var(--color-panel);
+  color: var(--color-danger);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition:
+    background var(--motion-hint) var(--motion-ease),
+    color var(--motion-hint) var(--motion-ease);
+}
+
+.bin:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-bg);
+}
+
+.bin:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.bin:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: progress;
+}
+
+/* A vertical divider's bin sits on the middle of its line, clear of the corners' bins either side. */
+.between > .bin {
+  top: 50%;
+  right: 50%;
+  translate: 50% -50%;
+}
+
+/*
+ * The corner a block is stretched from, while the tab is being edited. Faint on
+ * every block, so it is plain each can be, and full when the block is pointed
+ * at or a key is in it, or on a screen with no pointer to hover with.
  */
 .stretch {
   position: absolute;
@@ -105,7 +162,7 @@
   background: color-mix(in srgb, var(--color-panel) 80%, transparent);
   color: var(--color-text-muted);
   cursor: nwse-resize;
-  opacity: 0;
+  opacity: 0.55;
   /* Otherwise a touch pull scrolls the tab instead of stretching the block. */
   touch-action: none;
   transition:

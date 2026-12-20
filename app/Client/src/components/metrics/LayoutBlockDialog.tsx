@@ -2,7 +2,7 @@ import { describeLayoutBlockKind, type LayoutBlock, type MetricSummary } from '@
 import { useState } from 'react';
 
 import { describeFailure } from '../../api/failure-messages.js';
-import { useEditLayoutBlock, useRemoveLayoutBlock } from '../../logic/metrics/use-metrics.js';
+import { useEditLayoutBlock } from '../../logic/metrics/use-metrics.js';
 import { Button, ButtonIcon, TrashIcon, useDisplay, useModalDialog } from '../ui/index.js';
 import {
   goalOf,
@@ -13,6 +13,7 @@ import {
 } from './LayoutBlockFields.js';
 import { LayoutMark } from './LayoutIcon.js';
 import styles from './MetricsScreen.module.css';
+import { useTakeOffTab } from './use-remove-block.js';
 
 export interface LayoutBlockDialogProps {
   readonly block: LayoutBlock;
@@ -53,7 +54,7 @@ export function LayoutBlockDialog({
           <h2 className={styles.dialogHeading}>
             <LayoutMark kind={block.kind} /> {kind}
           </h2>
-          <RemoveLayoutBlock block={block} name={kind} onRemoved={dialog.close} />
+          <RemoveLayoutBlock block={block} onRemoved={dialog.close} />
         </div>
 
         {!hasWords(block.kind) && (
@@ -104,43 +105,20 @@ export function LayoutBlockDialog({
 /** Takes the block off the tab, once asked whether to. Not binned: it is a few words. */
 function RemoveLayoutBlock({
   block,
-  name,
   onRemoved,
 }: {
   block: LayoutBlock;
-  name: string;
   onRemoved: () => void;
 }): React.JSX.Element {
-  const remove = useRemoveLayoutBlock();
-  const display = useDisplay();
+  const removal = useTakeOffTab(block, onRemoved);
 
   return (
     <Button
       tone="stop"
       aria-label="Remove"
       title="Remove"
-      busy={remove.isPending}
-      onClick={() => {
-        void (async () => {
-          const said = await display.askToConfirm({
-            question: `Remove this ${name.toLowerCase()}?`,
-            consequence: 'It comes off the tab for everybody.',
-            confirmLabel: 'Remove',
-          });
-
-          if (!said) return;
-
-          remove.mutate(
-            { blockId: block.id },
-            {
-              onSuccess: onRemoved,
-              onError: (error) => {
-                display.showError(describeFailure(error));
-              },
-            },
-          );
-        })();
-      }}
+      busy={removal.isPending}
+      onClick={removal.start}
     >
       <ButtonIcon>
         <TrashIcon size={14} />

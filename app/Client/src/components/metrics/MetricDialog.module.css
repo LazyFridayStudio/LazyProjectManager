@@ -216,6 +216,32 @@
   color: var(--color-text-strong);
 }
 
+/*
+ * A switch folded to its one picked part, as the tab's range rests: clipped
+ * while it unrolls and rolls back up, so its parts never spill past it.
+ */
+.fold {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+/*
+ * No scrollbar on the switch inside it. While it unrolls it is narrower than
+ * its parts for a moment, and the bar it would scroll with flashed under it;
+ * on a screen too narrow for it, it still scrolls sideways, without one.
+ */
+.fold > .segmented {
+  scrollbar-width: none;
+}
+
+/* The folded part, drawn as the picked part of an open switch is, so it reads as the same control. */
+.segmentFolded {
+  background: var(--hover-tile);
+  color: var(--color-text-strong);
+}
+
 /* The grey under the picked part, slid to the next one picked. Nothing until it is placed. */
 .segmentMark {
   position: absolute;

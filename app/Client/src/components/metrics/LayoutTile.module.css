@@ -126,6 +126,18 @@
   border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-divider));
 }
 
+/*
+ * While the tab is being edited, a heading or a divider shows how far it
+ * reaches, as the panels around it do: a dashed edge on the page's own ground,
+ * over the grid's cells under it.
+ */
+.heading[aria-roledescription='draggable'],
+.divider[aria-roledescription='draggable'] {
+  border-style: dashed;
+  border-color: var(--color-divider);
+  background: var(--color-bg);
+}
+
 .note {
   padding: 12px 14px;
 }

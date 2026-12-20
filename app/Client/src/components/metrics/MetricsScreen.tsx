@@ -9,23 +9,28 @@ import { useMetrics, useSetTabRange } from '../../logic/metrics/use-metrics.js';
 import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { ScreenHeader } from '../shell/ScreenHeader.js';
-import { Button, ButtonIcon, PlusIcon, useDisplay, useEnters } from '../ui/index.js';
+import { Button, ButtonIcon, PencilIcon, PlusIcon, useDisplay, useEnters } from '../ui/index.js';
 import { AddMetricDialog } from './AddMetricDialog.js';
 import { CountedNumber } from './CountedNumber.js';
+import { FoldingSegmented } from './FoldingSegmented.js';
 import { LayoutBlockDialog } from './LayoutBlockDialog.js';
 import { MetricDialog } from './MetricDialog.js';
 import { MetricGrid } from './MetricGrid.js';
 import styles from './MetricsScreen.module.css';
-import { Segmented } from './Segmented.js';
 
 /**
  * How the project is going: its own board, and the things it has put out.
  *
  * A block each — a measure of the board, a Workshop item with its picture, or
  * the overview adding the items up — on one grid, laid out as the project
- * arranged it: moved and stretched by whoever may, the same for everybody,
- * with dividers, headings, notes and goals among them. Pressing a measure
- * opens its history, which is the part nobody else keeps.
+ * arranged it, the same for everybody, with dividers, headings, notes and
+ * goals among them. Pressing a measure opens its history, which is the part
+ * nobody else keeps.
+ *
+ * It opens to be read. Whoever may change it turns editing on with the pencil
+ * beside the plus, and only then are blocks moved, stretched, changed and
+ * taken off: a tab looked at every day is not one a stray drag rearranges for
+ * everybody.
  */
 export function MetricsScreen({ slug }: { slug: string }): React.JSX.Element {
   const metrics = useMetrics(slug);
@@ -70,8 +75,12 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
   const [opened, setOpened] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [isEditOn, setIsEditOn] = useState(false);
   const screen = useRef<HTMLDivElement>(null);
   const slug = view.project.slug;
+  // Read, as everybody sees it, until whoever may change the tab turns editing on.
+  const isEditing = view.canManage && isEditOn;
+  const hasBlocks = view.metrics.length > 0 || view.layoutBlocks.length > 0;
 
   useArrivingMetric(slug, setOpened);
   useFailureNotices(view.metrics);
@@ -108,34 +117,30 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
           }
           actions={
             view.canManage && (
-              <>
-                {view.metrics.length > 0 && (
-                  <span className={styles.tabRange} data-enter="fade">
-                    <TabRange view={view} />
-                  </span>
-                )}
-                <Button
-                  tone="go"
-                  aria-label="Add metric"
-                  title="Add metric"
-                  onClick={() => {
-                    setIsAdding(true);
-                  }}
-                >
-                  <ButtonIcon>
-                    <PlusIcon size={14} />
-                  </ButtonIcon>
-                </Button>
-              </>
+              <TabActions
+                view={view}
+                isEditing={isEditing}
+                onEdit={() => {
+                  setIsEditOn((was) => !was);
+                }}
+                onAdd={() => {
+                  setIsAdding(true);
+                }}
+              />
             )
           }
         />
 
         <div className={styles.body}>
-          {view.metrics.length === 0 && view.layoutBlocks.length === 0 ? (
-            <p className={styles.empty}>Nothing tracked yet.</p>
+          {hasBlocks ? (
+            <MetricGrid
+              view={view}
+              isEditing={isEditing}
+              onOpen={setOpened}
+              onEditLayout={setEditing}
+            />
           ) : (
-            <MetricGrid view={view} onOpen={setOpened} onEditLayout={setEditing} />
+            <p className={styles.empty}>Nothing tracked yet.</p>
           )}
         </div>
 
@@ -165,6 +170,7 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
             slug={slug}
             metric={openedMetric}
             canManage={view.canManage}
+            isEditing={isEditing}
             hasSteamKey={view.steamKey !== null}
             readEveryMinutes={view.readEveryMinutes}
             tabRange={view.range}
@@ -181,12 +187,60 @@ function Metrics({ view }: { view: MetricsView }): React.JSX.Element {
 }
 
 /**
+ * The heading's controls, for whoever may change the tab: the range every card
+ * shows, folded to the one picked; the pencil that turns editing on and off,
+ * lit while it is on; and the plus. The range and the plus are there editing
+ * or not: neither moves anything already on the tab.
+ */
+function TabActions({
+  view,
+  isEditing,
+  onEdit,
+  onAdd,
+}: {
+  view: MetricsView;
+  isEditing: boolean;
+  onEdit: () => void;
+  onAdd: () => void;
+}): React.JSX.Element {
+  const hasBlocks = view.metrics.length > 0 || view.layoutBlocks.length > 0;
+
+  return (
+    <>
+      {view.metrics.length > 0 && (
+        <span className={styles.tabRange} data-enter="fade">
+          <TabRange view={view} />
+        </span>
+      )}
+      {hasBlocks && (
+        <Button
+          aria-label="Edit"
+          aria-pressed={isEditing}
+          title={isEditing ? 'Done editing' : 'Edit the tab'}
+          onClick={onEdit}
+        >
+          <ButtonIcon>
+            <PencilIcon size={14} />
+          </ButtonIcon>
+        </Button>
+      )}
+      <Button tone="go" aria-label="Add metric" title="Add metric" onClick={onAdd}>
+        <ButtonIcon>
+          <PlusIcon size={14} />
+        </ButtonIcon>
+      </Button>
+    </>
+  );
+}
+
+/**
  * What every card on the tab is drawn over, unless it keeps its own: kept for
  * the project, so it is the same for everybody, and offered only as far as the
  * project's readings reach.
  *
- * Shows the range just picked while it is being kept, rather than jumping back
- * to the old one until the tab is read again.
+ * Folded to the range it shows until it is pressed. Shows the range just picked
+ * while it is being kept, rather than jumping back to the old one until the
+ * tab is read again.
  */
 function TabRange({ view }: { view: MetricsView }): React.JSX.Element {
   const choose = useSetTabRange();
@@ -194,7 +248,7 @@ function TabRange({ view }: { view: MetricsView }): React.JSX.Element {
   const shown = offeredRange(view.range, view.readEveryMinutes).id;
 
   return (
-    <Segmented
+    <FoldingSegmented
       label="What the cards show"
       options={rangesFor(view.readEveryMinutes)}
       value={choose.isPending ? choose.variables.range : shown}
