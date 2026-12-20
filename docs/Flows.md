@@ -595,7 +595,9 @@ the block a goal aims at for anybody else.
 **A vertical divider runs between columns.** It is drawn in the gap between two
 columns rather than in a cell, so the blocks either side keep their full width
 and nothing pushes it. It is dragged from one column edge to another and
-lengthened from its foot. A screen too narrow for the layout leaves it out.
+lengthened from its foot. On a screen too narrow for the layout it stays
+where its edge is still between two columns of a wrapped row, and is left out
+where the wrap broke the row it ran down.
 
 > `modules/metrics/commands/track-metrics.ts`,
 > `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
