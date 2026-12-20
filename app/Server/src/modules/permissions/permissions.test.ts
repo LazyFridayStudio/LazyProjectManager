@@ -897,6 +897,7 @@ describe('GIVEN an install with a team and a project', () => {
         'board',
         'timeline',
         'builds',
+        'metrics',
         'budget',
         'docs',
         'settings',
@@ -939,7 +940,15 @@ describe('GIVEN an install with a team and a project', () => {
       expect(sections).not.toContain('budget');
 
       // Everything else is untouched, including the two that cannot be off.
-      expect(sections).toEqual(['dashboard', 'assets', 'board', 'builds', 'docs', 'settings']);
+      expect(sections).toEqual([
+        'dashboard',
+        'assets',
+        'board',
+        'builds',
+        'metrics',
+        'docs',
+        'settings',
+      ]);
     });
 
     it('THEN permission still wins over a section the project does use', async () => {
@@ -953,8 +962,8 @@ describe('GIVEN an install with a team and a project', () => {
       expect(await sectionsFor(miraCookie)).not.toContain('settings');
     });
 
-    it('THEN a project that has never touched the setting keeps all eight', async () => {
-      expect(await sectionsFor(ownerCookie)).toHaveLength(8);
+    it('THEN a project that has never touched the setting keeps all nine', async () => {
+      expect(await sectionsFor(ownerCookie)).toHaveLength(9);
     });
 
     it('THEN a denied screen is not given, and the rest still are', async () => {

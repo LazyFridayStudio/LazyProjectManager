@@ -5,6 +5,7 @@ import type { Database } from '@lpm/database';
 import { drainDomainEvents, type DomainEventConsumer } from '../outbox/index.js';
 import { createSyncAttempts, syncDueProjects, type SyncAttempts } from '../modules/board/index.js';
 import { purgeExpired } from '../modules/recovery/index.js';
+import { readDueMetrics } from '../modules/metrics/index.js';
 import { ingestScmDeliveries } from '../modules/scm/index.js';
 import { sendDueWebhookDeliveries } from '../modules/webhooks/index.js';
 import type { FetchLike } from '../modules/scm/forge/github-app.js';
@@ -62,8 +63,8 @@ interface PassResult {
 
 /**
  * One time round: read what has arrived, sync the repositories that are due,
- * empty the bin when it is time, drain what is waiting, and send the webhooks
- * the messages that are due.
+ * empty the bin when it is time, read the metrics that are due, drain what is
+ * waiting, and send the webhooks the messages that are due.
  */
 async function runOnePass(
   loop: OutboxLoop,
@@ -106,6 +107,24 @@ async function runOnePass(
 
   await sweepTheBin(database, purge);
 
+  /*
+   * The items on every project's Metrics tab whose hour has come round.
+   *
+   * As cheap as the sync's question when nothing is due, which is nearly
+   * always. A project Steam will not answer for is written down on its own
+   * items, and the next project is still read.
+   */
+  const readCount = await readDueMetrics({
+    database,
+    appSecret: loop.appSecret,
+    fetch: loop.fetch ?? fetch,
+    now: new Date(),
+    onProjectError: (projectId, error) => {
+      const reason = error instanceof Error ? error.message : 'Unknown error';
+      process.stderr.write(`metrics for project ${projectId} could not be read: ${reason}\n`);
+    },
+  });
+
   const drainedCount = await drainDomainEvents({
     database,
     consumers: loop.consumers,
@@ -132,7 +151,7 @@ async function runOnePass(
     now: new Date(),
   });
 
-  return { handledCount: drainedCount + sentCount, ingestedCount };
+  return { handledCount: drainedCount + sentCount + readCount, ingestedCount };
 }
 
 /**

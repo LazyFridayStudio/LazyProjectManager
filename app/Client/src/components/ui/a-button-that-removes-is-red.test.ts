@@ -25,24 +25,27 @@ import { buttons } from './buttons-in-the-source.test-support.js';
  * is the lead being taken off a team, `Take out` is leaving a team and
  * `Take off` is leaving a project. `Retire` takes a card type out of every
  * picker: nothing is deleted, but something people choose from every day stops
- * being there. Deliberately not `Close` or `Done`: those end a dialog rather
- * than doing anything.
+ * being there. `Stop tracking` takes an item off the Metrics tab and its
+ * history with it. Deliberately not `Close` or `Done`: those end a dialog
+ * rather than doing anything.
  */
 const TAKES_SOMETHING_AWAY =
-  /^(Cancel|Delete|Remove|Revoke|Disconnect|Suspend|Retire|Take out|Take off|Take away|Clear|Stop being)\b/;
+  /^(Cancel|Delete|Remove|Revoke|Disconnect|Suspend|Retire|Take out|Take off|Take away|Clear|Stop being|Stop tracking)\b/;
 
 /**
  * Words that mean something is being made or kept.
  *
  * `Log` is one of them: logging an afternoon writes a row that was not there,
  * and it is what a studio calls the act — `Record work` would be this rule
- * choosing the product's words for it.
+ * choosing the product's words for it. `Track` is the same: tracking a
+ * Workshop item puts a tile on the Metrics tab that was not there, and starts
+ * a history that is kept.
  *
  * Deliberately not `Choose`: a file picker opens a dialog and writes nothing.
  * Deliberately not `Copy`: it puts something on the clipboard.
  */
 const MAKES_SOMETHING =
-  /^(Add|Create|Make|New|Save|Record|Log|Connect|Upload|Comment|Sign in|Put it back|Put under|Let back in|Restore|Change password|Reset password|Check and save)\b/;
+  /^(Add|Create|Make|New|Save|Record|Log|Track|Connect|Upload|Comment|Sign in|Put it back|Put under|Let back in|Restore|Change password|Reset password|Check and save)\b/;
 
 /**
  * The files these rules do not reach, and why each is out.

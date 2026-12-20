@@ -6,6 +6,7 @@ export * from './docs/index.js';
 export * from './envelope/index.js';
 export * from './files/index.js';
 export * from './identity/index.js';
+export * from './metrics/index.js';
 export * from './milestones/index.js';
 export * from './notifications/index.js';
 export * from './work/index.js';

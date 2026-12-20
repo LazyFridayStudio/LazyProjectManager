@@ -90,3 +90,45 @@
 .legendSwatch[data-dashed='true'] {
   background: repeating-linear-gradient(to right, var(--legend-color) 0 4px, transparent 4px 7px);
 }
+
+/*
+ * An opened metric's chart: a height of its own, as the burndown has, so the
+ * panel does not grow taller every time it is made wider.
+ */
+.figureChart {
+  height: 220px;
+}
+
+/*
+ * A figure's shape with nothing around it. As tall as whatever holds it says,
+ * and drawn in the colour it is given.
+ */
+.spark {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+
+.sparkSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A first reading: where the line will start, quieter than a line would be. */
+.sparkLevel {
+  opacity: 0.45;
+}
+
+/* Today, ringed in the ground it sits on so it reads over the line's end. */
+.sparkDot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--color-surface);
+  transform: translate(-50%, -50%);
+}

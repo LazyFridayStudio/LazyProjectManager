@@ -6,6 +6,7 @@ export * from './cards/index.js';
 export * from './webhooks/index.js';
 export * from './errors/index.js';
 export * from './identity/index.js';
+export * from './metrics/index.js';
 export * from './milestones/index.js';
 export * from './releases/index.js';
 export * from './projects/index.js';

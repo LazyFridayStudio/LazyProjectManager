@@ -102,6 +102,21 @@ import {
   updateWebhookHandler,
   updateWebhookRuleHandler,
 } from './webhooks/index.js';
+import {
+  addBoardMeasureHandler,
+  addLayoutBlockHandler,
+  addWorkshopOverviewHandler,
+  arrangeMetricsHandler,
+  editLayoutBlockHandler,
+  listMetricsHandler,
+  metricHistoryHandler,
+  readMetricNowHandler,
+  removeLayoutBlockHandler,
+  removeMetricHandler,
+  setMetricReadIntervalHandler,
+  setSteamKeyHandler,
+  trackMetricsHandler,
+} from './metrics/index.js';
 
 import {
   createPermissionGroupHandler,
@@ -221,6 +236,8 @@ export const queryHandlers: readonly QueryHandler[] = [
   designDocHandler,
   milestonePlanHandler,
   buildsHandler,
+  listMetricsHandler,
+  metricHistoryHandler,
   waitingMentionsHandler,
 ];
 
@@ -305,6 +322,17 @@ export const commandHandlers: readonly CommandHandler[] = [
   addWebhookRuleHandler,
   updateWebhookRuleHandler,
   removeWebhookRuleHandler,
+  trackMetricsHandler,
+  addBoardMeasureHandler,
+  addWorkshopOverviewHandler,
+  arrangeMetricsHandler,
+  removeMetricHandler,
+  readMetricNowHandler,
+  addLayoutBlockHandler,
+  editLayoutBlockHandler,
+  removeLayoutBlockHandler,
+  setMetricReadIntervalHandler,
+  setSteamKeyHandler,
   createAssetCategoryHandler,
   createAssetHandler,
   deleteAssetCategoryHandler,

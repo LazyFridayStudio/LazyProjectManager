@@ -25,6 +25,7 @@ import { ProjectSectionsPanel } from './ProjectSectionsPanel.js';
 import { ProjectTeamPanel } from './ProjectTeamPanel.js';
 import { RepositorySection } from './RepositorySection.js';
 import { RepositorySetupHelp } from './RepositorySetupHelp.js';
+import { SteamKeyPanel } from './SteamKeyPanel.js';
 import { SyncEvery } from './SyncEvery.js';
 import { WebhooksPanel } from './WebhooksPanel.js';
 import styles from './ProjectSettingsScreen.module.css';
@@ -121,6 +122,13 @@ function ProjectSettings({ detail }: { detail: ProjectDetailView }): React.JSX.E
           <div className={styles.team}>
             <WebhooksPanel project={detail.project} />
           </div>
+          {/* Only for a project that uses the tab it feeds: a key for figures
+              nobody looks at is a secret kept for nothing. */}
+          {!detail.disabledSections.includes('metrics') && (
+            <div className={styles.team}>
+              <SteamKeyPanel slug={project.slug} />
+            </div>
+          )}
         </div>
       </div>
     </ProjectShell>

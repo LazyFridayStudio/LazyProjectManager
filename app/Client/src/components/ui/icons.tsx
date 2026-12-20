@@ -154,6 +154,24 @@ export function DownloadIcon({ size = 16 }: { size?: number }): React.JSX.Elemen
 }
 
 /**
+ * A circling arrow. What a control that fetches something again is marked
+ * with.
+ *
+ * Not one of the three the mark rule enforces — it makes, changes and takes
+ * away nothing. Most of a circle, clockwise, with its head at the top right,
+ * where the eye expects the turn to come round. Ink runs 3 to 13 across and
+ * 2.3 to 13.4 down, so it sits centred on its box like the others.
+ */
+export function RefreshIcon({ size = 16 }: { size?: number }): React.JSX.Element {
+  return (
+    <svg {...shared(size)}>
+      <path d="M13 8.4A5 5 0 1 1 11.54 4.86" />
+      <path d="M11.54 2.26v2.6h-2.6" />
+    </svg>
+  );
+}
+
+/**
  * How wide the triangle is drawn across the box, in the box's own units.
  *
  * It fills the box rather than sitting inside it. The mark this replaces was

@@ -1,0 +1,24 @@
+/*
+ * A figure's mark, on a square of the figure's own colour. The colour is set
+ * once on the element, as `--figure`, and everything inside the square reads it.
+ */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-tag);
+  color: var(--figure);
+  background: color-mix(in srgb, var(--figure) 18%, transparent);
+}
+
+.mark[data-size='small'] {
+  width: 22px;
+  height: 22px;
+}
+
+.mark[data-size='large'] {
+  width: 40px;
+  height: 40px;
+}

@@ -22,6 +22,8 @@ import utility from '../../utilities.module.css';
 export interface ChartTooltipProps {
   /** Whether to show the date pill at bottom. Default: true */
   showDatePill?: boolean;
+  /** The box's heading for the moment under the pointer. Default: `Sat 24 Aug`. */
+  formatTitle?: (date: Date) => string;
   /** Whether to show the vertical crosshair line. Default: true */
   showCrosshair?: boolean;
   /** Whether to show dots on the lines. Default: true */
@@ -102,6 +104,7 @@ interface ChartTooltipInnerProps extends ChartTooltipProps {
 
 const ChartTooltipInner = memo(function ChartTooltipInner({
   showDatePill = true,
+  formatTitle,
   showCrosshair = true,
   showDots = true,
   dotVariant = 'dot',
@@ -238,8 +241,9 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
       return barXAccessor(tooltipData.point);
     }
     // For line/area charts, use the date
-    return weekdayDateFmt.format(xAccessor(tooltipData.point));
-  }, [tooltipData, barXAccessor, xAccessor]);
+    const date = xAccessor(tooltipData.point);
+    return formatTitle ? formatTitle(date) : weekdayDateFmt.format(date);
+  }, [tooltipData, barXAccessor, xAccessor, formatTitle]);
 
   const tooltipContent = (
     <>

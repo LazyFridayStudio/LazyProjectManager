@@ -207,6 +207,77 @@ posts and Slack threads it answers (`card_post`), and a rule can reply there.
 - Read-only towards the platforms in every other sense: nothing is read back
   from a post, and nothing a post says changes a card.
 
+## Metrics
+
+One way, inwards. A project's Metrics tab shows how the project is going: its
+own board, measured, and what it has put out there — Steam Workshop items — with
+the history Steam does not keep: Steam shows today's subscribers and nothing
+about yesterday's.
+
+- An item is a `metric` row: the source, the item's id there, and the last
+  figures read. Every reading is also kept as a `metric_reading`, one per item
+  per UTC day, the day's last reading replacing its earlier ones, and as a
+  `metric_sample` at the moment it was taken, kept three days for the ranges
+  shorter than a week (the last 30 minutes to the last day). The figures are a
+  JSON object, so another source is a new `source` value and new figure names,
+  not new columns.
+- The worker reads every item on the same pass as everything else, as often as
+  its project chose: every 30 minutes, hour, 12 hours or day, kept in
+  `project_metric_schedule` and an hour for a project with no row. It claims
+  what is due with `skip locked`, asks Steam about all of a project's items in
+  one request, and writes what it heard. An item Steam stops showing, or a Steam
+  that does not answer, is written on the item and tried again one interval on;
+  the history stays. Choosing another interval moves every item's next read to
+  its last read plus the new one.
+- Readings are not events. The audit trail reads every domain event, and a line
+  per reading per item would bury everything a person did. So the tab asks again
+  every five minutes on its own, and only what people do — track, remove,
+  arrange, set the key, choose the interval — is an event.
+- Steam shows subscribers, favourites and visitors to anybody. Likes, dislikes,
+  comments and awards come with a Steam Web API key, which a project may be
+  given. It is checked with Steam before it is kept, kept encrypted with
+  `APP_SECRET`, and no query, event or log line ever has it.
+- Tracking asks Steam inside the command, before anything is written, so an id
+  it does not know is refused by name rather than becoming a tile that never
+  fills in. Stopping bins the item with every reading, because the history is
+  the part nobody can ask Steam for twice.
+- A board measure is a `metric` too, so it has the same tile, history and bin:
+  open against closed, in progress, longest in progress, closed this week,
+  blocked, overdue. Its `external_id` is the board it covers, or `all`. It is
+  worked out from the cards whenever the tab asks, so it is never out of date,
+  and the worker's reads keep the day's last value for its line. In
+  progress is anything past a board's first list and not closed; how long is
+  read from when the card last left that list, which `board.cardMoved` events
+  already say.
+- The cards behind a board measure — the five it is mostly about — go only to a
+  reader with `card.view`.
+- The Workshop overview is a `metric` too (`steamOverview`, external id `all`),
+  one per project, with nothing of its own to read: the worker skips it, and
+  the tab and its history add up the project's items. Each item counts from
+  its first reading backwards, so one tracked later is not drawn as growth.
+- The layout is the project's, the same for everybody: each `metric` has a
+  cell (`grid_column`, `grid_row`), a `width` (1 to 4 columns) and a `height`
+  (2 to 8 rows of the grid), written by `metrics.arrange`, and a `place`, the
+  order it reads in. Blocks are put anywhere, gaps and all, and never overlap.
+  A new block has no cell until the tab is next arranged: the tab lays it
+  under the others. A screen too narrow for the layout draws it as near as
+  fits and is not used to rearrange it.
+- Dividers, headings, notes and goals are `metric_layout_block` rows, on the
+  same grid with the same cell, size and `place`, and each kind held to its
+  own sizes (a divider one row, up to twelve wide). They measure nothing. A
+  vertical divider is the one block that covers no cell: one column wide and
+  up to forty rows long, its `grid_column` is the column edge it runs down
+  (never 0), and only the server's overlap check knows to leave it out. A
+  goal names a `metric_id`, a figure and a target, and cascades with its metric:
+  it goes to the bin as part of the metric and comes back with it, possibly
+  onto a cell taken since, so the tab pushes the later of two overlapping
+  blocks down. A layout block on its own is deleted, not binned.
+- Viewing is `metric.view`, anybody on the project; tracking, removing,
+  arranging, reading a block again now, the key and the interval are
+  `metric.manage`, a lead's. Reading now goes through the worker's own
+  `readBlocks`, outside any transaction, so it writes a reading or a failure
+  exactly as a pass would.
+
 ## Decisions taken, and what would reopen them
 
 Three things this deliberately does not do. Two of them were settled by building

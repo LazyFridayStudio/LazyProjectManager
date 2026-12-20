@@ -1,0 +1,442 @@
+/*
+ * A tracked item, opened. Wider than a form dialog, because most of it is a
+ * chart and a chart wants the room.
+ */
+.dialog {
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  overflow-y: auto;
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/*
+ * The picture at a thumbnail, so the figures are what the eye lands on, as
+ * tall as the name, the link and the range switch beside it: the heading is
+ * one even block, not a picture with text running on below it.
+ */
+.pictureBox {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 160px;
+  min-height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-tag);
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* Where the numbers come from, as the link there: "Steam Workshop ↗", or the board. */
+.source {
+  align-self: flex-start;
+  font-size: var(--font-size-small);
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.source:hover {
+  text-decoration: underline;
+}
+
+.source:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Where the overview's numbers come from: the items listed under it, so not a link. */
+.sourceNote {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* Reading it again, taking it off the tab, and closing: together in the corner, close last. */
+.headActions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+/*
+ * A choice of a few, as one control in parts: how far back, under the link in
+ * the heading, and one figure or all of them, at the chart's right. Scrolls
+ * sideways on a phone rather than wrapping into two rows.
+ */
+.segmented {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  overflow-x: auto;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-sizing: border-box;
+}
+
+.names > .segmented {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.pickedHead > .segmented {
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+.segment {
+  flex: none;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-hint) var(--motion-ease),
+    color var(--motion-hint) var(--motion-ease);
+}
+
+.segment:hover {
+  color: var(--color-text);
+}
+
+.segment:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
+}
+
+/* Plain grey when picked: the figures own the colours on this panel. */
+.segmentPicked {
+  color: var(--color-text-strong);
+  background: var(--hover-tile);
+}
+
+/* The picked figure and its chart. Its colour is in the mark and the line, not a wash. */
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+/* Wraps on a phone, so the chart switch drops under the key rather than squeezing it to a column. */
+.pickedHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.pickedFigure {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pickedLabel {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  font-weight: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+/* A number and how far it moved, side by side: `35,230 ▲298`. */
+.valueRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+/* The one number on the panel meant to be read from across the room. */
+.pickedValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-display);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text-strong);
+}
+
+/* As tall as the chart it stands in for, so picking a figure does not jump the panel. */
+.waiting {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 220px;
+}
+
+.waitingNote {
+  margin: 0;
+  text-align: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-faint);
+}
+
+/* Which line is which on the combined chart: a short stroke of each, as drawn, and its name. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.legendSwatch {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--figure);
+}
+
+.legendSwatch[data-dashed='true'] {
+  background: repeating-linear-gradient(90deg, var(--figure) 0 5px, transparent 5px 8px);
+}
+
+/* A tile per figure, as many to a row as fit. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 12px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-hint) var(--motion-ease),
+    box-shadow var(--motion-hint) var(--motion-ease);
+}
+
+.figure:hover {
+  border-color: color-mix(in srgb, var(--figure) 50%, var(--color-divider));
+}
+
+.figure:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/*
+ * Outlined in its own colour, and nothing else: filled, every tile picked in
+ * turn washed the panel one colour after another and the numbers sank into it.
+ */
+.figurePicked,
+.figurePicked:hover {
+  border-color: var(--figure);
+  box-shadow: inset 0 0 0 1px var(--figure);
+}
+
+/* On the combined chart's list, but with no line: nought when the range opens has no percentage. */
+.figureLeftOut {
+  opacity: 0.5;
+}
+
+.figureTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.figureLabel {
+  font-size: var(--font-size-small);
+  line-height: 1.2;
+  color: var(--color-text-muted);
+}
+
+.figureValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-text-strong);
+}
+
+.figureLine {
+  width: 100%;
+  height: 30px;
+  margin-top: auto;
+  color: var(--figure);
+}
+
+/* The cards behind a board measure's number, a row each that opens it. */
+.cards {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.cards > li + li {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.cardLink {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 14px;
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--motion-hint) var(--motion-ease);
+}
+
+.cardLink:hover {
+  background: var(--hover-row);
+}
+
+.cardLink:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
+}
+
+.cardKey {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+.cardTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardDays {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* An item the overview adds up: a row like a card's, that opens the item. */
+.itemButton {
+  width: 100%;
+  align-items: center;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Its share of every subscriber the overview counts, as a bar rather than a number. */
+.itemShare {
+  flex: 0 1 96px;
+  height: 6px;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--color-accent), var(--color-accent)) 0 0 / var(--share) 100% no-repeat,
+    var(--color-hairline);
+}
+
+/* When it started and how fresh it is, at the foot, where it is there if wanted. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-faint);
+}
+
+/*
+ * A phone. The thumbnail goes, so the name has the width to be read: the tile
+ * that was pressed to get here showed the picture already.
+ */
+@media (max-width: 560px) {
+  .pictureBox {
+    display: none;
+  }
+}

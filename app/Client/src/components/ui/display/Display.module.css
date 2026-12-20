@@ -44,9 +44,11 @@
 /*
  * Messages shown while a modal dialog is open.
  *
- * Moved to the top, because a dialog's actions are always along its bottom edge
- * and a message over them is a Cancel button nobody can press until it fades —
- * ten seconds, for an error. Which is exactly when somebody wants to press it.
+ * Moved to the top, because a dialog's actions are nearly always along its
+ * bottom edge and a message over them is a Cancel button nobody can press until
+ * it fades — ten seconds, for an error. Which is exactly when somebody wants to
+ * press it. A dialog with its actions at the top says so with
+ * `data-actions="top"`, and its messages stay at the bottom.
  */
 .hostInDialog {
   inset: 20px 20px auto auto;

@@ -52,6 +52,14 @@ export interface LineChartProps {
   yDomainTweenDuration?: number;
   /** Animate y-domain when status or target domain changes. Default: true */
   yDomainTween?: boolean;
+  /**
+   * Fit the y-axis to the data rather than starting it at zero. For a count in
+   * the thousands that moves by tens a day, where a zero floor draws a flat
+   * line. Default: false
+   */
+  yFitsData?: boolean;
+  /** How each moment is labelled on the axis: `10:30 am` for a chart of hours. Default: `24 Aug`. */
+  formatDateLabel?: (date: Date) => string;
   /** Visible x-domain for brush zoom. */
   xDomain?: [Date, Date];
   /** Full dataset length for x-scale padding when `xDomain` is set. */
@@ -147,6 +155,8 @@ interface ChartInnerProps {
   loadingLabel?: string;
   yDomainTweenDuration: number;
   yDomainTween: boolean;
+  yFitsData?: boolean;
+  formatDateLabel?: (date: Date) => string;
   xDomain?: [Date, Date];
   xDomainSlotCount?: number;
   tweenYDomainOnXDomainChange?: boolean;
@@ -169,6 +179,8 @@ function ChartInner({
   loadingLabel,
   yDomainTweenDuration,
   yDomainTween,
+  yFitsData,
+  formatDateLabel,
   xDomain,
   xDomainSlotCount,
   tweenYDomainOnXDomainChange,
@@ -187,6 +199,7 @@ function ChartInner({
       containerRef={containerRef}
       data={data}
       enterTransition={enterTransition}
+      formatDateLabel={formatDateLabel}
       height={height}
       lines={lines}
       loadingLabel={loadingLabel}
@@ -200,6 +213,7 @@ function ChartInner({
       xDomainSlotCount={xDomainSlotCount}
       yDomainTween={yDomainTween}
       yDomainTweenDuration={yDomainTweenDuration}
+      yFitsData={yFitsData}
     >
       {children}
     </TimeSeriesChartInner>
@@ -220,6 +234,8 @@ export function LineChart({
   loadingLabel,
   yDomainTweenDuration = DEFAULT_Y_DOMAIN_TWEEN_MS,
   yDomainTween = true,
+  yFitsData = false,
+  formatDateLabel,
   xDomain,
   xDomainSlotCount,
   tweenYDomainOnXDomainChange = false,
@@ -265,6 +281,7 @@ export function LineChart({
             containerRef={containerRef}
             data={data}
             enterTransition={enterTransition}
+            formatDateLabel={formatDateLabel}
             height={height}
             loadingLabel={loadingLabel}
             margin={margin}
@@ -277,6 +294,7 @@ export function LineChart({
             xDomainSlotCount={xDomainSlotCount}
             yDomainTween={yDomainTween}
             yDomainTweenDuration={yDomainTweenDuration}
+            yFitsData={yFitsData}
           >
             {children}
           </ChartInner>

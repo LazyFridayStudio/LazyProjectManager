@@ -12,11 +12,16 @@ const PROJECT_ID = '018f0000-0000-7000-8000-0000000000p0'.replace('p0', 'a0');
 
 describe('GIVEN an event that has just been recorded', () => {
   describe('WHEN it is about a card', () => {
-    it('THEN the board, that card and the sidebar count all go stale', () => {
-      // A card's chip is on the board, its detail is in its own cache, and the
-      // sidebar counts the open ones.
+    it('THEN the board, that card, the sidebar count and the Metrics tab all go stale', () => {
+      // A card's chip is on the board, its detail is in its own cache, the
+      // sidebar counts the open ones, and the Metrics tab measures the board.
       for (const name of ['board.cardCreated', 'board.cardMoved', 'board.subtaskAdded']) {
-        expect([...getScopesForEvent(name)].sort()).toEqual(['board', 'card', 'projects']);
+        expect([...getScopesForEvent(name)].sort()).toEqual([
+          'board',
+          'card',
+          'metrics',
+          'projects',
+        ]);
       }
     });
   });
@@ -38,6 +43,14 @@ describe('GIVEN an event that has just been recorded', () => {
         'assets.templateApplied',
       ]) {
         expect([...getScopesForEvent(name)].sort()).toEqual(['asset', 'assets']);
+      }
+    });
+  });
+
+  describe('WHEN it is about what the Metrics tab tracks', () => {
+    it('THEN only the Metrics tab goes stale, which is the only screen that draws it', () => {
+      for (const name of ['metrics.tracked', 'metrics.removed', 'metrics.steamKeySet']) {
+        expect([...getScopesForEvent(name)]).toEqual(['metrics']);
       }
     });
   });
@@ -77,7 +90,12 @@ describe('GIVEN an event that has just been recorded', () => {
     });
 
     it('THEN a card being finished stales what a move does', () => {
-      expect([...getScopesForEvent('board.cardFinished')]).toEqual(['board', 'card', 'projects']);
+      expect([...getScopesForEvent('board.cardFinished')]).toEqual([
+        'board',
+        'card',
+        'projects',
+        'metrics',
+      ]);
     });
   });
 
@@ -88,8 +106,8 @@ describe('GIVEN an event that has just been recorded', () => {
   });
 
   describe('WHEN it is about a board', () => {
-    it('THEN the board and any open card go stale, because the card names its board', () => {
-      expect([...getScopesForEvent('board.boardUpdated')]).toEqual(['board', 'card']);
+    it('THEN the board, any open card and the Metrics tab go stale, as each names the board', () => {
+      expect([...getScopesForEvent('board.boardUpdated')]).toEqual(['board', 'card', 'metrics']);
     });
   });
 
@@ -99,6 +117,7 @@ describe('GIVEN an event that has just been recorded', () => {
         'board',
         'card',
         'projects',
+        'metrics',
       ]);
     });
   });

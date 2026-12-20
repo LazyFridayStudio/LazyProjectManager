@@ -478,6 +478,167 @@ message:
 and, when the last part is finished, that all of them are. Do not post in the
 thread yourself to say a card is done: finishing the card is what says it.
 
+## Metrics: how what a project put out there is doing
+
+A project's Metrics tab measures its own board and tracks its Steam Workshop
+items. One reading a day is kept for each, and every reading of the last three
+days, so the history starts the day it is added: Steam keeps none, and the
+board's past is not worked out backwards.
+
+A board measure is added with **`metric.manage`** — leads and owners. `measure`
+is one of `boardOpenClosed`, `boardInProgress`, `boardLongestInProgress`,
+`boardClosedThisWeek`, `boardBlocked` or `boardOverdue`, and `boardId` is one
+board or `null` for every board in the project:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","measure":"boardLongestInProgress","boardId":null}' \
+  "$LPM_URL/api/c/metrics.addBoardMeasure"
+```
+
+The same measure of the same board twice is the first one again. A board not in
+the project, or archived, is a 404. In progress means past the board's first
+list and not closed; its days count from when the card last left that list.
+
+Tracking takes links or ids, up to fifty at a time, and is
+**`metric.manage`** — leads and owners:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>",
+       "items":["https://steamcommunity.com/sharedfiles/filedetails/?id=3826865706","3832843406"]}' \
+  "$LPM_URL/api/c/metrics.track"
+```
+
+Every item is checked with Steam before anything is kept. One Steam does not
+show is a 422 on `items` naming it, and none of them is tracked; text that is
+not a link or an id is a 422 on `items.<n>`. An item already tracked is skipped.
+
+The Workshop overview adds up every item the project tracks. There is one per
+project, added with `metrics.addOverview` (`{ "projectId": "<id>" }`,
+`metric.manage`); adding it again is the first one again. Its `source` is
+`steamOverview`, its `scope` says how many items it adds up (`12 items`), its
+`url` is `null`, and its figures, line and history are the items' added
+together. Each item counts from its first reading backwards, so tracking another
+one is not drawn as growth. Steam is never asked about the overview itself.
+
+The tab is a grid, laid out once for the whole project. Each block sits at a
+`column` and a `row`, counted from 0, and covers `width` columns and `height`
+rows. Blocks can leave gaps between them but never overlap. `metrics.list`
+gives the blocks in reading order (across each row, top to bottom). A block
+that hasn't been placed yet, such as a new one, has `column` and `row` of
+`null`; the tab lays it under the placed blocks, in the first gap it fits.
+
+Besides what it measures, a tab can hold five kinds of layout block, in
+`layoutBlocks`:
+
+| Kind              | What it is                                     | Width | Height | Starts as |
+| ----------------- | ---------------------------------------------- | ----- | ------ | --------- |
+| `divider`         | A dashed line, its `text` a label at the start | 1–12  | 1      | 4 × 1     |
+| `verticalDivider` | A dashed line down the gap between columns     | 1     | 1–40   | 1 × 4     |
+| `heading`         | A section title; `text` is required            | 1–12  | 1–2    | 2 × 1     |
+| `note`            | A few lines of `text` (500 characters at most) | 1–6   | 1–8    | 1 × 2     |
+| `goal`            | One figure of one block against a `target`     | 1–4   | 1–8    | 1 × 2     |
+
+A `verticalDivider` covers no cell. Its `column` (1–11) is the column whose
+left edge it runs down, so it sits beside whatever is in that cell and the
+cell to its left, and both keep their full width. Its `text` must be empty.
+
+A measure is 1–4 by 2–8 and starts 1 × 4. All of them are `metric.manage`.
+`metrics.addLayoutBlock` takes `{ projectId, kind, text, width?, goal? }`;
+`width` is clamped to what the kind may be. A goal must have
+`goal: { metricId, figure, target }` and nothing else may; a goal aimed at a
+block not on this project's tab is a 404. `metrics.editLayoutBlock` takes
+`{ blockId, text, goal? }` and keeps the kind, cell and size.
+`metrics.removeLayoutBlock` takes `{ blockId }` and deletes it outright: a
+layout block is not binned. A goal goes with the block it aims at, to the bin
+and back.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","kind":"goal","text":"",
+       "goal":{"metricId":"<id>","figure":"subscribers","target":30000}}' \
+  "$LPM_URL/api/c/metrics.addLayoutBlock"
+```
+
+`metrics.arrange` (`metric.manage`) sets every block's cell and size, measures
+and layout blocks alike, by `blockId`. A block left out loses its cell and is
+laid at the foot of the tab. An id not in the project is a 404. The same id
+twice, a size its kind may not be, a block past column 12 (`column + width` over
+12), two blocks covering the same cell, or a vertical divider in column 0 is a
+422:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>",
+       "blocks":[{"blockId":"<metric id>","column":0,"row":0,"width":2,"height":4},
+                 {"blockId":"<divider id>","column":0,"row":4,"width":12,"height":1}]}' \
+  "$LPM_URL/api/c/metrics.arrange"
+```
+
+```bash
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/metrics.list?slug=<project slug>" | jq '.data'
+# { project, canManage, steamKey: { setAt, setBy } | null, readEveryMinutes,
+#   boards: [{ id, name }],
+#   metrics: [{ id, source, externalId, title, pictureUrl, url, boardId, scope,
+#               cards: [{ id, key, title, days }], trackedAt, readAt,
+#               lastFailure: { at, reason } | null, figures, trend: [{ day, value }],
+#               weekChange, monthChange, column, row, width, height }],  — in reading order
+#   layoutBlocks: [{ id, kind, text, goal: { metricId, figure, target } | null,
+#                    column, row, width, height }] }  — in reading order
+
+curl -s -H "Authorization: Bearer $LPM_KEY" \
+  "$LPM_URL/api/q/metrics.history?metricId=<id>" | jq '.data'
+# { metricId,
+#   readings: [{ day: "2026-12-19", figures: { subscribers, … } }, …],  — a day each, oldest first
+#   samples: [{ at: "2026-12-20T10:30:00.000Z", figures: { … } }, …] }  — every reading, last 3 days
+
+-d '{"commandId":"<uuid>","metricId":"<id>"}'  → /api/c/metrics.remove  # to the bin, readings and all
+-d '{"commandId":"<uuid>","metricId":"<id>"}'  → /api/c/metrics.readNow  # read it again now
+```
+
+`metrics.readNow` (`metric.manage`) reads a block there and then instead of
+waiting for its turn: a Workshop item asks Steam, the overview asks Steam about
+every item it adds up (in one request), and a board measure is counted again.
+When Steam doesn't answer, it is a 422 whose message is Steam's reason, and the
+block's `lastFailure` says the same.
+
+`figures` holds `subscribers`, `lifetimeSubscribers`, `favourites`,
+`lifetimeFavourites` and `visitors` for any item, and `likes`, `dislikes`,
+`comments` and `awards` only once the project has a Steam key. A figure that was
+never read is absent, not nought. `weekChange` and `monthChange` are
+`{ change, since, isWholeWindow }` — the latest reading less the first one in
+the window, with `isWholeWindow` false while the item has less history than
+that — or `null` with fewer than two days. `trend` is the headline figure's line
+for the last thirty days: subscribers for an item.
+
+A board measure's `figures` are worked out when it is asked for: `openCards`
+and `closedCards`, `cardsInProgress`, `daysInProgress` (the longest),
+`closedThisWeek`, `blockedCards` or `overdueCards`. Its `url` is `null`,
+`scope` is the board's name or `All boards`, and `cards` names up to five cards
+behind the number, the one it is about first, with `days` in progress, late or
+since closing (`null` for blocked). `cards` is empty for a reader without
+`card.view`.
+
+The key is a Steam Web API key from steamcommunity.com/dev/apikey, set with
+`metrics.setSteamKey` (`"key": null` removes it). Steam is asked about it first,
+and one it refuses is a 422 on `key`. **Nothing ever returns it** — `steamKey`
+says only that there is one, who set it and when. Reading the tab is
+`metric.view`, which everybody on the project has.
+
+Steam is read every hour unless the project chose otherwise. `readEveryMinutes`
+says which, and `metrics.setReadInterval` changes it to `30`, `60`, `720` or
+`1440` (any other number is a 422 on `minutes`). Every item's next read moves to
+its last read plus the new interval. Board measures are counted whenever they
+are asked for, so the interval is only Steam's.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $LPM_KEY" -H 'content-type: application/json' \
+  -d '{"commandId":"<a fresh uuid>","projectId":"<id>","minutes":720}' \
+  "$LPM_URL/api/c/metrics.setReadInterval"
+```
+
 ## Finding a card by what it says
 
 `board.view` and `board.taskList` take `search`, the same box the Tasks screen

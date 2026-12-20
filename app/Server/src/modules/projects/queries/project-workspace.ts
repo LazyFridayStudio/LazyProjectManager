@@ -51,6 +51,7 @@ const SECTION_ACTIONS: readonly {
   { id: 'board', action: 'board.viewList' },
   { id: 'timeline', action: 'timeline.view' },
   { id: 'builds', action: 'release.view' },
+  { id: 'metrics', action: 'metric.view' },
   { id: 'budget', action: 'budget.view' },
   { id: 'docs', action: 'doc.view' },
   { id: 'settings', action: 'project.update' },

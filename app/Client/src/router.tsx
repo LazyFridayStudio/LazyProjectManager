@@ -3,6 +3,7 @@ import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/re
 import { AssetLibraryScreen } from './components/assets/AssetLibraryScreen.js';
 import { BudgetScreen } from './components/budget/BudgetScreen.js';
 import { BuildsScreen } from './components/releases/BuildsScreen.js';
+import { MetricsScreen } from './components/metrics/MetricsScreen.js';
 import { PermissionsScreen } from './components/permissions/PermissionsScreen.js';
 import { DesignDocScreen } from './components/docs/DesignDocScreen.js';
 import { DashboardScreen } from './components/dashboard/DashboardScreen.js';
@@ -182,6 +183,19 @@ const buildsRoute = createRoute({
   component: BuildsRoute,
 });
 
+/*
+ * `?metric=` opens one tracked item on arrival, the way `?asset=` opens an
+ * asset: a figure on the dashboard leads here with the item it was of, and the
+ * tab clears it once it has been obeyed.
+ */
+const metricsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$slug/metrics',
+  component: MetricsRoute,
+  validateSearch: (search: Record<string, unknown>): { metric?: string } =>
+    typeof search.metric === 'string' ? { metric: search.metric } : {},
+});
+
 const budgetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$slug/budget',
@@ -263,6 +277,17 @@ function BuildsRoute(): React.JSX.Element {
   return <BuildsScreen slug={slug} />;
 }
 
+function MetricsRoute(): React.JSX.Element {
+  const { slug } = metricsRoute.useParams();
+  const isOff = useSectionIsOff(slug, 'metrics');
+
+  if (isOff) {
+    return <SectionNotUsed slug={slug} section="metrics" />;
+  }
+
+  return <MetricsScreen slug={slug} />;
+}
+
 function BudgetRoute(): React.JSX.Element {
   const { slug } = budgetRoute.useParams();
   const isOff = useSectionIsOff(slug, 'budget');
@@ -306,6 +331,7 @@ export const router = createRouter({
     assetLibraryRoute,
     timelineRoute,
     buildsRoute,
+    metricsRoute,
     budgetRoute,
     designDocRoute,
     projectSettingsRoute,

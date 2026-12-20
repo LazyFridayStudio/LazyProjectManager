@@ -1,0 +1,118 @@
+/* One part of the catalogue: Board, Steam Workshop, Layout. */
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+/* `legend` will not sit in a grid cell, so it is floated into the first one. */
+.legend {
+  float: left;
+  grid-column: 1;
+  margin: 0;
+  padding: 0;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.aside {
+  grid-column: 2;
+  min-width: 180px;
+}
+
+.choices {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+/* One thing to pick: a small tile, its mark and box across the top, its name and a word under them. */
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-hint) var(--motion-ease),
+    background var(--motion-hint) var(--motion-ease);
+}
+
+.choice:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-divider));
+}
+
+.choice:has(.choiceBox:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.choice:has(.choiceBox:checked:enabled) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+}
+
+.choice:has(.choiceBox:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.choice:has(.choiceBox:disabled):hover {
+  border-color: var(--color-divider);
+}
+
+.choiceTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.choiceBox {
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.choiceName {
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-strong);
+}
+
+.choiceNote {
+  overflow: hidden;
+  font-size: var(--font-size-micro);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-faint);
+}
+
+/* What the picked choices still need said, under the grid, set apart from it. */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

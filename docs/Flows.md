@@ -472,3 +472,138 @@ webhook until a message goes through.
 > `modules/webhooks/webhook-client.ts`, `domain/webhooks/card-happening.ts`,
 > `domain/webhooks/webhook-answer.ts`, `@lpm/shared` `webhooks/webhook-message.ts`,
 > `worker/run-outbox-loop.ts`
+
+---
+
+## A tracked item is read on its project's clock
+
+What fills in the Metrics tab: the figures Steam shows today, and a history of
+them that Steam does not keep. A project reads every hour until a lead chooses
+every 30 minutes, 12 hours or day in its settings (`metrics.setReadInterval`);
+"due again" below is one of those.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as API
+    participant S as Steam
+    participant DB as Postgres
+    participant W as Worker
+
+    B->>A: metrics.track — links or ids, pasted
+    A->>S: every id, in one request (the keyed endpoint if the project has a key)
+    alt an id Steam does not show
+        A-->>B: 422 on items, naming it — nothing kept
+    else every one shown
+        rect rgb(120, 120, 120)
+            note over A,DB: The command's one transaction
+            A->>DB: a metric per new item, its first reading,<br/>due again one interval on
+            A->>DB: append metrics.tracked
+        end
+    end
+
+    note over W: On the worker's pass
+    W->>DB: claim what is due — next_read_at moved on ten minutes,<br/>for update skip locked, archived projects left out
+    W->>DB: the project's Steam key, decrypted
+    W->>S: one request per project
+    alt answered
+        W->>DB: the item's figures, today's reading<br/>(replacing an earlier one today) and a sample of this one,<br/>samples over three days old dropped; due one interval on
+    else an item missing from the answer
+        W->>DB: why, on that item; its figures and history stay
+    else Steam down, or the key refused
+        W->>DB: why, on every item of the project; due one interval on
+    end
+
+    B->>A: metrics.list, every five minutes while it is open
+```
+
+**Readings are not events.** The audit trail reads every domain event, and an
+item read every half hour would put a line in it every half hour. So the tab asks
+again on its own clock, and only what a person does — track, stop, set or remove
+the key, choose the interval — is an event and a realtime invalidation.
+
+**A day keeps its last word.** Readings are one per item per UTC day; a second
+reading the same day replaces the first. A day the worker was down is a day
+with no reading, and the line on the tab skips it rather than inventing one.
+Every reading is also kept as it was taken, for three days, so an opened block
+can show the last 30 minutes, hour, 12 hours or day; a project read less often
+than a range is not offered it, as it would hold one reading.
+
+**The change is said over what there is.** "+2,416 in 7 days" is the latest
+reading less the first one inside the window. An item tracked four days ago says
+"since" the day it started instead of claiming a week it has not got.
+
+**Asked once per project.** A key is per project, so every item of a project is
+one request to Steam (a hundred ids at a time), with that project's key or
+without. A project Steam refuses is written on its own items and does not stop
+the ones behind it.
+
+**A failure is said in the corner.** A block whose last reading failed keeps a
+small amber mark, with the reason on hover. The reason itself is said as a
+warning in the bottom-right corner, once when the tab shows it and once when
+the block is opened, so the figures never move to make room for it.
+
+**A lead can read one now.** The refresh beside the bin on an opened block asks
+Steam there and then, rather than waiting for the project's interval. The
+overview's refresh asks about every item it adds up; a board measure's counts
+it again. If Steam doesn't answer, that is said in the corner and written on
+the block, as after any pass.
+
+**The key decides what is asked, and is never said.** With one, the keyed
+endpoint adds likes, dislikes, comments and awards. Setting or removing it makes
+every item due at once, so the tab shows the difference within a pass. It is
+checked with Steam before it is kept, kept encrypted with `APP_SECRET`, and the
+address it travels in is never written to an error or a log.
+
+**Stopping bins the history.** An item taken off the tab goes to the bin with
+every reading it had, because those are the one part nobody can ask Steam for
+again. Put back, it is read on the next pass and its line carries on.
+
+**A board measure is read off the cards.** It is a metric like an item, so it
+has the same tile, line and bin, but nothing outside is asked: `metrics.list`
+works it out from the board every time, and the worker's pass keeps the day's
+last value as its reading. A board archived under one stops being measured and
+says so on its tile; its history stays.
+
+**The overview is added up, not read.** It is a block of its own, one per
+project, but Steam is never asked about it and the worker skips it.
+`metrics.list` and `metrics.history` add up the project's items as they are
+asked: each figure on each day is the sum of every item's last reading at or
+before it, and an item with no reading yet counts its first one, so tracking
+another item moves the whole line rather than drawing a jump in it.
+
+**The tab is laid out once, for everybody.** Each block has a cell and a size
+on the grid. A block dragged lands in the cell under it, and any block it lands
+on is pushed down out of its way; nothing is pulled up into the room it left,
+so a gap stays where it was left. Moving or stretching one sends the whole
+layout as `metrics.arrange`; the tab shows it at once, and keeps it until the
+list it asks for next says the same. A block not yet given a cell is laid under
+the others in the first gap it fits, which is how a tab nobody has arranged is
+drawn.
+
+**Dividers, headings, notes and goals lay it out.** They come from the same Add
+dialog as everything else, a catalogue of what the tab can hold: Board, Steam
+Workshop, Layout. Several can be picked at once, and what each still needs (the
+links, a heading's words, what a goal aims at) is asked under the grid. They
+are placed, moved and stretched like any block, as far as their kind may be. A
+goal reads its figure off its block's summary in `metrics.list`, so it is as
+fresh as the tile beside it; a figure to keep down, like blocked cards, is met
+at its target or under. Pressing one opens it to change for a lead, and opens
+the block a goal aims at for anybody else.
+
+**A vertical divider runs between columns.** It is drawn in the gap between two
+columns rather than in a cell, so the blocks either side keep their full width
+and nothing pushes it. It is dragged from one column edge to another and
+lengthened from its foot. A screen too narrow for the layout leaves it out.
+
+> `modules/metrics/commands/track-metrics.ts`,
+> `modules/metrics/commands/add-board-measure.ts`, `modules/metrics/board/measure-board.ts`,
+> `modules/metrics/commands/add-overview.ts`, `modules/metrics/commands/arrange-metrics.ts`,
+> `modules/metrics/commands/add-layout-block.ts`, `@lpm/shared` `metrics/layout-blocks.ts`,
+> `@lpm/shared` `metrics/metric-blocks.ts`,
+> `modules/metrics/commands/set-steam-key.ts`,
+> `modules/metrics/reading/read-due-metrics.ts`, `modules/metrics/commands/read-metric-now.ts`,
+> `modules/metrics/record-reading.ts`, `modules/metrics/steam-client.ts`,
+> `domain/metrics/workshop-answer.ts`, `@lpm/shared` `metrics/metric-history.ts`,
+> `worker/run-outbox-loop.ts`

@@ -69,6 +69,14 @@ import * as aProjectHasManyBoards from './0066-a-project-has-many-boards.js';
 import * as anAssetCanBeCommentedOn from './0067-an-asset-can-be-commented-on.js';
 import * as aProjectNamesItsOwnCardTypes from './0068-a-project-names-its-own-card-types.js';
 import * as aProjectTellsWebhooksAboutItsCards from './0069-a-project-tells-webhooks-about-its-cards.js';
+import * as aProjectTracksMetrics from './0070-a-project-tracks-metrics.js';
+import * as aMetricCanMeasureTheBoard from './0071-a-metric-can-measure-the-board.js';
+import * as aProjectChoosesHowOftenMetricsAreRead from './0072-a-project-chooses-how-often-metrics-are-read.js';
+import * as everyReadingIsKeptForAFewDays from './0073-every-reading-is-kept-for-a-few-days.js';
+import * as metricsSitOnAGrid from './0074-metrics-sit-on-a-grid.js';
+import * as aBlockSitsWhereItIsPut from './0075-a-block-sits-where-it-is-put.js';
+import * as aTabLaysItsMetricsOut from './0076-a-tab-lays-its-metrics-out.js';
+import * as aDividerRunsBetweenColumns from './0077-a-divider-runs-between-columns.js';
 
 /**
  * Migrations are registered here by hand rather than discovered from disk.
@@ -148,6 +156,14 @@ const migrationsByName: Readonly<Record<string, Migration>> = {
   '0067-an-asset-can-be-commented-on': anAssetCanBeCommentedOn,
   '0068-a-project-names-its-own-card-types': aProjectNamesItsOwnCardTypes,
   '0069-a-project-tells-webhooks-about-its-cards': aProjectTellsWebhooksAboutItsCards,
+  '0070-a-project-tracks-metrics': aProjectTracksMetrics,
+  '0071-a-metric-can-measure-the-board': aMetricCanMeasureTheBoard,
+  '0072-a-project-chooses-how-often-metrics-are-read': aProjectChoosesHowOftenMetricsAreRead,
+  '0073-every-reading-is-kept-for-a-few-days': everyReadingIsKeptForAFewDays,
+  '0074-metrics-sit-on-a-grid': metricsSitOnAGrid,
+  '0075-a-block-sits-where-it-is-put': aBlockSitsWhereItIsPut,
+  '0076-a-tab-lays-its-metrics-out': aTabLaysItsMetricsOut,
+  '0077-a-divider-runs-between-columns': aDividerRunsBetweenColumns,
 };
 
 export const migrationProvider: MigrationProvider = {

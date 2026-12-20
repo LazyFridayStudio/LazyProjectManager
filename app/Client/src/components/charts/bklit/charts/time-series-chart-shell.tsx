@@ -26,6 +26,11 @@ import {
 import { ChartProvider, type LineConfig, type Margin } from './chart-context.js';
 import { isGradientDefComponent, isPatternDefComponent } from './chart-defs.js';
 import { shortDateFmt } from './chart-formatters.js';
+
+/** `24 Aug`: the label a day gets when the chart is not told otherwise. */
+function formatShortDate(date: Date): string {
+  return shortDateFmt.format(date);
+}
 import {
   type ChartPhase,
   type ChartStatus,
@@ -99,12 +104,21 @@ function resolveTimeSeriesYDomain(
   data: Record<string, unknown>[],
   dataKeys: string[],
   yScaleDomainMax: number | undefined,
+  yFitsData = false,
 ): [number, number] {
   if (yScaleDomainMax != null && yScaleDomainMax > 0) {
     return [0, yScaleDomainMax * 1.1];
   }
 
   const { minValue, maxValue } = collectNumericExtents(data, dataKeys);
+
+  if (yFitsData) {
+    // A tenth of the span either side, and never below zero for a count. A
+    // flat series gets a band of its own size, so it sits in the middle.
+    const padding = (maxValue - minValue) * 0.1 || Math.abs(maxValue) * 0.05 || 1;
+    const floor = minValue >= 0 ? Math.max(0, minValue - padding) : minValue - padding;
+    return [floor, maxValue + padding];
+  }
 
   if (minValue >= 0) {
     const top = maxValue <= 0 ? 100 : maxValue * 1.1;
@@ -152,6 +166,10 @@ export interface TimeSeriesChartInnerProps {
   composedStackGap?: number;
   /** When set, drives the y-axis max instead of scanning `lines` (e.g. stacked bar totals). */
   yScaleDomainMax?: number;
+  /** Fit the y-axis to the data rather than starting it at zero. Default: false */
+  yFitsData?: boolean;
+  /** How each moment is labelled on the axis and the ticker. Default: `24 Aug`. */
+  formatDateLabel?: (date: Date) => string;
   /** Loading vs ready — drives chart phase until transition orchestration lands. */
   chartStatus?: ChartStatus;
   loadingLabel?: string;
@@ -197,6 +215,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   composedStackOffsets,
   composedStackGap,
   yScaleDomainMax,
+  yFitsData = false,
+  formatDateLabel = formatShortDate,
   chartStatus = DEFAULT_CHART_STATUS,
   loadingLabel,
   yDomainTween = true,
@@ -217,9 +237,9 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly = axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
       const domainMax = usesDefaultOnly && yScaleDomainMax != null ? yScaleDomainMax : undefined;
-      return resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax);
+      return resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax, yFitsData);
     },
-    [lines, yScaleDomainMax],
+    [lines, yScaleDomainMax, yFitsData],
   );
 
   const skeletonData = useMemo(() => {
@@ -375,8 +395,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   );
 
   const dateLabels = useMemo(
-    () => visiblePlotData.map((d) => shortDateFmt.format(xAccessor(d))),
-    [visiblePlotData, xAccessor],
+    () => visiblePlotData.map((d) => formatDateLabel(xAccessor(d))),
+    [visiblePlotData, xAccessor, formatDateLabel],
   );
 
   const canInteract = isLoaded && isChartInteractionPhase(chartPhase);

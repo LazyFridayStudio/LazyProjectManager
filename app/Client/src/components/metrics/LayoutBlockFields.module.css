@@ -1,0 +1,51 @@
+/* A field's look, for a box: the UI kit's Field is a single line. */
+.textField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.textLabel {
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-label);
+}
+
+.textBox {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  resize: vertical;
+  font-family: var(--font-body);
+  font-size: var(--font-size-small);
+  line-height: var(--font-line-height-base);
+  color: var(--color-text);
+  background: var(--color-control);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-panel);
+}
+
+.textBox:hover {
+  border-color: var(--color-control-border-hover);
+}
+
+.textBox:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Block, figure and target on one row while they fit, the target narrowest. */
+.goalFields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+@media (max-width: 560px) {
+  .goalFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

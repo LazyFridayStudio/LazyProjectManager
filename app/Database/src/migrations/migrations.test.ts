@@ -220,6 +220,14 @@ describe('GIVEN the migration set', () => {
         '0067-an-asset-can-be-commented-on',
         '0068-a-project-names-its-own-card-types',
         '0069-a-project-tells-webhooks-about-its-cards',
+        '0070-a-project-tracks-metrics',
+        '0071-a-metric-can-measure-the-board',
+        '0072-a-project-chooses-how-often-metrics-are-read',
+        '0073-every-reading-is-kept-for-a-few-days',
+        '0074-metrics-sit-on-a-grid',
+        '0075-a-block-sits-where-it-is-put',
+        '0076-a-tab-lays-its-metrics-out',
+        '0077-a-divider-runs-between-columns',
       ]);
       expect(provided).toEqual(names);
     });
@@ -300,6 +308,14 @@ describe('GIVEN the migration set', () => {
         '0067-an-asset-can-be-commented-on',
         '0068-a-project-names-its-own-card-types',
         '0069-a-project-tells-webhooks-about-its-cards',
+        '0070-a-project-tracks-metrics',
+        '0071-a-metric-can-measure-the-board',
+        '0072-a-project-chooses-how-often-metrics-are-read',
+        '0073-every-reading-is-kept-for-a-few-days',
+        '0074-metrics-sit-on-a-grid',
+        '0075-a-block-sits-where-it-is-put',
+        '0076-a-tab-lays-its-metrics-out',
+        '0077-a-divider-runs-between-columns',
       ]);
     });
   });
@@ -363,6 +379,11 @@ describe('GIVEN the migration set', () => {
           'webhook',
           'webhook_rule',
           'webhook_delivery',
+          'metric',
+          'metric_reading',
+          'metric_sample',
+          'project_steam_key',
+          'project_metric_schedule',
         ]),
       );
     });
@@ -544,6 +565,139 @@ describe('GIVEN the migration set', () => {
       });
     });
 
+    it('THEN a project tracks an item once, and keeps one reading of it a day', async () => {
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into account (id, name, slug) values (${ACCOUNT}, 'Mods', 'mods')
+        `.execute(database);
+        await sql`
+          insert into project (id, account_id, name, code, slug)
+          values (${PROJECT}, ${ACCOUNT}, 'Mods', 'MODS', 'mods')
+        `.execute(database);
+
+        const track = (source: string) =>
+          sql<{ id: string }>`
+            insert into metric (account_id, project_id, source, external_id, title)
+            values (${ACCOUNT}, ${PROJECT}, ${source}, '3826865706', 'Main Bar')
+            returning id
+          `.execute(database);
+        await expect(track('itchIo')).rejects.toThrow(/check/);
+        const metric = await track('steamWorkshop');
+        await expect(track('steamWorkshop')).rejects.toThrow(/metric_tracked_once/);
+        // The board's measures are sources too, kept once each per board the same way.
+        await track('boardOpenClosed');
+        await expect(track('boardOpenClosed')).rejects.toThrow(/metric_tracked_once/);
+        // And the overview, which adds the items up.
+        await track('steamOverview');
+
+        // Each block covers one to four columns of the grid, and two to eight rows.
+        const size = (width: number, height: number) =>
+          sql`
+            update metric set width = ${width}, height = ${height}
+            where id = ${metric.rows[0]?.id}
+          `.execute(database);
+        await size(4, 8);
+        await expect(size(5, 4)).rejects.toThrow(/check/);
+        await expect(size(1, 1)).rejects.toThrow(/check/);
+
+        // And sits where it was put: a column and a row both, or neither, on a
+        // grid no wider than twelve columns.
+        const put = (column: number | null, row: number | null) =>
+          sql`
+            update metric set grid_column = ${column}, grid_row = ${row}
+            where id = ${metric.rows[0]?.id}
+          `.execute(database);
+        await put(8, 30);
+        await put(null, null);
+        await expect(put(9, 0)).rejects.toThrow(/metric_on_the_grid/);
+        await expect(put(2, null)).rejects.toThrow(/metric_on_the_grid/);
+        await expect(put(0, 1000)).rejects.toThrow(/check/);
+
+        // Dividers, headings, notes and goals sit among them. Only a goal aims
+        // at a figure of a block, and it goes when its block does.
+        const lay = (kind: string, goal: string | null) =>
+          sql`
+            insert into metric_layout_block (account_id, project_id, kind, metric_id, figure, target)
+            values (${ACCOUNT}, ${PROJECT}, ${kind}, ${goal}, ${goal === null ? null : 'subscribers'},
+                    ${goal === null ? null : 50_000})
+          `.execute(database);
+        await lay('divider', null);
+        await lay('goal', metric.rows[0]?.id ?? null);
+        await expect(lay('chart', null)).rejects.toThrow(/check/);
+        await expect(lay('goal', null)).rejects.toThrow(/metric_layout_block_goal/);
+        await expect(lay('note', metric.rows[0]?.id ?? null)).rejects.toThrow(
+          /metric_layout_block_goal/,
+        );
+        await expect(
+          sql`
+            update metric_layout_block set width = 13 where kind = 'divider'
+          `.execute(database),
+        ).rejects.toThrow(/check/);
+
+        // A vertical divider runs down a column's edge, one wide, and only it
+        // may be longer than eight rows.
+        await lay('verticalDivider', null);
+        await sql`
+          update metric_layout_block set height = 30 where kind = 'verticalDivider'
+        `.execute(database);
+        await expect(
+          sql`
+            update metric_layout_block set height = 30 where kind = 'divider'
+          `.execute(database),
+        ).rejects.toThrow(/metric_layout_block_height_check/);
+        await expect(
+          sql`
+            update metric_layout_block set width = 2 where kind = 'verticalDivider'
+          `.execute(database),
+        ).rejects.toThrow(/metric_layout_block_vertical/);
+
+        const read = (day: string) =>
+          sql`
+            insert into metric_reading (metric_id, day, figures, read_at)
+            values (${metric.rows[0]?.id}, ${day}, '{"subscribers": 1}'::jsonb, now())
+          `.execute(database);
+        await read('2026-12-19');
+        await read('2026-12-20');
+        await expect(read('2026-12-20')).rejects.toThrow(/metric_reading_one_a_day/);
+
+        // Every reading is kept as well, once a moment.
+        const sample = (moment: string) =>
+          sql`
+            insert into metric_sample (metric_id, read_at, figures)
+            values (${metric.rows[0]?.id}, ${moment}, '{"subscribers": 1}'::jsonb)
+          `.execute(database);
+        await sample('2026-12-20T10:00:00Z');
+        await sample('2026-12-20T10:30:00Z');
+        await expect(sample('2026-12-20T10:30:00Z')).rejects.toThrow(/metric_sample_one_a_moment/);
+
+        await sql`
+          insert into project_steam_key (project_id, account_id, key_enc)
+          values (${PROJECT}, ${ACCOUNT}, 'sealed')
+        `.execute(database);
+        await expect(
+          sql`
+            insert into project_steam_key (project_id, account_id, key_enc)
+            values (${PROJECT}, ${ACCOUNT}, 'sealed again')
+          `.execute(database),
+        ).rejects.toThrow(/project_steam_key_pkey/);
+
+        // How often it is read: one of four choices, once per project.
+        const schedule = (minutes: number) =>
+          sql`
+            insert into project_metric_schedule (project_id, account_id, read_every_minutes)
+            values (${PROJECT}, ${ACCOUNT}, ${minutes})
+          `.execute(database);
+        await expect(schedule(45)).rejects.toThrow(/check/);
+        await schedule(720);
+        await expect(schedule(30)).rejects.toThrow(/project_metric_schedule_pkey/);
+
+        // Gone again, readings and key with the project, so the rollback below
+        // finds nothing it cannot name.
+        await sql`delete from project where id = ${PROJECT}`.execute(database);
+        await sql`delete from account where id = ${ACCOUNT}`.execute(database);
+      });
+    });
+
     it('THEN applying them again is a no-op, so a restart is safe', async () => {
       const { error, results } = await runMigrations(urlForDatabase(TEST_DATABASE_NAME));
 
@@ -553,6 +707,126 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
+    it('THEN every divider runs across again, and none is longer than eight rows', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      let refusal: unknown;
+
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into metric_layout_block (account_id, project_id, kind)
+          values (${ACCOUNT}, ${PROJECT}, 'verticalDivider')
+        `
+          .execute(database)
+          .catch((thrown: unknown) => {
+            refusal = thrown;
+          });
+      });
+
+      expect(error).toBeUndefined();
+      expect(String(refusal)).toMatch(/metric_layout_block_kind_check/);
+    });
+
+    it('THEN the tab holds only its measures', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const tables = await tableNames();
+
+      expect(error).toBeUndefined();
+      expect(tables).not.toContain('metric_layout_block');
+      expect(tables).toContain('metric');
+    });
+
+    it('THEN a block has a place in a list again, not a spot on the grid', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      let columns: string[] = [];
+
+      await withTestDatabase(async (database) => {
+        const found = await sql<{ name: string }>`
+          select column_name as name from information_schema.columns
+          where table_name = 'metric'
+        `.execute(database);
+
+        columns = found.rows.map((row) => row.name);
+      });
+
+      expect(error).toBeUndefined();
+      expect(columns).not.toContain('grid_column');
+      expect(columns).not.toContain('grid_row');
+      expect(columns).toContain('place');
+    });
+
+    it('THEN the tab forgets how it was laid out, and adds nothing up', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      let columns: string[] = [];
+      let definition = '';
+
+      await withTestDatabase(async (database) => {
+        const found = await sql<{ name: string }>`
+          select column_name as name from information_schema.columns
+          where table_name = 'metric'
+        `.execute(database);
+        const check = await sql<{ definition: string }>`
+          select pg_get_constraintdef(oid) as definition
+          from pg_constraint
+          where conname = 'metric_source_check'
+        `.execute(database);
+
+        columns = found.rows.map((row) => row.name);
+        definition = check.rows[0]?.definition ?? '';
+      });
+
+      expect(error).toBeUndefined();
+      expect(columns).not.toContain('place');
+      expect(columns).not.toContain('width');
+      expect(definition).not.toContain('steamOverview');
+      expect(definition).toContain('boardOpenClosed');
+    });
+
+    it("THEN only the day's last reading is kept again", async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const tables = await tableNames();
+
+      expect(error).toBeUndefined();
+      expect(tables).not.toContain('metric_sample');
+      expect(tables).toContain('metric_reading');
+    });
+
+    it('THEN every project reads its metrics every hour again', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const tables = await tableNames();
+
+      expect(error).toBeUndefined();
+      expect(tables).not.toContain('project_metric_schedule');
+    });
+
+    it('THEN a metric measures nothing on the board', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      let definition = '';
+
+      await withTestDatabase(async (database) => {
+        const check = await sql<{ definition: string }>`
+          select pg_get_constraintdef(oid) as definition
+          from pg_constraint
+          where conname = 'metric_source_check'
+        `.execute(database);
+
+        definition = check.rows[0]?.definition ?? '';
+      });
+
+      expect(error).toBeUndefined();
+      expect(definition).toContain('steamWorkshop');
+      expect(definition).not.toContain('boardOpenClosed');
+    });
+
+    it('THEN a project tracks nothing, and has no Steam key', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      const tables = await tableNames();
+
+      expect(error).toBeUndefined();
+      expect(tables).not.toContain('metric');
+      expect(tables).not.toContain('metric_reading');
+      expect(tables).not.toContain('project_steam_key');
+    });
+
     it('THEN a card answers no post, and a project has no webhooks', async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const tables = await tableNames();
@@ -1270,7 +1544,15 @@ describe('GIVEN the migration set', () => {
       // Back past the steps that came after the tree as well: one block of
       // each kind, the Overview's blocks, tabs, linking assets, and letting a
       // name wait, which depends on the index the tree made — many boards,
-      // comments on assets, a project's own card types and webhooks.
+      // comments on assets, a project's own card types, webhooks and metrics.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1351,7 +1633,15 @@ describe('GIVEN the migration set', () => {
   describe('WHEN groups written before assets could be linked are migrated', () => {
     it('THEN each says about linking assets what it said about changing them', async () => {
       // Back past tabs, the Overview's blocks, one of each, many boards, comments
-      // on assets, card types and webhooks, which came after.
+      // on assets, card types, webhooks and metrics, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1425,7 +1715,15 @@ describe('GIVEN the migration set', () => {
 
     beforeAll(async () => {
       // Past the Overview's blocks, one of each, many boards, comments on assets,
-      // card types and webhooks too, which came after tabs.
+      // card types, webhooks and metrics too, which came after tabs.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1562,8 +1860,16 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
-      // Past one of each, many boards, comments on assets, card types and
-      // webhooks too, which came after.
+      // Past one of each, many boards, comments on assets, card types,
+      // webhooks and metrics too, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1637,8 +1943,16 @@ describe('GIVEN the migration set', () => {
     const SECOND_LIST = '00000000-0000-4000-8000-0000000000e4';
 
     beforeAll(async () => {
-      // Past many boards, comments on assets, card types and webhooks,
-      // which came after.
+      // Past many boards, comments on assets, card types, webhooks and
+      // metrics, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1750,8 +2064,16 @@ describe('GIVEN the migration set', () => {
     }
 
     beforeAll(async () => {
-      // Back past card types and webhooks as well, which came after
-      // comments on assets.
+      // Back past card types, webhooks and metrics as well, which came
+      // after comments on assets.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1828,7 +2150,15 @@ describe('GIVEN the migration set', () => {
     });
 
     it('THEN rolling it back loses what was said about assets and keeps what was said on cards', async () => {
-      // Card types and webhooks came after; back past them first.
+      // Card types, webhooks and metrics came after; back past them first.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1875,7 +2205,15 @@ describe('GIVEN the migration set', () => {
     ] as const;
 
     beforeAll(async () => {
-      // Back past webhooks, and then the card types themselves.
+      // Back past metrics and webhooks, and then the card types themselves.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 

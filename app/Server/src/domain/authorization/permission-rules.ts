@@ -85,8 +85,9 @@ export const CATALOGUES = {
   },
   'catalog.releases': {
     label: 'Releases',
-    description: 'What the project has actually shipped, and the right to say so.',
-    actions: ['release.view', 'release.record'],
+    description:
+      'What the project has actually shipped, the right to say so, and how it is doing out there.',
+    actions: ['release.view', 'release.record', 'metric.view', 'metric.manage'],
   },
   'catalog.project': {
     label: 'Projects',
@@ -291,6 +292,10 @@ export const RULE_DESCRIPTIONS: Readonly<Record<PermittedAction, string>> = {
   'release.view': 'See what the project has shipped.',
   'release.record':
     "Record a release, change one, delete one, or read the repository's releases in.",
+  'metric.view':
+    'Open the Metrics tab: how the things the project has shipped are doing, and how that has changed.',
+  'metric.manage':
+    "Start tracking something on the Metrics tab, stop tracking it, and set or remove the project's Steam key. Separate from reading it, because the key is a credential and what is tracked is what the whole project reads.",
   'user.view': 'See the list of everybody on the install.',
   'user.manage':
     'Add a person, change their role, suspend them, or reset their password. The keys to the install.',

@@ -1,6 +1,6 @@
 {
   "name": "@lpm/server",
-  "version": "0.90.2",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

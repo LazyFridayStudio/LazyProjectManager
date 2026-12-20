@@ -19,7 +19,7 @@ import styles from './ProjectSectionsPanel.module.css';
  * date. Permission is the other half and is answered elsewhere: a section
  * switched on that somebody cannot open still does not draw for them.
  *
- * Six switches, not eight. Dashboard is where the launcher sends people, and
+ * Seven switches, not nine. Dashboard is where the launcher sends people, and
  * Settings holds the switch that would turn it back on.
  */
 export function ProjectSectionsPanel({
