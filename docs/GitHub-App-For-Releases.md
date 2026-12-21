@@ -183,11 +183,11 @@ from `workflow_run`.
 ## What a sync does to the board
 
 - **An issue with no card gets one**, on the first list. Closed issues land on
-  the last list instead, so a first sync of a long history reads as history.
+  Done instead, so a first sync of a long history reads as history.
 - **A card you wrote is never touched.** Not moved, not retitled, not closed.
-- **Closing an issue moves its card to the last list**, whatever that column is
-  called — the board is read left to right, and the far end is where finished
-  work lives. Reopening brings it back out.
+- **Closing an issue moves its card to Done**: the board's last Done list,
+  whatever that column is called. A card already closed in a list that closes
+  cards, Won't do say, stays there. Reopening brings it back out.
 - **A card you have dragged along stays where you put it** while its issue is
   open. Only closing and reopening move one.
 - **Pull requests are not cards.** GitHub answers them from the issues endpoint;
@@ -218,8 +218,8 @@ with a column named `Out for approval` gets a label named `Out for approval`.
 
 **The title, the body and whether it is open** follow whichever side changed
 last. Edit a card and the issue is brought into line at the next sync; edit the
-issue and the card is. Dragging a card to the last list closes the issue, and
-dragging it back out reopens it.
+issue and the card is. Dragging a card to any list that closes cards, Done or
+Won't do, closes the issue, and dragging it back out reopens it.
 
 The comparison is real rather than a guess: GitHub says when an issue last
 changed, and a card knows when a person last touched it. A sync's own writes do

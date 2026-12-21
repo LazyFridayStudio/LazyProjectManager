@@ -229,6 +229,7 @@ describe('GIVEN the migration set', () => {
         '0076-a-tab-lays-its-metrics-out',
         '0077-a-divider-runs-between-columns',
         '0078-a-card-shows-the-range-it-is-given',
+        '0079-a-list-can-close-cards',
       ]);
       expect(provided).toEqual(names);
     });
@@ -318,6 +319,7 @@ describe('GIVEN the migration set', () => {
         '0076-a-tab-lays-its-metrics-out',
         '0077-a-divider-runs-between-columns',
         '0078-a-card-shows-the-range-it-is-given',
+        '0079-a-list-can-close-cards',
       ]);
     });
   });
@@ -728,6 +730,24 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
+    it('THEN no list has a switch for closing cards', async () => {
+      const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      let columns: string[] = [];
+
+      await withTestDatabase(async (database) => {
+        const found = await sql<{ name: string }>`
+          select column_name as name from information_schema.columns
+          where table_name = 'list'
+        `.execute(database);
+
+        columns = found.rows.map((row) => row.name);
+      });
+
+      expect(error).toBeUndefined();
+      expect(columns).not.toContain('closes_cards');
+      expect(columns).not.toContain('finishes_cards');
+    });
+
     it('THEN every card shows the last 30 days again', async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const tables = await tableNames();
@@ -1604,6 +1624,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
         await sql`
@@ -1692,6 +1713,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       const allows = '00000000-0000-4000-8000-00000000a901';
       const denies = '00000000-0000-4000-8000-00000000a902';
@@ -1758,6 +1780,7 @@ describe('GIVEN the migration set', () => {
     beforeAll(async () => {
       // Past the Overview's blocks, one of each, many boards, comments on assets,
       // card types, webhooks and metrics too, which came after tabs.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -1920,6 +1943,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
         for (const [id, name, cost] of [
@@ -1989,6 +2013,7 @@ describe('GIVEN the migration set', () => {
     beforeAll(async () => {
       // Past many boards, comments on assets, card types, webhooks and
       // metrics, which came after.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -2123,6 +2148,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       await withTestDatabase(async (database) => {
         for (const [id, name] of [
@@ -2208,6 +2234,7 @@ describe('GIVEN the migration set', () => {
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
 
       expect(error).toBeUndefined();
@@ -2253,6 +2280,7 @@ describe('GIVEN the migration set', () => {
 
     beforeAll(async () => {
       // Back past metrics and webhooks, and then the card types themselves.
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
@@ -2443,6 +2471,97 @@ describe('GIVEN the migration set', () => {
           { prefix: 'TASK', last_value: 14 },
         ]);
       });
+    });
+  });
+
+  /*
+   * Also last, and also from a complete schema to a complete schema. Before any
+   * list could close cards, a board's last list did it; after, that list has the
+   * switch on and nothing else does, so every board closes cards where it did.
+   */
+  describe('WHEN boards made before any list could close cards are migrated', () => {
+    const QUAY = '00000000-0000-4000-8000-00000000e001';
+    const MAIN = '00000000-0000-4000-8000-00000000e0b1';
+    const SPRINT = '00000000-0000-4000-8000-00000000e0b2';
+
+    beforeAll(async () => {
+      await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
+
+      await withTestDatabase(async (database) => {
+        await sql`
+          insert into project (id, account_id, name, code, slug)
+          values (${QUAY}, ${ACCOUNT}, 'Quay', 'QUAY', 'quay')
+        `.execute(database);
+        await sql`
+          insert into board (id, project_id, name, position)
+          values (${MAIN}, ${QUAY}, 'Main', 1000), (${SPRINT}, ${QUAY}, 'Sprint', 2000)
+        `.execute(database);
+        await sql`
+          insert into list (board_id, name, position, archived_at)
+          values (${MAIN}, 'Backlog', 1000, null),
+                 (${MAIN}, 'Wont DO', 1500, null),
+                 (${MAIN}, 'In progress', 2000, null),
+                 (${MAIN}, 'Done', 3000, null),
+                 (${MAIN}, 'Old shipped', 4000, now()),
+                 (${SPRINT}, 'Everything', 1000, null)
+        `.execute(database);
+      });
+
+      const { error } = await runMigrations(urlForDatabase(TEST_DATABASE_NAME));
+
+      expect(error).toBeUndefined();
+    });
+
+    it('THEN only the last list still on each board closes cards, and its cards are done', async () => {
+      await withTestDatabase(async (database) => {
+        const lists = await sql<{ name: string; closes_cards: boolean; finishes_cards: boolean }>`
+          select list.name, list.closes_cards, list.finishes_cards from list
+            join board on board.id = list.board_id
+          where board.project_id = ${QUAY}
+          order by board.position, list.position
+        `.execute(database);
+
+        expect(lists.rows).toEqual([
+          { name: 'Backlog', closes_cards: false, finishes_cards: false },
+          // Nothing says it was anything but an ordinary column, so it stays one
+          // until somebody switches it on.
+          { name: 'Wont DO', closes_cards: false, finishes_cards: false },
+          { name: 'In progress', closes_cards: false, finishes_cards: false },
+          { name: 'Done', closes_cards: true, finishes_cards: true },
+          // Archived, so it was not the end of the board any more.
+          { name: 'Old shipped', closes_cards: false, finishes_cards: false },
+          { name: 'Everything', closes_cards: true, finishes_cards: true },
+        ]);
+      });
+    });
+
+    it('THEN a list made without saying leaves cards open', async () => {
+      await withTestDatabase(async (database) => {
+        const made = await sql<{ closes_cards: boolean; finishes_cards: boolean }>`
+          insert into list (board_id, name, position) values (${MAIN}, 'Later', 5000)
+          returning closes_cards, finishes_cards
+        `.execute(database);
+
+        expect(made.rows).toEqual([{ closes_cards: false, finishes_cards: false }]);
+      });
+    });
+
+    it('THEN a list cannot finish cards it does not close', async () => {
+      let refused: unknown;
+
+      await withTestDatabase(async (database) => {
+        refused = await sql`
+          insert into list (board_id, name, position, closes_cards, finishes_cards)
+          values (${MAIN}, 'Shipped', 6000, false, true)
+        `
+          .execute(database)
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          );
+      });
+
+      expect(String(refused)).toContain('list_finishes_only_what_it_closes');
     });
   });
 });

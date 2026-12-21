@@ -78,7 +78,7 @@ export const cardChipSchema = z.object({
   estimateMinutes: z.number().int().nullable(),
   loggedMinutes: z.number().int(),
 
-  /** Finished, which on this board means sitting on the list it finishes on. */
+  /** Finished, which on this board means sitting on a list that closes cards. */
   closed: z.boolean(),
   assignee: cardAssigneeSchema.nullable(),
   /** Whether this card gathers others, which is drawn as a different card. */
@@ -100,13 +100,20 @@ export const boardListSchema = z.object({
   name: z.string(),
   color: z.string(),
   wipLimit: z.number().int().nullable(),
+  /** Whether a card that lands on the list is closed by arriving there. */
+  closesCards: z.boolean(),
+  /**
+   * Whether the cards it closes are done: Done rather than Won't do. Only ever
+   * true on a list that closes cards.
+   */
+  finishesCards: z.boolean(),
   /**
    * Every open card in the list.
    *
    * Which is not the number of chips under it. It can be more, because a list
-   * returns at most `MAXIMUM_CARDS_PER_LIST` of them — and on the list the board
-   * finishes on it is fewer, because the cards there are closed and still drawn.
-   * A column of finished work counting zero is the point of it.
+   * returns at most `MAXIMUM_CARDS_PER_LIST` of them — and on a list that closes
+   * cards it is fewer, because the cards there are closed and still drawn. A
+   * column of finished work counting zero is the point of it.
    */
   count: z.number().int().nonnegative(),
   cards: z.array(cardChipSchema),

@@ -77,10 +77,10 @@ export const createCardCommand = defineCommand(
  * edit that could quietly do both would bypass the first.
  *
  * `closed` is absent for the same reason carried one step further: a card is
- * closed by sitting on the list the board finishes on, so closing one is that
- * move and nothing else. A flag here would have been a second answer to what
- * finished means, and the issue sync — which has always read the last list —
- * would have spent every half hour disagreeing with it.
+ * closed by sitting on a list that closes cards, so closing one is that move and
+ * nothing else. A flag here would have been a second answer to what finished
+ * means, and the issue sync — which reads the list — would have spent every half
+ * hour disagreeing with it.
  */
 export const updateCardCommand = defineCommand(
   'board.updateCard',

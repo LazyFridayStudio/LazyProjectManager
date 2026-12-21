@@ -23,7 +23,18 @@ function board({ wipIsAdvisory, wipLimit, count }: BoardShape): BoardView {
       wipIsAdvisory,
     },
     issues: null,
-    lists: [{ id: 'doing', name: 'In progress', color: '#f0de8a', wipLimit, count, cards: [] }],
+    lists: [
+      {
+        id: 'doing',
+        name: 'In progress',
+        color: '#f0de8a',
+        wipLimit,
+        closesCards: false,
+        finishesCards: false,
+        count,
+        cards: [],
+      },
+    ],
   };
 }
 

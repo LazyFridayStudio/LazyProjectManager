@@ -12,12 +12,14 @@ export {
 } from './display/index.js';
 export { Field } from './Field.js';
 export {
+  CheckIcon,
   ChevronIcon,
   CloseIcon,
   DownloadIcon,
   PencilIcon,
   PinIcon,
   PlusIcon,
+  PriorityIcon,
   RefreshIcon,
   SaveIcon,
   TrashIcon,

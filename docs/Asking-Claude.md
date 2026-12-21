@@ -289,7 +289,34 @@ Boards are made, renamed, reordered and removed with `board.createBoard`
 with), `board.updateBoard`, `board.moveBoard` (moving one first makes it the
 main board) and `board.archiveBoard`, which needs `moveCardsToBoardId` when the
 board still has cards. New issues from a connected repository arrive on the main
-board; a linked card on any board closes onto that board's last list.
+board; a linked card on any board closes onto that board's own Done list.
+
+### Lists that close cards, and Done
+
+Every list in `board.view` carries two switches:
+
+- `closesCards`: a card that lands on it is closed by arriving there.
+- `finishesCards`: the cards it closes are **done**. Only a list that closes
+  cards can have this on.
+
+A new board's Done has both on; Backlog, In progress and Ready for review have
+neither. A Won't do column has `closesCards` only: its cards are closed, drawn
+with a "Closed" tag in the list's colour, and they are not done. A card on a
+Done list gets a green "Done" tag, and only landing on a Done list fires
+`card.finished`.
+
+Switch them with `board.updateList` (`listId`, `closesCards`, `finishesCards`),
+or when the list is made with `board.createList`. The cards already on the
+list close or open again with `closesCards`. Sending `finishesCards: true`
+switches `closesCards` on too, and `closesCards: false` switches `finishesCards`
+off. A board always keeps at least one Done list, so switching the last one
+off, or archiving it, is refused with a 422 on `finishesCards`. Make another
+list Done first.
+
+```bash
+-d '{"commandId":"<uuid>","listId":"<id>","closesCards":true}'  → /api/c/board.updateList   # Won't do
+-d '{"commandId":"<uuid>","listId":"<id>","finishesCards":true}'  → /api/c/board.updateList # Done
+```
 
 Making and removing boards is shaping the board, the same permission as adding a
 list (`board.manageList`), and moving a card to another board is `card.move`. An
@@ -343,14 +370,14 @@ this happens to a card (`event`), to these cards (`filters`), tell this place
 | --------------- | ----------------------------------------------------------------------------- |
 | `card.created`  | A card is made, by hand or by a repository sync (not one that arrives closed) |
 | `card.moved`    | A card moves to another list, on its board or onto another board              |
-| `card.finished` | A card lands on its board's last list, whatever that list is called           |
+| `card.finished` | A card is done: it lands on a Done list from any other list, not on Won't do  |
 | `card.updated`  | A card's fields are edited. Only fields that really changed count             |
 
 | `filters` (each `null` for any) | Means                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------- |
 | `boardIds`                      | Only cards on these boards                                                |
 | `cardTypeIds`                   | Only cards of these types                                                 |
-| `fromLists`, `toLists`          | `card.moved` only: list **names**, ignoring case, on any board            |
+| `fromLists`, `toLists`          | `card.moved`: list **names**, ignoring case, on any board                 |
 | `fields`                        | `card.updated` only: `title`, `priority`, `assigneeId`, `dueOn` and so on |
 
 | `target`           | Goes to                                                                       |

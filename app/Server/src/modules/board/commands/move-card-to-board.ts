@@ -114,6 +114,12 @@ async function moveCardToBoard(request: MoveRequest): Promise<void> {
     },
   });
 
-  // Only when it lands on a board of one list: a finished card keeps its stamp.
-  recordWhenFinished(transaction, { card, before: card.closedAt, after: landing.closedAt });
+  // Only when it lands on a board of one list: a closed card keeps its stamp.
+  recordWhenFinished(transaction, {
+    card,
+    listId: landing.listId,
+    finishesCards: list.finishesCards,
+    before: card.closedAt,
+    after: landing.closedAt,
+  });
 }

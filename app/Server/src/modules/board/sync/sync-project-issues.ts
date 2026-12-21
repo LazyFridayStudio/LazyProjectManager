@@ -63,8 +63,8 @@ import { changeIssue, raiseIssue, type IssueChange } from './write-issues.js';
  * a guess. A sync's own writes do not count as touching a card, which is what
  * stops the board winning every argument after the first one.
  *
- * **Where a card sits is the board's to say.** The list becomes a label, and the
- * last list means closed. That one never argues: a board is the answer to where
+ * **Where a card sits is the board's to say.** The list becomes a label, and a
+ * list that closes cards means closed. That one never argues: a board is the answer to where
  * the work is up to.
  *
  * **A card somebody deleted is not made again.** A deleted card leaves nothing
@@ -360,6 +360,7 @@ interface Reconcile {
 /** The two lists of one board a sync ever puts a card in. */
 interface OneBoardsEnds {
   readonly arriving: string;
+  /** The board's Done list, where a card closed on the forge goes. */
   readonly finished: string;
 }
 
@@ -375,6 +376,10 @@ interface OneBoardsEnds {
 interface BoardEnds extends OneBoardsEnds {
   readonly endsByList: ReadonlyMap<string, OneBoardsEnds>;
   readonly nameById: ReadonlyMap<string, string>;
+  /** The lists that close cards: a card on any of them is closed, wherever it sits. */
+  readonly closingIds: ReadonlySet<string>;
+  /** The Done lists: a card that lands on one is done, which a webhook hears. */
+  readonly doneIds: ReadonlySet<string>;
   readonly labels: BoardLabel[];
 }
 
@@ -484,10 +489,11 @@ async function reconcile({ transaction, project, provider, found }: Reconcile): 
 /**
  * The two lists a sync ever puts a card in, on every board.
  *
- * The first and the last by position, which is how a board is read: work arrives
- * on the left and finishes on the right. By position rather than by name, so a
- * studio that calls its last column Shipped keeps the behaviour they can see
- * rather than the one a string match guessed at.
+ * The first list that leaves cards open and the last that closes them, which is
+ * how a board is read: work arrives on the left and closes on the right, and a
+ * Won't do column sits before Done. By position rather than by name, so a
+ * studio that calls its Done Shipped keeps the behaviour they can see rather
+ * than the one a string match guessed at.
  *
  * The main board has to have lists, because that is where new issues go. A
  * board with none holds no cards, so there is nothing on it to settle.
@@ -515,6 +521,8 @@ async function readBoardEnds(
     finished: main.finished,
     endsByList,
     nameById: new Map(lists.map((list) => [list.id, list.name])),
+    closingIds: new Set(lists.filter((list) => list.closesCards).map((list) => list.id)),
+    doneIds: new Set(lists.filter((list) => list.finishesCards).map((list) => list.id)),
     labels: labelsFor(boards),
   };
 }
@@ -703,7 +711,9 @@ async function settle({
   // Its own board's ends. Only a card on a list since removed would miss, and
   // the main board is the honest place for one of those to be settled onto.
   const own = ends.endsByList.get(card.listId) ?? ends;
-  const cardIsClosed = card.listId === own.finished;
+  // Closed in any list that closes cards: a card in Won't do is as closed as
+  // one in Done, and an issue closed on the forge leaves it where it is.
+  const cardIsClosed = ends.closingIds.has(card.listId);
   const cardChangedLast = card.updatedAt.getTime() > issue.updatedAt.getTime();
 
   /*
@@ -727,7 +737,7 @@ async function settle({
    * finished when it is.
    */
   const closedAt = closingStampFor({
-    isFinishingList: listId === own.finished,
+    closesCards: ends.closingIds.has(listId),
     closedAt: card.closedAt,
     now: new Date(),
   });
@@ -754,7 +764,9 @@ async function settle({
     project,
     provider,
     card,
-    move: moves ? { toListId: listId, closedAt, isClosed } : null,
+    move: moves
+      ? { toListId: listId, closedAt, isClosed, finishesCards: ends.doneIds.has(listId) }
+      : null,
     pulled: Object.keys(pulled),
   });
 
@@ -765,7 +777,13 @@ interface IssueChanges {
   readonly project: SyncedProject;
   readonly provider: string;
   readonly card: LinkedCard;
-  readonly move: { toListId: string; closedAt: Date | null; isClosed: boolean } | null;
+  readonly move: {
+    toListId: string;
+    closedAt: Date | null;
+    isClosed: boolean;
+    /** Whether it landed on a Done list. */
+    finishesCards: boolean;
+  } | null;
   /** The fields the issue's words were pulled into. */
   readonly pulled: readonly string[];
 }
@@ -796,6 +814,8 @@ function tellWhatTheIssueChanged(transaction: CommandTransaction, changes: Issue
     });
     recordWhenFinished(transaction, {
       card: { id: card.id, accountId: project.accountId, projectId: project.id },
+      listId: move.toListId,
+      finishesCards: move.finishesCards,
       before: card.closedAt,
       after: move.closedAt,
     });

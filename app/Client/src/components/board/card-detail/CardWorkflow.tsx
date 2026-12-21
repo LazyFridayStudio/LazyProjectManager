@@ -4,6 +4,7 @@ import { describeFailure } from '../../../api/failure-messages.js';
 import { joinClassNames } from '../../../lib/join-class-names.js';
 import { useMoveCardToBoard } from '../../../logic/board/use-boards.js';
 import { useMoveCardToList } from '../../../logic/board/use-cards.js';
+import { CheckIcon } from '../../ui/index.js';
 import styles from './CardWorkflow.module.css';
 
 export interface CardWorkflowProps {
@@ -24,9 +25,10 @@ export interface CardWorkflowProps {
  * is a drag, which is a thing somebody did on purpose with a position in mind.
  *
  * **This is also how a card is closed and reopened**, because the list it sits
- * on is what finished means — the last step closes it and any other reopens it.
- * There is no second control, which is the whole point: a button that could
- * close a card without moving it would be a second answer to the same question.
+ * on is what closed means — a list that closes cards, Done or Won't do or any
+ * other, closes it and the rest reopen it. There is no second control, which is
+ * the whole point: a button that could close a card without moving it would be
+ * a second answer to the same question.
  */
 export function CardWorkflow({
   card,
@@ -39,42 +41,60 @@ export function CardWorkflow({
     return null;
   }
 
-  const finishing = card.lists.at(-1);
+  // The list it closed in: a Done list says done, and any other says closed in
+  // its own colour.
+  const closedIn = card.lists.find((list) => list.id === card.listId);
 
   return (
     <div className={styles.workflow}>
       <CardBoard card={card} projectSlug={projectSlug} canWrite={canWrite} />
 
-      <div className={styles.steps} role="group" aria-label="List">
-        {card.lists.map((list) => {
-          const isCurrent = list.id === card.listId;
+      <div className={styles.where}>
+        <div className={styles.steps} role="group" aria-label="List">
+          {card.lists.map((list) => {
+            const isCurrent = list.id === card.listId;
 
-          return (
-            <button
-              key={list.id}
-              type="button"
-              className={joinClassNames(styles.step, isCurrent && styles.stepCurrent)}
-              style={{ '--list-color': list.color } as React.CSSProperties}
-              aria-current={isCurrent}
-              // The list it is already in is not somewhere to send it.
-              disabled={!canWrite || isCurrent || move.isPending}
-              onClick={() => {
-                move.mutate({ toListId: list.id });
-              }}
+            return (
+              <button
+                key={list.id}
+                type="button"
+                className={joinClassNames(styles.step, isCurrent && styles.stepCurrent)}
+                style={{ '--list-color': list.color } as React.CSSProperties}
+                aria-current={isCurrent}
+                // The list it is already in is not somewhere to send it.
+                disabled={!canWrite || isCurrent || move.isPending}
+                onClick={() => {
+                  move.mutate({ toListId: list.id });
+                }}
+              >
+                {list.name}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Said in the same word and colour the chip uses, so the panel and the
+          board agree about what has happened to the card. */}
+        {card.closedAt !== null &&
+          (closedIn?.finishesCards === true ? (
+            <span className={styles.done} title={`Done in ${closedIn.name}`}>
+              <CheckIcon size={12} />
+              Done
+            </span>
+          ) : (
+            <span
+              className={styles.closed}
+              style={
+                closedIn === undefined
+                  ? undefined
+                  : ({ '--list-color': closedIn.color } as React.CSSProperties)
+              }
+              title={closedIn === undefined ? undefined : `Closed in ${closedIn.name}`}
             >
-              {list.name}
-            </button>
-          );
-        })}
+              Closed
+            </span>
+          ))}
       </div>
-
-      {/* Said in the same word the chip uses, so the panel and the board agree
-          about what has happened to the card. */}
-      {card.closedAt !== null && (
-        <span className={styles.closed}>
-          Closed{finishing === undefined ? '' : ` in ${finishing.name}`}
-        </span>
-      )}
     </div>
   );
 }

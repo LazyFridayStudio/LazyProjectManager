@@ -1009,6 +1009,89 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
     });
   });
 
+  describe('WHEN the board keeps a Won’t do column beside Done', () => {
+    /**
+     * A Won't do list second on the board, before In progress, the way the
+     * RimworldMods boards keep one, switched on to close cards. It comes before
+     * Done, so the first list that closes cards is not the one closed issues
+     * belong in.
+     */
+    async function addWontDo(): Promise<string> {
+      const view = await board();
+      const made = await command('board.createList', {
+        boardId: view.boardId,
+        name: 'Wont DO',
+        color: '#ef6a6a',
+        closesCards: true,
+      });
+      const listId = made.json<{ id: string }>().id;
+
+      await command('board.moveList', {
+        listId,
+        afterListId: view.lists[0]?.id,
+        beforeListId: view.lists[1]?.id,
+      });
+
+      return listId;
+    }
+
+    function patchOf41(): string | undefined {
+      return askedOf('/issues/41').find((each) => each.method === 'PATCH')?.body;
+    }
+
+    it('THEN a card moved into it closes the issue', async () => {
+      await connectRepository();
+      const wontDo = await addWontDo();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      await command('board.moveCard', { cardId: await onlyCardId(), toListId: wontDo });
+
+      asked = [];
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      expect(JSON.parse(patchOf41() ?? '{}')).toEqual({ state: 'closed' });
+    });
+
+    it('THEN a closed issue lands in Done, though Won’t do comes first', async () => {
+      await connectRepository();
+      await addWontDo();
+      forge = forgeHolding([forgeIssue({ state: 'closed' })]);
+
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Done');
+    });
+
+    it('THEN an open issue closed on the forge moves its card to Done', async () => {
+      await connectRepository();
+      await addWontDo();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      forge = forgeHolding([forgeIssue({ state: 'closed', updated_at: '2099-01-01T00:00:00Z' })]);
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Done');
+    });
+
+    it('THEN a card in Won’t do stays there when its issue is closed, because it is closed already', async () => {
+      await connectRepository();
+      const wontDo = await addWontDo();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+      await command('board.moveCard', { cardId: await onlyCardId(), toListId: wontDo });
+
+      asked = [];
+      forge = forgeHolding([forgeIssue({ state: 'closed', updated_at: '2099-01-01T00:00:00Z' })]);
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Wont DO');
+      expect(askedOf('/issues/41').filter((each) => each.method === 'PATCH')).toEqual([]);
+    });
+  });
+
   describe('WHEN the board says where the work is up to', () => {
     it('THEN the issue is labelled with the list its card is on', async () => {
       await connectRepository();

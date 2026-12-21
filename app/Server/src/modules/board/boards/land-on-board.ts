@@ -31,9 +31,9 @@ export interface Landing {
 /**
  * Where a card lands on another board, worked out and placed at the end.
  *
- * Closed means sitting on the last list of its own board, which is the reading
- * every other part of the board makes. A card on a board that has gone is
- * judged by its stamp instead, because there is no board left to read it from.
+ * Closed means sitting on a list that closes cards, which is the reading every
+ * other part of the board makes. A card on a board that has gone is judged by
+ * its stamp instead, because there is no board left to read it from.
  *
  * Returns what to write rather than writing it, because the two callers differ
  * on one thing: a card somebody moves on purpose has been touched, and the cards
@@ -45,25 +45,23 @@ export async function landOnBoard(
 ): Promise<Landing> {
   const { card, from, to, now } = change;
   const leaving = from?.lists.find((list) => list.id === card.listId);
-  const isClosed =
-    from === undefined ? card.closedAt !== null : from.lists.at(-1)?.id === card.listId;
+  const isClosed = leaving?.closesCards ?? card.closedAt !== null;
 
   const listId = landingListFor(
     { listName: leaving?.name ?? card.listName ?? '', isClosed },
     to.lists,
   );
 
-  if (listId === null) {
+  const landed = to.lists.find((list) => list.id === listId);
+
+  if (listId === null || landed === undefined) {
     throw new BoardHasNoListsError(to.name);
   }
 
   return {
     listId,
     position: await placeAtEndOfList(transaction, listId),
-    closedAt: closingStampFor({
-      isFinishingList: listId === to.lists.at(-1)?.id,
-      closedAt: card.closedAt,
-      now,
-    }),
+    // The stamp it had, because changing board is not closing it again.
+    closedAt: closingStampFor({ closesCards: landed.closesCards, closedAt: card.closedAt, now }),
   };
 }

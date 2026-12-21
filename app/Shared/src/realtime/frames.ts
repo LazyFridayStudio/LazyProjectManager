@@ -95,6 +95,17 @@ const SCOPES_BY_FAMILY: readonly {
   { prefix: 'metrics.', scopes: ['metrics'] },
 ];
 
+/** Single events that make different caches stale from the rest of their family. */
+const SCOPES_BY_EVENT: ReadonlyMap<string, readonly InvalidationScope[]> = new Map([
+  // A comment shows in the asset's panel and nowhere else; no tile and no count
+  // in the sidebar carries one.
+  ['assets.commented', ['asset']],
+  // Changing how a list closes cards opens or closes every card on it: the
+  // sidebar counts the open ones, the Metrics tab measures them, and an open
+  // card's panel says it is closed. A rename refetching those is nothing.
+  ['board.listUpdated', ['board', 'card', 'projects', 'metrics']],
+]);
+
 export function getScopesForEvent(eventName: string): readonly InvalidationScope[] {
   const family = SCOPES_BY_FAMILY.find(({ prefix }) => eventName.startsWith(prefix));
 
@@ -102,10 +113,10 @@ export function getScopesForEvent(eventName: string): readonly InvalidationScope
     return family.scopes;
   }
 
-  if (eventName === 'assets.commented') {
-    // A comment shows in the asset's panel and nowhere else; no tile and no
-    // count in the sidebar carries one.
-    return ['asset'];
+  const single = SCOPES_BY_EVENT.get(eventName);
+
+  if (single !== undefined) {
+    return single;
   }
 
   if (ASSET_WORK_EVENTS.some((prefix) => eventName.startsWith(prefix))) {

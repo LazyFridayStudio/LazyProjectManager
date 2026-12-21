@@ -362,6 +362,10 @@ async function handCardsOn(transaction: CommandTransaction, handing: HandingOn):
 
     recordWhenFinished(transaction, {
       card: { id: card.id, accountId: handing.board.accountId, projectId: handing.board.projectId },
+      listId: landing.listId,
+      finishesCards: destination.lists.some(
+        (list) => list.id === landing.listId && list.finishesCards,
+      ),
       before: card.closedAt,
       after: landing.closedAt,
     });

@@ -326,7 +326,7 @@ sequenceDiagram
         rect rgb(120, 120, 120)
             note over W,DB: One command, one transaction
             W->>DB: a card for each new issue,<br/>on the main board
-            W->>DB: closed → its own board's last list<br/>reopened → back out
+            W->>DB: closed → its own board's Done<br/>reopened → back out
             W->>DB: append events
         end
         W->>G: labels, title, body, open or closed —<br/>whichever side changed last
@@ -354,9 +354,15 @@ selects nothing. No job is queued anywhere.
 
 **A project's boards share one repository.** A new issue arrives on the main
 board, the first one. A linked card can be on any board, and settles against
-that board's own ends: closing its issue moves it to that board's last list, and
+that board's own ends: closing its issue moves it to that board's Done list, and
 reopening it to that board's first. A board's list names are labels like any
 other; two boards with a list of the same name wear the same label.
+
+**Any list that closes cards closes the issue.** A card in Won't do is as
+closed as one in Done, so its issue closes, and an issue closed on the forge
+leaves it there. An issue closed with its card still open moves the card to
+the board's Done list, the last list whose cards are done, so a Won't do column
+is passed over wherever it sits.
 
 > `modules/board/sync/sync-due-projects.ts`,
 > `modules/board/sync/claim-the-sync.ts`,
@@ -380,7 +386,7 @@ sequenceDiagram
     participant W as Worker
     participant P as Discord / Slack / JSON
 
-    B->>A: board.moveCard onto the last list<br/>(or createCard, updateCard, moveCardToBoard, an issue synced)
+    B->>A: board.moveCard onto Done<br/>(or createCard, updateCard, moveCardToBoard, an issue synced)
     rect rgb(120, 120, 120)
         note over A,DB: The command's one transaction
         A->>DB: the change itself
@@ -410,15 +416,20 @@ sequenceDiagram
 **The board says what happened; the worker decides who hears.** A command only
 appends the event it always has — `board.cardCreated`, `board.cardMoved`,
 `board.cardChangedBoard`, `board.cardUpdated`, and `board.cardFinished` wherever
-a card's `closed_at` goes from empty to stamped. A repository sync appends the
+a card is done: it arrives on a Done list from any other list. A list that only
+closes cards, such as Won't do, closes them without their being done and says
+nothing, so a "Released" post never hears about work nobody did. The event
+names the Done list, which the default words say. A repository sync appends the
 same when an issue moves or renames a card, marked with the forge as the one who
 did it. An edit names only the fields that really changed, so a saved form is
 not fourteen changes.
 
-**Finishing is the event, not the move.** Moving a card that is already
-finished, along its last list or to another board, stamps nothing and says
-nothing. A card made straight onto the last list was never open, and an issue
-that arrives already closed is history rather than news.
+**Being done is the event, not the move.** Moving a card along the list it
+closed in, or to another board, stamps nothing and says nothing. Moving it from
+Won't do to Done closes it afresh there, and it is done. A card made straight
+onto Done was never open, and an issue that arrives already closed is history
+rather than news. Switching a list to close cards, or its cards to be done,
+closes or reopens the cards on it and says none of them is done.
 
 **Nothing is sent inside a command.** A command's transaction is the board's; a
 webhook that is slow or down is not allowed to hold it or fail it.

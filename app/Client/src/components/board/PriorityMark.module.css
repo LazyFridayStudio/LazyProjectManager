@@ -1,0 +1,28 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.name {
+  font-size: var(--font-size-small);
+}
+
+/* Most to least urgent: the danger red, the accent orange, the warning
+   yellow, and the calm blue of the secondary ramp. */
+.highest {
+  color: var(--color-danger);
+}
+
+.high {
+  color: var(--color-accent);
+}
+
+.medium {
+  color: var(--color-warn);
+}
+
+.low {
+  color: var(--color-secondary);
+}

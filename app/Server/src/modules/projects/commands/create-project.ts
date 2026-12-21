@@ -122,6 +122,8 @@ async function createBoard(request: CreateProjectRequest, projectId: string): Pr
         name: list.name,
         color: list.color,
         wipLimit: list.wipLimit,
+        closesCards: list.closesCards,
+        finishesCards: list.finishesCards,
         position: list.position,
       })),
     )

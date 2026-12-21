@@ -10,9 +10,18 @@ export {
   BoardNameTakenError,
   BoardNotFoundError,
   LastBoardError,
+  LastDoneListError,
 } from './board-errors.js';
 
-export { landingListFor, type CardChangingBoard, type ListOnABoard } from './landing-list.js';
+export { closingSwitchesFor, type ClosingSwitches } from './closing-switches.js';
+
+export {
+  arrivingListOf,
+  doneListOf,
+  landingListFor,
+  type CardChangingBoard,
+  type ListOnABoard,
+} from './landing-list.js';
 
 export {
   CardTypeInUseError,

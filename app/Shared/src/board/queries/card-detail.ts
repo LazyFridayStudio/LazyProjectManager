@@ -135,6 +135,8 @@ export const cardWorkflowListSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   color: z.string(),
+  /** Whether a card closed here is done, which the panel marks with a green tick. */
+  finishesCards: z.boolean(),
 });
 
 /**
@@ -194,9 +196,10 @@ export const cardDetailViewSchema = z.object({
   /**
    * When it was finished, which is a fact about the list it sits on.
    *
-   * Set by landing on the list the board finishes on and cleared by leaving it,
-   * so nothing sends this: it is read, never written. The card is still drawn
-   * there, marked, rather than taken off the board.
+   * Set by landing on a list that closes cards and cleared by leaving it, so
+   * nothing sends this: it is read, never written. The card is still drawn
+   * there rather than taken off the board: done in green on a Done list, and
+   * closed in that list's colour on any other.
    */
   closedAt: z.string().nullable(),
   /** Whether this card gathers others. True before anything is under it. */
