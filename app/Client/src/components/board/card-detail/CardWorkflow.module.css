@@ -5,6 +5,16 @@
 }
 
 /*
+ * The lists and, once it is closed, the mark that says so, on one line.
+ */
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/*
  * The lists, in the order the board has them.
  *
  * One joined strip rather than separate buttons: they are the stages of one
@@ -13,7 +23,6 @@
 .steps {
   display: flex;
   align-items: stretch;
-  align-self: flex-start;
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--color-divider);
@@ -115,19 +124,20 @@
 }
 
 /*
- * Finished, in the tone the product keeps for work that came good.
+ * Closed, in the colour of the list it closed in.
  *
  * The same word and the same colour the chip carries, because the panel and the
  * board are two views of one fact and disagreeing about the word would be worse
- * than saying nothing.
+ * than saying nothing. The list is what says how it closed, Done or Won't do,
+ * so its colour is the colour of the mark.
  */
 .closed {
-  align-self: flex-start;
   padding: 3px 6px;
-  border: 1px solid var(--color-ok);
+  border: 1px solid var(--list-color, var(--color-ok));
   border-radius: var(--radius-tag);
   font-size: var(--font-size-micro);
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--color-ok);
+  white-space: nowrap;
+  color: var(--list-color, var(--color-ok));
 }

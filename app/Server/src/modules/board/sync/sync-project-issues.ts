@@ -1,5 +1,5 @@
 import type { Database } from '@lpm/database';
-import type { ListEnd, ScmProvider } from '@lpm/shared';
+import type { ScmProvider } from '@lpm/shared';
 
 import { executeCommand, type CommandTransaction } from '../../../cqrs/execute-command.js';
 import {
@@ -9,7 +9,6 @@ import {
   isDomainError,
   ProjectArchivedError,
   ProjectNotFoundError,
-  type CardEnd,
 } from '../../../domain/index.js';
 import type { Environment } from '../../../server/environment.js';
 import type { FetchLike } from '../../scm/forge/github-app.js';
@@ -38,7 +37,7 @@ import { fetchForgeIssues } from './fetch-issues.js';
 import { planIssueLabels, type LabelledIssue } from './plan-issue-labels.js';
 import type { ForgeIssue } from './read-forge-issues.js';
 import { writeIssueLabels, type BoardLabel } from './write-issue-labels.js';
-import { changeIssue, raiseIssue, type CloseReason, type IssueChange } from './write-issues.js';
+import { changeIssue, raiseIssue, type IssueChange } from './write-issues.js';
 
 /**
  * The board and the issue list, brought into step with each other.
@@ -65,9 +64,8 @@ import { changeIssue, raiseIssue, type CloseReason, type IssueChange } from './w
  * stops the board winning every argument after the first one.
  *
  * **Where a card sits is the board's to say.** The list becomes a label, and a
- * list that closes cards means closed: as completed for Done, as not planned
- * for Won't do. That one never argues: a board is the answer to where the work
- * is up to.
+ * list that closes cards means closed. That one never argues: a board is the answer to where
+ * the work is up to.
  *
  * **A card somebody deleted is not made again.** A deleted card leaves nothing
  * to match an issue against, so without a note of it the issue reads as one
@@ -359,17 +357,17 @@ interface Reconcile {
   readonly found: readonly ForgeIssue[];
 }
 
-/** The lists of one board a sync ever puts a card in. */
+/** The two lists of one board a sync ever puts a card in. */
 interface OneBoardsEnds {
   readonly arriving: string;
-  /** Where a card closed each way goes: done to Done, won't do to Won't do. */
-  readonly closing: Readonly<Record<ListEnd, string>>;
+  /** The board's last list that closes cards, where a card closed on the forge goes. */
+  readonly finished: string;
 }
 
 /**
- * Where a card goes on, where it goes when closed, and what each list is called.
+ * Where a card goes on, where it goes when finished, and what each list is called.
  *
- * `arriving` and `closing` are the main board's, which is where an issue nobody
+ * `arriving` and `finished` are the main board's, which is where an issue nobody
  * has seen before lands. A card already on another board settles against that
  * board's own ends, which is what `endsByList` is for: a card in a sprint's Done
  * is finished, and sending it to the main board's Done to say so would take it
@@ -378,8 +376,8 @@ interface OneBoardsEnds {
 interface BoardEnds extends OneBoardsEnds {
   readonly endsByList: ReadonlyMap<string, OneBoardsEnds>;
   readonly nameById: ReadonlyMap<string, string>;
-  /** How each list closes cards, which is how a card on it stands. */
-  readonly closesAsById: ReadonlyMap<string, ListEnd | null>;
+  /** The lists that close cards: a card on any of them is closed, wherever it sits. */
+  readonly closingIds: ReadonlySet<string>;
   readonly labels: BoardLabel[];
 }
 
@@ -487,10 +485,13 @@ async function reconcile({ transaction, project, provider, found }: Reconcile): 
 }
 
 /**
- * The lists a sync ever puts a card in, on every board.
+ * The two lists a sync ever puts a card in, on every board.
  *
- * Where work arrives and where it goes each way it can close, as `endsOf` reads
- * them: by position and by what each list says, never by name.
+ * The first list that leaves cards open and the last that closes them, which is
+ * how a board is read: work arrives on the left and closes on the right, and a
+ * Won't do column sits before Done. By position rather than by name, so a
+ * studio that calls its Done Shipped keeps the behaviour they can see rather
+ * than the one a string match guessed at.
  *
  * The main board has to have lists, because that is where new issues go. A
  * board with none holds no cards, so there is nothing on it to settle.
@@ -515,10 +516,10 @@ async function readBoardEnds(
 
   return {
     arriving: main.arriving,
-    closing: main.closing,
+    finished: main.finished,
     endsByList,
     nameById: new Map(lists.map((list) => [list.id, list.name])),
-    closesAsById: new Map(lists.map((list) => [list.id, list.closesAs])),
+    closingIds: new Set(lists.filter((list) => list.closesCards).map((list) => list.id)),
     labels: labelsFor(boards),
   };
 }
@@ -594,10 +595,9 @@ interface CardWrite {
 /**
  * An issue nothing here has seen before.
  *
- * A closed one lands straight where the board closes cards that way — Done, or
- * Won't do for one closed as not planned — rather than arriving and then being
- * moved: the first sync of a repository with a year of history behind it should
- * read as that history, not as a hundred cards to work through.
+ * A closed one lands straight at the finished end rather than arriving and then
+ * being moved: the first sync of a repository with a year of history behind it
+ * should read as that history, not as a hundred cards to work through.
  *
  * The list's WIP limit is not consulted. A limit is about how much work is in
  * progress at once, and this is the forge saying what exists — refusing to
@@ -612,7 +612,7 @@ async function addCard({
   ends,
   types,
 }: CardWrite): Promise<string> {
-  const listId = issue.closedAs === null ? ends.arriving : ends.closing[issue.closedAs];
+  const listId = issue.isClosed ? ends.finished : ends.arriving;
   const type = readCardType(issue.labels, types);
 
   const card = await transaction.database
@@ -683,47 +683,12 @@ interface Settlement {
   readonly change: IssueChange | null;
 }
 
-/** How a card and its issue each stand, in the words the card's board can say. */
-interface BothSides {
-  /** Where the card's board puts work that is open or closed the issue's way. */
-  readonly own: OneBoardsEnds;
-  /** How the card stands, which is how the list it sits on closes cards. */
-  readonly cardEnd: CardEnd;
-  /** How the issue stands, as the card's board would show it. */
-  readonly issueEnd: CardEnd;
-}
-
-/**
- * How each side stands, read so the two can be compared.
- *
- * The issue's side is read as the board would show it, because a board can
- * only say what it has columns for. On a board with no Won't do column an issue
- * closed as not planned shows as done, and a card in Done agrees with it: there
- * is nothing to move and nothing to rewrite, rather than a card yanked into a
- * column that does not exist, or an issue's reason overwritten by a board that
- * could not have said it.
- */
-function readBothSides(issue: ForgeIssue, card: LinkedCard, ends: BoardEnds): BothSides {
-  // Its own board's ends. Only a card on a list since removed would miss, and
-  // the main board is the honest place for one of those to be settled onto.
-  const own = ends.endsByList.get(card.listId) ?? ends;
-  const shownAs = (end: CardEnd): CardEnd =>
-    end === null ? null : (ends.closesAsById.get(own.closing[end]) ?? null);
-
-  return {
-    own,
-    cardEnd: ends.closesAsById.get(card.listId) ?? null,
-    issueEnd: shownAs(issue.closedAs),
-  };
-}
-
 /**
  * A card and its issue, brought into step.
  *
  * Whichever changed last wins the words. The state is separate and always the
  * board's: which list a card is on is the answer to where the work is up to, so
- * closing an issue moves the card and moving the card closes the issue — as
- * completed from Done and as not planned from Won't do, and the other way round.
+ * closing an issue moves the card and moving the card closes the issue.
  */
 async function settle({
   transaction,
@@ -740,21 +705,26 @@ async function settle({
   card: LinkedCard;
   ends: BoardEnds;
 }): Promise<Settlement> {
-  const { own, cardEnd, issueEnd } = readBothSides(issue, card, ends);
+  // Its own board's ends. Only a card on a list since removed would miss, and
+  // the main board is the honest place for one of those to be settled onto.
+  const own = ends.endsByList.get(card.listId) ?? ends;
+  // Closed in any list that closes cards: a card in Won't do is as closed as
+  // one in Done, and an issue closed on the forge leaves it where it is.
+  const cardIsClosed = ends.closingIds.has(card.listId);
   const cardChangedLast = card.updatedAt.getTime() > issue.updatedAt.getTime();
 
   /*
    * The state, decided before the words.
    *
-   * The side that changed last says how this stands, the same rule the title
-   * follows — otherwise dragging a card to Done would be undone by an issue
-   * that has been open since last week. A card that changed last never moves:
-   * the issue is told instead.
+   * The side that changed last says whether this is finished, the same rule the
+   * title follows — otherwise dragging a card to Done would be undone by an
+   * issue that has been open since last week.
    */
-  const moves = !cardChangedLast && issueEnd !== cardEnd;
-  const listId = issueEnd === null ? own.arriving : own.closing[issueEnd];
+  const isClosed = cardChangedLast ? cardIsClosed : issue.isClosed;
+  const listId = isClosed ? own.finished : own.arriving;
+  const moves = isClosed !== cardIsClosed;
 
-  const change = cardChangedLast ? whatTheIssueShouldSay({ issue, card, cardEnd, issueEnd }) : null;
+  const change = cardChangedLast ? whatTheIssueShouldSay({ issue, card, isClosed }) : null;
   const pulled = cardChangedLast ? {} : whatTheCardShouldSay(issue, card);
 
   /*
@@ -764,8 +734,7 @@ async function settle({
    * finished when it is.
    */
   const closedAt = closingStampFor({
-    closesAs: issueEnd,
-    was: cardEnd,
+    closesCards: ends.closingIds.has(listId),
     closedAt: card.closedAt,
     now: new Date(),
   });
@@ -792,26 +761,18 @@ async function settle({
     project,
     provider,
     card,
-    move: moves ? { toListId: listId, closedAt, before: cardEnd, after: issueEnd } : null,
+    move: moves ? { toListId: listId, closedAt, isClosed } : null,
     pulled: Object.keys(pulled),
   });
 
   return { listId: moves ? listId : card.listId, moved: moves, change };
 }
 
-/** A card the issue moved: where to, its stamp now, and how it stood either side. */
-interface IssueMove {
-  readonly toListId: string;
-  readonly closedAt: Date | null;
-  readonly before: CardEnd;
-  readonly after: CardEnd;
-}
-
 interface IssueChanges {
   readonly project: SyncedProject;
   readonly provider: string;
   readonly card: LinkedCard;
-  readonly move: IssueMove | null;
+  readonly move: { toListId: string; closedAt: Date | null; isClosed: boolean } | null;
   /** The fields the issue's words were pulled into. */
   readonly pulled: readonly string[];
 }
@@ -836,15 +797,15 @@ function tellWhatTheIssueChanged(transaction: CommandTransaction, changes: Issue
         projectId: project.id,
         fromListId: card.listId,
         toListId: move.toListId,
-        closed: move.after !== null,
+        closed: move.isClosed,
         source: provider,
       },
     });
     recordWhenFinished(transaction, {
       card: { id: card.id, accountId: project.accountId, projectId: project.id },
-      before: move.before,
-      after: move.after,
-      closedAt: move.closedAt,
+      listId: move.toListId,
+      before: card.closedAt,
+      after: move.closedAt,
     });
   }
 
@@ -857,18 +818,8 @@ function tellWhatTheIssueChanged(transaction: CommandTransaction, changes: Issue
   }
 }
 
-/** Why the forge should say an issue is closed, for a card that stands this way. */
-const CLOSE_REASONS: Readonly<Record<ListEnd, CloseReason>> = {
-  done: 'completed',
-  wontDo: 'not_planned',
-};
-
 /**
  * What the issue is told, when the card is the side that changed.
- *
- * Opened or closed to match the card, and when closed, why — completed from
- * Done, not planned from Won't do — whenever the issue, as the board would show
- * it, says otherwise.
  *
  * Null when there is nothing to say: a change carrying only the ref would be a
  * request that asks the forge to leave an issue exactly as it is.
@@ -876,21 +827,17 @@ const CLOSE_REASONS: Readonly<Record<ListEnd, CloseReason>> = {
 function whatTheIssueShouldSay({
   issue,
   card,
-  cardEnd,
-  issueEnd,
+  isClosed,
 }: {
   issue: ForgeIssue;
   card: LinkedCard;
-  cardEnd: CardEnd;
-  issueEnd: CardEnd;
+  isClosed: boolean;
 }): IssueChange | null {
-  const isClosed = cardEnd !== null;
   const change: IssueChange = {
     ref: issue.ref,
     ...(card.title === issue.title ? {} : { title: card.title }),
     ...((card.description ?? '') === (issue.body ?? '') ? {} : { body: card.description }),
     ...(issue.isClosed === isClosed ? {} : { state: isClosed ? 'closed' : 'open' }),
-    ...(cardEnd === null || cardEnd === issueEnd ? {} : { stateReason: CLOSE_REASONS[cardEnd] }),
   };
 
   return Object.keys(change).length === 1 ? null : change;

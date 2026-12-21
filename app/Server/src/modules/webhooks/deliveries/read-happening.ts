@@ -190,7 +190,8 @@ interface Lists {
  *
  * A move names the lists it was between, as they are called now; a list since
  * removed is said as gone rather than dropping the message. A new card names
- * the list it was made in. Anything else names where the card is.
+ * the list it was made in, and a closed one the list it closed in. Anything
+ * else names where the card is.
  */
 async function readLists(
   database: Database,
@@ -203,7 +204,14 @@ async function readLists(
     to: { id: card.listId, name: card.listName },
   };
 
-  if (webhookEvent !== 'card.moved' && webhookEvent !== 'card.created') {
+  // A card closing names the list it closed in, which a rule can be about:
+  // Done and not Won't do. One closed before the event said so is read where
+  // the card is.
+  if (
+    webhookEvent !== 'card.moved' &&
+    webhookEvent !== 'card.created' &&
+    webhookEvent !== 'card.finished'
+  ) {
     return here;
   }
 

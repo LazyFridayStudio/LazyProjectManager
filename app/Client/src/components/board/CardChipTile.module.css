@@ -91,10 +91,11 @@
 }
 
 /*
- * Finished, said in a word.
+ * Closed, said in a word, in the colour of the list it closed in.
  *
  * The same shape as `.blocked` because it answers the same kind of question
- * about a chip, in the tone the product already keeps for work that came good.
+ * about a chip. The colour is the column's, because the list a card closed in
+ * is how it closed: green in Done, red in a red Won't do.
  * A word rather than a dimming: opacity is not a colour anybody can name, and a
  * dimmed chip on a board being scanned reads as a dimmed screen.
  */
@@ -103,12 +104,12 @@
   align-items: center;
   gap: 6px;
   padding: 3px 6px;
-  border: 1px solid var(--color-ok);
+  border: 1px solid var(--list-color, var(--color-ok));
   border-radius: var(--radius-tag);
   font-size: var(--font-size-micro);
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--color-ok);
+  color: var(--list-color, var(--color-ok));
 }
 
 .footer {

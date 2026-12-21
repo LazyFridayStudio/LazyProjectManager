@@ -20,11 +20,10 @@ export const webhookKindSchema = z.enum(WEBHOOK_KINDS);
  * What can happen to a card that a webhook can be told about.
  *
  * `card.finished` is not `card.moved` onto a list called Done. Every project
- * names its lists its own way, and finishing is reaching a list that closes
- * cards as done from anywhere that is not one — so a rule about finishing works
- * on every board without knowing what any of them call the end. A list that
- * closes cards as won't do closes them without finishing them: nothing was
- * released, and a rule that says so would be telling people it was.
+ * names its lists its own way, and this is a card closing: landing on a list
+ * that closes cards from any other list. A rule about it works on every board
+ * without knowing what any of them call the end, and one that should only hear
+ * about some of those lists (Done, say, and not Won't do) names them.
  */
 export const WEBHOOK_EVENTS = [
   'card.created',
@@ -112,7 +111,7 @@ export function describeWebhookKind(kind: WebhookKind): string {
 const EVENT_WORDS: Readonly<Record<WebhookEvent, string>> = {
   'card.created': 'A card is made',
   'card.moved': 'A card moves list',
-  'card.finished': 'A card is finished',
+  'card.finished': 'A card is closed',
   'card.updated': 'A card is changed',
 };
 

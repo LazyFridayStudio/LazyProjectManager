@@ -1,13 +1,6 @@
 import type { DatabaseTransaction } from '@lpm/database';
-import type { ListEnd } from '@lpm/shared';
 
-import {
-  BoardHasNoListsError,
-  closingStampFor,
-  endOfCard,
-  landingListFor,
-  type CardEnd,
-} from '../../../domain/index.js';
+import { BoardHasNoListsError, closingStampFor, landingListFor } from '../../../domain/index.js';
 import type { ProjectBoard } from '../cards/board-ends.js';
 import { placeAtEndOfList } from '../cards/card-positions.js';
 
@@ -17,8 +10,6 @@ export interface LeavingCard {
   readonly closedAt: Date | null;
   /** Its list's name, for a card whose board has gone and cannot be read for it. */
   readonly listName?: string;
-  /** How its list closes cards, for the same card, or one on a list since removed. */
-  readonly listClosesAs?: ListEnd | null;
 }
 
 export interface BoardChange {
@@ -30,24 +21,19 @@ export interface BoardChange {
   readonly now: Date;
 }
 
-/** Where the card is to be written, and how it stood either side of the move. */
+/** Where the card is to be written: its list, its place in it, and its stamp. */
 export interface Landing {
-  /** Its list, its place in it, and its stamp: what to write to the card. */
-  readonly row: {
-    readonly listId: string;
-    readonly position: number;
-    readonly closedAt: Date | null;
-  };
-  readonly before: CardEnd;
-  readonly after: CardEnd;
+  readonly listId: string;
+  readonly position: number;
+  readonly closedAt: Date | null;
 }
 
 /**
  * Where a card lands on another board, worked out and placed at the end.
  *
- * How it stands is read from its stamp and the list it is leaving, the reading
- * every other part of the board makes. A card on a board that has gone is read
- * from the list it was on there, which is still in the table.
+ * Closed means sitting on a list that closes cards, which is the reading every
+ * other part of the board makes. A card on a board that has gone is judged by
+ * its stamp instead, because there is no board left to read it from.
  *
  * Returns what to write rather than writing it, because the two callers differ
  * on one thing: a card somebody moves on purpose has been touched, and the cards
@@ -59,31 +45,23 @@ export async function landOnBoard(
 ): Promise<Landing> {
   const { card, from, to, now } = change;
   const leaving = from?.lists.find((list) => list.id === card.listId);
-  const before = endOfCard({
-    closedAt: card.closedAt,
-    closesAs: leaving?.closesAs ?? card.listClosesAs ?? null,
-  });
+  const isClosed = leaving?.closesCards ?? card.closedAt !== null;
 
   const listId = landingListFor(
-    { listName: leaving?.name ?? card.listName ?? '', end: before },
+    { listName: leaving?.name ?? card.listName ?? '', isClosed },
     to.lists,
   );
+
   const landed = to.lists.find((list) => list.id === listId);
 
   if (listId === null || landed === undefined) {
     throw new BoardHasNoListsError(to.name);
   }
 
-  const closedAt = closingStampFor({
-    closesAs: landed.closesAs,
-    was: before,
-    closedAt: card.closedAt,
-    now,
-  });
-
   return {
-    row: { listId, position: await placeAtEndOfList(transaction, listId), closedAt },
-    before,
-    after: endOfCard({ closedAt, closesAs: landed.closesAs }),
+    listId,
+    position: await placeAtEndOfList(transaction, listId),
+    // The stamp it had, because changing board is not closing it again.
+    closedAt: closingStampFor({ closesCards: landed.closesCards, closedAt: card.closedAt, now }),
   };
 }

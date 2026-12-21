@@ -101,21 +101,3 @@ export const boardNameSchema = z.string().trim().min(1, 'Name the board.').max(6
  * hold anything, which is a list nobody can use.
  */
 export const wipLimitSchema = z.number().int().positive().max(999);
-
-/**
- * How a list closes the cards that land on it, as its `closesAs` says.
- *
- * A list either leaves a card open (null) or closes it, and there are two ways
- * to be closed: the work was **done**, or it **won't** be. Both are finished as
- * far as the board is concerned — crossed off, out of the open count, the issue
- * closed — but only done is news. A webhook told "finished" says Released, and
- * a card nobody is going to do has not been released.
- *
- * The same two the forges keep: GitHub closes an issue as completed or as not
- * planned, which is where a won't-do card's issue goes.
- */
-export const LIST_ENDS = ['done', 'wontDo'] as const;
-
-export type ListEnd = (typeof LIST_ENDS)[number];
-
-export const listEndSchema = z.enum(LIST_ENDS);

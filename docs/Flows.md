@@ -326,7 +326,7 @@ sequenceDiagram
         rect rgb(120, 120, 120)
             note over W,DB: One command, one transaction
             W->>DB: a card for each new issue,<br/>on the main board
-            W->>DB: closed → its own board's Done<br/>(not planned → its Won't do)<br/>reopened → back out
+            W->>DB: closed → its own board's Done<br/>reopened → back out
             W->>DB: append events
         end
         W->>G: labels, title, body, open or closed —<br/>whichever side changed last
@@ -358,12 +358,11 @@ that board's own ends: closing its issue moves it to that board's Done list, and
 reopening it to that board's first. A board's list names are labels like any
 other; two boards with a list of the same name wear the same label.
 
-**Done and Won't do are GitHub's two reasons.** A list closes cards as done or
-as won't do. A card that lands on Won't do closes its issue as _not planned_,
-and on Done as _completed_. An issue closed as not planned lands on the board's
-Won't do list, wherever that sits, and on Done when the board has none. The
-issue is read as the board would show it, so a board with no Won't do list never
-rewrites an issue's reason.
+**Any list that closes cards closes the issue.** A card in Won't do is as
+closed as one in Done, so its issue closes, and an issue closed on the forge
+leaves it there. An issue closed with its card still open moves the card to
+the board's Done: its last list that closes cards, so a Won't do column sitting
+before Done is passed over.
 
 > `modules/board/sync/sync-due-projects.ts`,
 > `modules/board/sync/claim-the-sync.ts`,
@@ -417,18 +416,19 @@ sequenceDiagram
 **The board says what happened; the worker decides who hears.** A command only
 appends the event it always has — `board.cardCreated`, `board.cardMoved`,
 `board.cardChangedBoard`, `board.cardUpdated`, and `board.cardFinished` wherever
-a card arrives on a list that closes cards as done from anywhere that did not.
-Won't do closes a card without finishing it, so a "Released" post never goes out
-for work nobody did. A repository sync appends the
+a card closes: it arrives on a list that closes cards from any other list. The
+event names that list, and a rule can name the lists it cares about, so a
+"Released" post can hear Done and not Won't do. A repository sync appends the
 same when an issue moves or renames a card, marked with the forge as the one who
 did it. An edit names only the fields that really changed, so a saved form is
 not fourteen changes.
 
-**Finishing is the event, not the move.** Moving a card that is already
-finished, along Done or to another board, stamps nothing and says nothing. A
+**Closing is the event, not the move.** Moving a card along the list it closed
+in, or to another board, stamps nothing and says nothing. Moving it from one
+list that closes cards to another, Won't do to Done, closes it afresh there. A
 card made straight onto Done was never open, and an issue that arrives already
-closed is history rather than news. Changing what a list closes cards as closes
-or reopens the cards on it, and finishes none of them.
+closed is history rather than news. Switching a list to close cards, or not,
+closes or reopens the cards on it and says none of them closed.
 
 **Nothing is sent inside a command.** A command's transaction is the board's; a
 webhook that is slow or down is not allowed to hold it or fail it.

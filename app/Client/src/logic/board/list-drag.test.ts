@@ -29,7 +29,7 @@ function list(id: string, cards: CardChip[] = []): BoardList {
     name: id,
     color: '#adadad',
     wipLimit: null,
-    closesAs: null,
+    closesCards: false,
     count: cards.length,
     cards,
   };

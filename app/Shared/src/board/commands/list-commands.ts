@@ -1,12 +1,7 @@
 import { z } from 'zod';
 
 import { defineCommand } from '../../envelope/command-definition.js';
-import {
-  listColorSchema,
-  listEndSchema,
-  listNameSchema,
-  wipLimitSchema,
-} from '../board-vocabulary.js';
+import { listColorSchema, listNameSchema, wipLimitSchema } from '../board-vocabulary.js';
 
 const listIdSchema = z.string().uuid();
 
@@ -17,8 +12,8 @@ const listIdSchema = z.string().uuid();
  * in the middle of one is a list somebody has to go looking for. Dragging it
  * somewhere else is `board.moveList`.
  *
- * It leaves cards open unless `closesAs` says otherwise — so a new working stage
- * added to the end does not quietly become where the board's work finishes.
+ * It leaves cards open unless `closesCards` says otherwise, so a new working
+ * stage added to the end does not quietly start closing the cards put in it.
  */
 export const createListCommand = defineCommand(
   'board.createList',
@@ -27,7 +22,7 @@ export const createListCommand = defineCommand(
     name: listNameSchema,
     color: listColorSchema,
     wipLimit: wipLimitSchema.nullish(),
-    closesAs: listEndSchema.nullish(),
+    closesCards: z.boolean().optional(),
   }),
 );
 
@@ -37,10 +32,9 @@ export const createListCommand = defineCommand(
  * `wipLimit` sent as null removes the limit; leaving it out keeps it, as
  * everywhere else.
  *
- * `closesAs` changes what landing on the list means, and the cards already on
- * it change with it: they close, or open again, as if they had just arrived. A
- * board always keeps one list that closes cards, so the last one cannot be set
- * to leave them open.
+ * `closesCards` changes what landing on the list means, and the cards already on
+ * it change with it: they close, or open again. A board always keeps one list
+ * that closes cards, so the last one cannot be switched off.
  */
 export const updateListCommand = defineCommand(
   'board.updateList',
@@ -49,7 +43,7 @@ export const updateListCommand = defineCommand(
     name: listNameSchema.optional(),
     color: listColorSchema.optional(),
     wipLimit: wipLimitSchema.nullable().optional(),
-    closesAs: listEndSchema.nullable().optional(),
+    closesCards: z.boolean().optional(),
     /** Where a card usually goes from here. Advice the board offers, not a rule. */
     nextListId: listIdSchema.nullable().optional(),
     /** Where a card goes when it is sent back. */

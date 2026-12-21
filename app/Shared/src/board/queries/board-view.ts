@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineQuery } from '../../envelope/query-definition.js';
 import { projectSlugSchema } from '../../projects/project-vocabulary.js';
-import { cardPrioritySchema, listEndSchema } from '../board-vocabulary.js';
+import { cardPrioritySchema } from '../board-vocabulary.js';
 import { cardTypeSummarySchema } from '../card-type-vocabulary.js';
 import { taskSearchSchema } from './task-search.js';
 
@@ -100,8 +100,8 @@ export const boardListSchema = z.object({
   name: z.string(),
   color: z.string(),
   wipLimit: z.number().int().nullable(),
-  /** How the list closes the cards that land on it, or null for one that leaves them open. */
-  closesAs: listEndSchema.nullable(),
+  /** Whether a card that lands on the list is closed by arriving there. */
+  closesCards: z.boolean(),
   /**
    * Every open card in the list.
    *

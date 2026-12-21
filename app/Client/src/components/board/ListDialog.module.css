@@ -1,0 +1,15 @@
+/* The switch for whether the list closes cards, its words beside it. */
+.closes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+/* Said under the switch, as a field says what is wrong with it. */
+.problem {
+  margin: 4px 0 0;
+  font-size: var(--font-size-small);
+  color: var(--color-danger);
+}

@@ -229,7 +229,7 @@ describe('GIVEN the migration set', () => {
         '0076-a-tab-lays-its-metrics-out',
         '0077-a-divider-runs-between-columns',
         '0078-a-card-shows-the-range-it-is-given',
-        '0079-a-list-says-how-it-closes-cards',
+        '0079-a-list-can-close-cards',
       ]);
       expect(provided).toEqual(names);
     });
@@ -319,7 +319,7 @@ describe('GIVEN the migration set', () => {
         '0076-a-tab-lays-its-metrics-out',
         '0077-a-divider-runs-between-columns',
         '0078-a-card-shows-the-range-it-is-given',
-        '0079-a-list-says-how-it-closes-cards',
+        '0079-a-list-can-close-cards',
       ]);
     });
   });
@@ -730,7 +730,7 @@ describe('GIVEN the migration set', () => {
   });
 
   describe('WHEN migrations are rolled back one at a time', () => {
-    it('THEN a list no longer says how it closes cards', async () => {
+    it('THEN no list has a switch for closing cards', async () => {
       const { error } = await rollbackLastMigration(urlForDatabase(TEST_DATABASE_NAME));
       let columns: string[] = [];
 
@@ -744,7 +744,7 @@ describe('GIVEN the migration set', () => {
       });
 
       expect(error).toBeUndefined();
-      expect(columns).not.toContain('closes_as');
+      expect(columns).not.toContain('closes_cards');
     });
 
     it('THEN every card shows the last 30 days again', async () => {
@@ -2474,11 +2474,11 @@ describe('GIVEN the migration set', () => {
   });
 
   /*
-   * Also last, and also from a complete schema to a complete schema. Before a
-   * list said how it closes cards, a board's last list did it; after, that list
-   * says so and nothing else does, so every board closes cards where it did.
+   * Also last, and also from a complete schema to a complete schema. Before any
+   * list could close cards, a board's last list did it; after, that list has the
+   * switch on and nothing else does, so every board closes cards where it did.
    */
-  describe('WHEN boards made before a list said how it closes cards are migrated', () => {
+  describe('WHEN boards made before any list could close cards are migrated', () => {
     const QUAY = '00000000-0000-4000-8000-00000000e001';
     const MAIN = '00000000-0000-4000-8000-00000000e0b1';
     const SPRINT = '00000000-0000-4000-8000-00000000e0b2';
@@ -2511,39 +2511,37 @@ describe('GIVEN the migration set', () => {
       expect(error).toBeUndefined();
     });
 
-    it('THEN only the last list still on each board closes cards, as done', async () => {
+    it('THEN only the last list still on each board closes cards', async () => {
       await withTestDatabase(async (database) => {
-        const lists = await sql<{ name: string; closes_as: string | null }>`
-          select list.name, list.closes_as from list
+        const lists = await sql<{ name: string; closes_cards: boolean }>`
+          select list.name, list.closes_cards from list
             join board on board.id = list.board_id
           where board.project_id = ${QUAY}
           order by board.position, list.position
         `.execute(database);
 
         expect(lists.rows).toEqual([
-          { name: 'Backlog', closes_as: null },
+          { name: 'Backlog', closes_cards: false },
           // Nothing says it was anything but an ordinary column, so it stays one
-          // until somebody sets it to close cards.
-          { name: 'Wont DO', closes_as: null },
-          { name: 'In progress', closes_as: null },
-          { name: 'Done', closes_as: 'done' },
+          // until somebody switches it on.
+          { name: 'Wont DO', closes_cards: false },
+          { name: 'In progress', closes_cards: false },
+          { name: 'Done', closes_cards: true },
           // Archived, so it was not the end of the board any more.
-          { name: 'Old shipped', closes_as: null },
-          { name: 'Everything', closes_as: 'done' },
+          { name: 'Old shipped', closes_cards: false },
+          { name: 'Everything', closes_cards: true },
         ]);
       });
     });
 
-    it('THEN a list closes cards as done or as won’t do, and as nothing else', async () => {
+    it('THEN a list made without saying leaves cards open', async () => {
       await withTestDatabase(async (database) => {
-        const closesAs = (value: string | null) =>
-          sql`update list set closes_as = ${value} where name = 'Wont DO' and board_id = ${MAIN}`.execute(
-            database,
-          );
+        const made = await sql<{ closes_cards: boolean }>`
+          insert into list (board_id, name, position) values (${MAIN}, 'Later', 5000)
+          returning closes_cards
+        `.execute(database);
 
-        await closesAs('wontDo');
-        await closesAs(null);
-        await expect(closesAs('finished')).rejects.toThrow(/list_closes_as_check/);
+        expect(made.rows).toEqual([{ closes_cards: false }]);
       });
     });
   });

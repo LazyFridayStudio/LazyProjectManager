@@ -6,8 +6,8 @@ import { askForge } from './forge-request.js';
  *
  * Narrow on purpose. Three things happen here — an issue is raised for a card
  * that has none, an issue's title and body are brought into line with its card,
- * and an issue is closed, as completed or not planned, or reopened to match
- * where its card sits. Nothing else about an issue is ever written.
+ * and an issue is closed or reopened to match where its card sits. Nothing else
+ * about an issue is ever written.
  */
 
 export interface IssueToRaise {
@@ -73,28 +73,19 @@ export async function raiseIssue(
   };
 }
 
-/** Why an issue is closed, in GitHub's words: done is completed, won't do is not planned. */
-export type CloseReason = 'completed' | 'not_planned';
-
 export interface IssueChange {
   readonly ref: string;
   readonly title?: string;
   readonly body?: string | null;
   /** `open` or `closed`, when the board and the issue disagree about it. */
   readonly state?: 'open' | 'closed';
-  /**
-   * Why it is closed, sent whenever it is closed or the reason has changed —
-   * a card moved from Done to Won't do closes nothing, but the issue should
-   * stop saying the work was completed. Gitea has no reasons and ignores it.
-   */
-  readonly stateReason?: CloseReason;
 }
 
 /**
  * Brings an issue into line with its card.
  *
- * One request, because the forge takes every field at once and a request each
- * would be that many chances for half of it to land.
+ * One request, because the forge takes all three fields at once and three
+ * requests would be three chances for half of it to land.
  */
 export async function changeIssue(reader: RepositoryReader, change: IssueChange): Promise<void> {
   const body: Record<string, unknown> = {};
@@ -109,10 +100,6 @@ export async function changeIssue(reader: RepositoryReader, change: IssueChange)
 
   if (change.state !== undefined) {
     body.state = change.state;
-  }
-
-  if (change.stateReason !== undefined) {
-    body.state_reason = change.stateReason;
   }
 
   if (Object.keys(body).length === 0) {

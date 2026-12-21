@@ -1,22 +1,21 @@
 import type { Database, DatabaseTransaction } from '@lpm/database';
-import type { ListEnd } from '@lpm/shared';
 
-import { arrivingListOf, finishingListOf, InvariantViolatedError } from '../../../domain/index.js';
+import { arrivingListOf, closingListOf, InvariantViolatedError } from '../../../domain/index.js';
 
 /** A list, as both ends of a board need to read it. */
 export interface BoardList {
   readonly id: string;
   readonly name: string;
   readonly color: string;
-  /** How it closes the cards that land on it, or null for a list that leaves them open. */
-  readonly closesAs: ListEnd | null;
+  /** Whether a card that lands on it is closed by arriving there. */
+  readonly closesCards: boolean;
 }
 
-/** Where a card goes on, where it goes each way it can close, and every list between. */
+/** Where a card goes on, where it goes when closed, and every list between. */
 export interface BoardEnds {
   readonly arriving: string;
-  /** Where a card closed each way goes: done to Done, won't do to Won't do. */
-  readonly closing: Readonly<Record<ListEnd, string>>;
+  /** The board's last list that closes cards: its Done, whatever it is called. */
+  readonly finished: string;
   readonly lists: readonly BoardList[];
 }
 
@@ -30,22 +29,20 @@ export interface ProjectBoard {
 /**
  * The ends of a board whose lists are already in hand.
  *
- * Work arrives on the first list that leaves cards open, and a card closed one
- * way goes to the first list that closes cards that way — or, on a board with no
- * Won't do column, to wherever it closes cards at all. See `landingListFor` for
- * why by position rather than by name.
+ * Work arrives on the first list that leaves cards open, and a card closed with
+ * nothing saying where goes to the last list that closes cards. See
+ * `landingListFor` for why by position rather than by name.
  *
- * Each board has its own ends: a card in a sprint board's Done is finished
+ * Each board has its own ends: a card in a sprint board's Done is closed
  * whatever the main board's columns are called.
  *
  * Throws for a board with every list archived, or with none that closes cards.
- * Nothing can be put on the first, and nothing finished on the second, and
+ * Nothing can be put on the first, and nothing closed on the second, and
  * inventing a list to stand in would be this deciding what somebody's board is.
  */
 export function endsOf(lists: readonly BoardList[]): BoardEnds {
   const arriving = arrivingListOf(lists)?.id;
-  const done = finishingListOf(lists, 'done')?.id;
-  const wontDo = finishingListOf(lists, 'wontDo')?.id;
+  const finished = closingListOf(lists)?.id;
 
   if (arriving === undefined) {
     throw new InvariantViolatedError(
@@ -53,13 +50,13 @@ export function endsOf(lists: readonly BoardList[]): BoardEnds {
     );
   }
 
-  if (done === undefined || wontDo === undefined) {
+  if (finished === undefined) {
     throw new InvariantViolatedError(
-      'This board has no list that closes cards. Set one to close them and try again.',
+      'This board has no list that closes cards. Switch it on for one and try again.',
     );
   }
 
-  return { arriving, closing: { done, wontDo }, lists };
+  return { arriving, finished, lists };
 }
 
 /**
@@ -84,7 +81,7 @@ export async function readProjectBoards(
       'list.id as listId',
       'list.name as listName',
       'list.color as listColor',
-      'list.closesAs as listClosesAs',
+      'list.closesCards as listClosesCards',
     ])
     .where('board.projectId', '=', projectId)
     .where('board.archivedAt', 'is', null)
@@ -107,7 +104,7 @@ export async function readProjectBoards(
         id: row.listId,
         name: row.listName,
         color: row.listColor,
-        closesAs: row.listClosesAs,
+        closesCards: row.listClosesCards === true,
       });
     }
   }

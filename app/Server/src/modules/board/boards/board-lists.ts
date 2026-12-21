@@ -1,5 +1,4 @@
 import type { DatabaseTransaction } from '@lpm/database';
-import type { ListEnd } from '@lpm/shared';
 
 import { DEFAULT_LISTS, POSITION_STEP } from '../../../domain/index.js';
 
@@ -9,7 +8,7 @@ interface ListShape {
   readonly name: string;
   readonly color: string;
   readonly wipLimit: number | null;
-  readonly closesAs: ListEnd | null;
+  readonly closesCards: boolean;
   readonly nextListId: string | null;
   readonly backListId: string | null;
 }
@@ -17,7 +16,7 @@ interface ListShape {
 /**
  * Gives a new board its lists: a copy of another board's, or the defaults.
  *
- * A copy keeps the names, colours and limits, how each closes cards, and where
+ * A copy keeps the names, colours and limits, whether each closes cards, and where
  * each list usually sends a card next — pointed at the new board's own lists,
  * since pointing at the old board's would offer a step off the board. Positions
  * are laid out afresh, a step apart, because the old board's could be anything
@@ -42,7 +41,7 @@ export async function giveBoardItsLists(
         name: shape.name,
         color: shape.color,
         wipLimit: shape.wipLimit,
-        closesAs: shape.closesAs,
+        closesCards: shape.closesCards,
         position: (index + 1) * POSITION_STEP,
       })
       .returning('id')
@@ -82,7 +81,7 @@ async function copyFlow(
 async function listsOf(transaction: DatabaseTransaction, boardId: string): Promise<ListShape[]> {
   return transaction
     .selectFrom('list')
-    .select(['id', 'name', 'color', 'wipLimit', 'closesAs', 'nextListId', 'backListId'])
+    .select(['id', 'name', 'color', 'wipLimit', 'closesCards', 'nextListId', 'backListId'])
     .where('boardId', '=', boardId)
     .where('archivedAt', 'is', null)
     .orderBy('position')
@@ -95,7 +94,7 @@ function defaultShapes(): ListShape[] {
     name: list.name,
     color: list.color,
     wipLimit: list.wipLimit,
-    closesAs: list.closesAs,
+    closesCards: list.closesCards,
     nextListId: null,
     backListId: null,
   }));

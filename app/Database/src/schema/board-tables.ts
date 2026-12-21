@@ -1,4 +1,4 @@
-import type { CardPriority, ListEnd } from '@lpm/shared';
+import type { CardPriority } from '@lpm/shared';
 import type { ColumnType, Generated } from 'kysely';
 
 /**
@@ -54,11 +54,11 @@ export interface ListTable {
   /** Null is no limit. */
   wipLimit: number | null;
   /**
-   * How the list closes a card that lands on it: `done`, `wontDo`, or null for
-   * a list that leaves it open. A board in use keeps at least one list that
-   * closes cards. Left out of an insert, a list leaves cards open.
+   * Whether a card that lands on the list is closed by arriving there. A board
+   * in use keeps at least one list that does. Left out of an insert, a list
+   * leaves cards open.
    */
-  closesAs: ColumnType<ListEnd | null, ListEnd | null | undefined, ListEnd | null>;
+  closesCards: Generated<boolean>;
   position: Position;
   /** Where a card usually goes from here. Advice, not a rule. */
   nextListId: string | null;

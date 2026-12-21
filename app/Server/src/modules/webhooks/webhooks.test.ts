@@ -1062,6 +1062,52 @@ describe('GIVEN a project that tells webhooks about its cards', () => {
       ]);
     });
 
+    it('THEN a rule about closing that names Done hears Done, and not a Won’t do column', async () => {
+      // Jake's "Released" rules, on a board whose Won't do column closes cards too.
+      await connectDiscord([
+        {
+          event: 'card.finished',
+          filters: { toLists: ['done'] },
+          template: 'Released: {{card.title}}',
+        },
+      ]);
+      calls = [];
+      const [main] = await boardIds();
+      await command('board.createList', {
+        boardId: main,
+        name: 'Wont DO',
+        color: '#ef6a6a',
+        closesCards: true,
+      });
+      const shipped = await makeCard('Gulls steal the bread');
+      const dropped = await makeCard('Bread respawns');
+
+      await moveTo(shipped, 'Done');
+      await moveTo(dropped, 'Wont DO');
+      await workerPass();
+
+      expect(await eventsNamed('board.cardFinished')).toHaveLength(2);
+      expect(messages().map(contentOf)).toEqual(['Released: Gulls steal the bread']);
+    });
+
+    it('THEN a card closed with the usual words says the list it closed in', async () => {
+      await connectDiscord([{ event: 'card.finished' }]);
+      calls = [];
+      const [main] = await boardIds();
+      await command('board.createList', {
+        boardId: main,
+        name: 'Wont DO',
+        color: '#ef6a6a',
+        closesCards: true,
+      });
+      const dropped = await makeCard('Bread respawns');
+
+      await moveTo(dropped, 'Wont DO');
+      await workerPass();
+
+      expect(messages().map(contentOf)).toEqual(['✅ **Wont DO:** Bread respawns']);
+    });
+
     it('THEN a card reordered in its own list has not moved, and a rule for moves hears nothing', async () => {
       await connectDiscord([{ event: 'card.moved' }]);
       calls = [];

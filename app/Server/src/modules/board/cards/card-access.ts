@@ -1,5 +1,4 @@
 import type { Database, DatabaseTransaction } from '@lpm/database';
-import type { ListEnd } from '@lpm/shared';
 
 import type { RequestActor } from '../../../cqrs/request-context.js';
 import {
@@ -35,8 +34,6 @@ export interface WritableCard {
   readonly boardId: string;
   /** The stamp a move keeps or clears, rather than one it writes afresh. */
   readonly closedAt: Date | null;
-  /** How the list it is on closes cards, which with the stamp says how it stands. */
-  readonly listClosesAs: ListEnd | null;
   /** How much of the project the caller reaches, which the loader has checked. */
   readonly reached: AccessLevel;
 }
@@ -79,10 +76,7 @@ export async function loadWritableCard(
  * No board: a project has several, and which one a write lands on is said by
  * the list it names — see `loadListInProject`.
  */
-export type WritableProject = Omit<
-  WritableCard,
-  'id' | 'listId' | 'boardId' | 'closedAt' | 'listClosesAs'
->;
+export type WritableProject = Omit<WritableCard, 'id' | 'listId' | 'boardId' | 'closedAt'>;
 
 /**
  * The project a card is about to be created in, checked the same way.
@@ -148,7 +142,7 @@ export interface BoardListRow {
   readonly id: string;
   readonly name: string;
   readonly wipLimit: number | null;
-  readonly closesAs: ListEnd | null;
+  readonly closesCards: boolean;
 }
 
 /**
@@ -164,7 +158,7 @@ export async function loadListOnBoard(
 ): Promise<BoardListRow> {
   const list = await database
     .selectFrom('list')
-    .select(['id', 'name', 'wipLimit', 'closesAs'])
+    .select(['id', 'name', 'wipLimit', 'closesCards'])
     .where('id', '=', listId)
     .where('boardId', '=', boardId)
     .where('archivedAt', 'is', null)
@@ -197,7 +191,7 @@ export async function loadListInProject(
   const list = await database
     .selectFrom('list')
     .innerJoin('board', 'board.id', 'list.boardId')
-    .select(['list.id', 'list.name', 'list.wipLimit', 'list.closesAs', 'list.boardId'])
+    .select(['list.id', 'list.name', 'list.wipLimit', 'list.closesCards', 'list.boardId'])
     .where('list.id', '=', listId)
     .where('list.archivedAt', 'is', null)
     .where('board.projectId', '=', projectId)
@@ -241,7 +235,6 @@ function selectCardWithProject(request: CardAccessRequest) {
       'card.accountId as accountId',
       'card.listId as listId',
       'card.closedAt as closedAt',
-      'list.closesAs as listClosesAs',
       'project.id as projectId',
       'project.slug as projectSlug',
       'project.code as projectCode',
@@ -305,8 +298,8 @@ export async function loadWritableBoard(
 
 export interface WritableList extends Omit<WritableBoard, 'boardName'> {
   readonly listId: string;
-  /** How it closes cards now, before whatever is about to change it. */
-  readonly closesAs: ListEnd | null;
+  /** Whether it closes cards now, before whatever is about to change it. */
+  readonly closesCards: boolean;
 }
 
 /** A list the caller may change, reached through its board and project. */
@@ -323,7 +316,7 @@ export async function loadWritableList(
       'project.id as projectId',
       'board.id as boardId',
       'list.id as listId',
-      'list.closesAs as closesAs',
+      'list.closesCards as closesCards',
       'project.archivedAt as projectArchivedAt',
     ])
     .select(reachedLevel(request).as('reached'))

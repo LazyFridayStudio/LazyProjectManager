@@ -29,7 +29,7 @@ function board({ wipIsAdvisory, wipLimit, count }: BoardShape): BoardView {
         name: 'In progress',
         color: '#f0de8a',
         wipLimit,
-        closesAs: null,
+        closesCards: false,
         count,
         cards: [],
       },

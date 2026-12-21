@@ -104,6 +104,19 @@ describe('GIVEN a card that answers a post has been finished, told with the defa
     });
   });
 
+  describe('WHEN it closed in a list other than Done', () => {
+    it('THEN it says the list it closed in, rather than calling it done', () => {
+      const message = renderMessage({
+        template: null,
+        event: 'card.finished',
+        kind: 'discord',
+        facts: facts({ list: { from: null, to: 'Wont DO' } }),
+      });
+
+      expect(message).toBe('✅ **Wont DO:** Gulls steal the bread');
+    });
+  });
+
   describe('WHEN the post became a great many cards', () => {
     it('THEN ten are named and the rest are counted', () => {
       const left = Array.from({ length: 14 }, (_, index) =>
@@ -249,9 +262,9 @@ describe('GIVEN a template somebody wrote', () => {
 
 describe('GIVEN the default words for each platform', () => {
   it("THEN Slack's bold is a single star, and a JSON webhook's text has none", () => {
-    expect(defaultTemplate('card.finished', 'discord')).toContain('**Done:**');
-    expect(defaultTemplate('card.finished', 'slack')).toContain('*Done:*');
-    expect(defaultTemplate('card.finished', 'json')).toContain('✅ Done:');
+    expect(defaultTemplate('card.finished', 'discord')).toContain('**{{list.to}}:**');
+    expect(defaultTemplate('card.finished', 'slack')).toContain('*{{list.to}}:*');
+    expect(defaultTemplate('card.finished', 'json')).toContain('✅ {{list.to}}:');
   });
 });
 
@@ -277,5 +290,23 @@ describe('GIVEN a rule', () => {
       'filters.fromLists',
       'filters.fields',
     ]);
+  });
+
+  it('THEN a rule about a card closing can name the lists it closes in', () => {
+    const rule = webhookRuleInputSchema.parse({
+      event: 'card.finished',
+      filters: { toLists: ['Done'] },
+    });
+
+    expect(rule.filters.toLists).toEqual(['Done']);
+  });
+
+  it('THEN a rule about a card being made cannot name lists', () => {
+    const result = webhookRuleInputSchema.safeParse({
+      event: 'card.created',
+      filters: { toLists: ['Backlog'] },
+    });
+
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['filters.toLists']);
   });
 });

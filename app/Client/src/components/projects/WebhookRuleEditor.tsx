@@ -149,8 +149,9 @@ interface FormPart {
 }
 
 /**
- * Which cards the rule is about: boards, types, and for a move the lists, by
- * name, so one rule covers every board whose lists are called the same.
+ * Which cards the rule is about: boards, types, and for a move or a close the
+ * lists, by name, so one rule covers every board whose lists are called the
+ * same.
  */
 function WhichCards({
   project,
@@ -207,6 +208,18 @@ function WhichCards({
             }}
           />
         </div>
+      )}
+
+      {form.event === 'card.finished' && (
+        <Field
+          label="Closed in lists"
+          placeholder="Any list that closes cards"
+          hint="Done, say, and not Won’t do. Names, with commas between."
+          value={form.toLists}
+          onChange={(event) => {
+            change({ toLists: event.target.value });
+          }}
+        />
       )}
 
       {form.event === 'card.updated' && (

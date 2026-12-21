@@ -293,23 +293,20 @@ board; a linked card on any board closes onto that board's own Done list.
 
 ### Lists that close cards
 
-Every list in `board.view` says how it treats a card that lands on it, in
-`closesAs`:
+Every list in `board.view` says whether a card that lands on it is closed by
+arriving there, in `closesCards`. A new board's Done does; Backlog, In progress
+and Ready for review do not. Any other list can be switched on too, a Won't do
+column for one, and the list a card closed in is how it closed: the card is
+drawn closed in that list's colour.
 
-| `closesAs` | A card landing here                                                  |
-| ---------- | -------------------------------------------------------------------- |
-| `null`     | Stays open, as on Backlog or In progress                             |
-| `"done"`   | Is closed and finished: crossed off, and `card.finished` webhooks go |
-| `"wontDo"` | Is closed and crossed off, but not finished: no webhook says so      |
-
-Change it with `board.updateList` (`listId`, `closesAs`), or set it when the
-list is made with `board.createList`. The cards already on the list close or
-open again with it. A board always keeps at least one list that closes cards,
-so setting the last one to `null`, or archiving it, is refused with a 422 on
-`closesAs`. Set another list first.
+Switch it with `board.updateList` (`listId`, `closesCards`), or when the list
+is made with `board.createList`. The cards already on the list close or open
+again with it. A board always keeps at least one list that closes cards, so
+switching the last one off, or archiving it, is refused with a 422 on
+`closesCards`. Switch another list on first.
 
 ```bash
--d '{"commandId":"<uuid>","listId":"<id>","closesAs":"wontDo"}'  → /api/c/board.updateList
+-d '{"commandId":"<uuid>","listId":"<id>","closesCards":true}'  → /api/c/board.updateList
 ```
 
 Making and removing boards is shaping the board, the same permission as adding a
@@ -364,14 +361,15 @@ this happens to a card (`event`), to these cards (`filters`), tell this place
 | --------------- | ----------------------------------------------------------------------------- |
 | `card.created`  | A card is made, by hand or by a repository sync (not one that arrives closed) |
 | `card.moved`    | A card moves to another list, on its board or onto another board              |
-| `card.finished` | A card lands on a list that closes cards as done, whatever it is called       |
+| `card.finished` | A card closes: it lands on a list that closes cards, from any other list      |
 | `card.updated`  | A card's fields are edited. Only fields that really changed count             |
 
 | `filters` (each `null` for any) | Means                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------- |
 | `boardIds`                      | Only cards on these boards                                                |
 | `cardTypeIds`                   | Only cards of these types                                                 |
-| `fromLists`, `toLists`          | `card.moved` only: list **names**, ignoring case, on any board            |
+| `fromLists`, `toLists`          | `card.moved`: list **names**, ignoring case, on any board                 |
+| `toLists`                       | `card.finished`: the lists it closed in, so `["Done"]` skips Won't do     |
 | `fields`                        | `card.updated` only: `title`, `priority`, `assigneeId`, `dueOn` and so on |
 
 | `target`           | Goes to                                                                       |

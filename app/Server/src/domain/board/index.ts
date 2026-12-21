@@ -15,7 +15,7 @@ export {
 
 export {
   arrivingListOf,
-  finishingListOf,
+  closingListOf,
   landingListFor,
   type CardChangingBoard,
   type ListOnABoard,

@@ -118,7 +118,9 @@ const DEFAULT_TEMPLATES: Readonly<Record<WebhookEvent, string>> = {
   'card.created': '🆕 **New card:** {{card.link}} {{card.title}}{{board.tag}}, in {{list.to}}',
   'card.moved':
     '➡️ {{card.link}} {{card.title}}{{board.tag}}: {{list.from}} → **{{list.to}}**, by {{actor.name}}',
-  'card.finished': '✅ **Done:** {{card.title}}{{board.tag}}\n{{parts.summary}}',
+  // The list it closed in, because any list can close a card: Done says Done,
+  // and Won't do does not say Done.
+  'card.finished': '✅ **{{list.to}}:** {{card.title}}{{board.tag}}\n{{parts.summary}}',
   'card.updated':
     '✏️ {{card.link}} {{card.title}}{{board.tag}}: {{actor.name}} changed the {{changes}}',
 };

@@ -5,7 +5,6 @@ import {
   moveListCommand,
   updateListCommand,
   type CommandSuccess,
-  type ListEnd,
 } from '@lpm/shared';
 
 import { defineCommandHandler } from '../../../cqrs/command-registry.js';
@@ -38,9 +37,9 @@ import { placeList } from '../lists/list-positions.js';
  * middle of one is a list somebody has to go looking for.
  *
  * It leaves cards open unless it is told otherwise — except on a board with no
- * list that closes cards, where it closes them as done. Every list on such a
- * board was removed, and a board whose one list could never finish anything is
- * not one anybody asked for.
+ * list that closes cards, where it closes them. Every list on such a board was
+ * removed, and a board whose one list could never close anything is not one
+ * anybody asked for.
  */
 export const createListHandler = defineCommandHandler({
   definition: createListCommand,
@@ -52,7 +51,7 @@ export const createListHandler = defineCommandHandler({
       name: string;
       color: string;
       wipLimit?: number | null;
-      closesAs?: ListEnd | null;
+      closesCards?: boolean;
     },
     context,
   ): Promise<CommandSuccess> {
@@ -83,7 +82,7 @@ export const createListHandler = defineCommandHandler({
             name: input.name,
             color: input.color,
             wipLimit: input.wipLimit ?? null,
-            closesAs: input.closesAs ?? (boardCloses ? null : 'done'),
+            closesCards: input.closesCards ?? !boardCloses,
             position: positionBetween(readPosition(last?.lastPosition), null),
           })
           .returning('id')
@@ -111,7 +110,7 @@ interface UpdateListInput {
   name?: string;
   color?: string;
   wipLimit?: number | null;
-  closesAs?: ListEnd | null;
+  closesCards?: boolean;
   nextListId?: string | null;
   backListId?: string | null;
 }
@@ -119,9 +118,9 @@ interface UpdateListInput {
 /**
  * Renames a list, recolours it, or changes what it will hold.
  *
- * Changing how it closes cards changes the cards already on it as well — see
- * `bringCardsInLine` — and is refused for the last list on its board that
- * closes cards.
+ * Switching whether it closes cards changes the cards already on it as well —
+ * see `bringCardsInLine` — and switching it off is refused for the last list on
+ * its board that closes cards.
  */
 export const updateListHandler = defineCommandHandler({
   definition: updateListCommand,
@@ -161,7 +160,7 @@ async function updateList(request: UpdateListRequest): Promise<void> {
     'name',
     'color',
     'wipLimit',
-    'closesAs',
+    'closesCards',
     'nextListId',
     'backListId',
   ] as const) {
@@ -179,20 +178,22 @@ async function updateList(request: UpdateListRequest): Promise<void> {
   // A list that flows into itself is a loop the board would offer forever.
   assertFlowIsNotSelfReferential(list.listId, input);
 
-  const closesAs = input.closesAs === undefined ? list.closesAs : input.closesAs;
+  const closesCards = input.closesCards ?? list.closesCards;
+  const switched = closesCards !== list.closesCards;
 
-  if (closesAs === null) {
+  if (!closesCards) {
     await assertBoardStillCloses(transaction.database, list);
   }
 
   await transaction.database.updateTable('list').set(patch).where('id', '=', list.listId).execute();
 
-  const cardsChanged = await bringCardsInLine(transaction.database, {
-    listId: list.listId,
-    from: list.closesAs,
-    to: closesAs,
-    now: new Date(),
-  });
+  const cardsChanged = switched
+    ? await bringCardsInLine(transaction.database, {
+        listId: list.listId,
+        closesCards,
+        now: new Date(),
+      })
+    : 0;
 
   transaction.appendEvent({
     accountId: list.accountId,
@@ -293,8 +294,7 @@ interface ArchiveListInput {
  * list is already empty.
  *
  * The last list on its board that closes cards stays, because a board that can
- * finish nothing is not one anybody asked for. Another list is set to close them
- * first.
+ * close nothing is not one anybody asked for. Another list is switched on first.
  */
 export const archiveListHandler = defineCommandHandler({
   definition: archiveListCommand,

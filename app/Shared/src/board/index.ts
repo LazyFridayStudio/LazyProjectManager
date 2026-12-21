@@ -21,17 +21,14 @@ export {
   describeCardPriority,
   getReciprocalLinkKind,
   listColorSchema,
-  listEndSchema,
   listNameSchema,
   wipLimitSchema,
   CARD_LINK_KINDS,
   CARD_PRIORITIES,
   CARD_SOURCES,
-  LIST_ENDS,
   type CardLinkKind,
   type CardPriority,
   type CardSource,
-  type ListEnd,
 } from './board-vocabulary.js';
 
 export {
