@@ -105,6 +105,17 @@ describe('GIVEN an event that has just been recorded', () => {
     });
   });
 
+  describe('WHEN a list is changed, which can open or close every card on it', () => {
+    it('THEN the cards, the sidebar’s counts and the Metrics tab go stale with the board', () => {
+      expect([...getScopesForEvent('board.listUpdated')]).toEqual([
+        'board',
+        'card',
+        'projects',
+        'metrics',
+      ]);
+    });
+  });
+
   describe('WHEN it is about a board', () => {
     it('THEN the board, any open card and the Metrics tab go stale, as each names the board', () => {
       expect([...getScopesForEvent('board.boardUpdated')]).toEqual(['board', 'card', 'metrics']);

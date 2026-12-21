@@ -5,6 +5,7 @@ import {
   type BoardList,
   type BoardView,
   type CardChip,
+  type ListEnd,
 } from '@lpm/shared';
 
 import { BOARDS_IN_USE, chosenBoard, type BoardsInUse } from './board-choice.js';
@@ -99,6 +100,7 @@ interface BoardRow {
   listName: string | null;
   listColor: string | null;
   wipLimit: number | null;
+  closesAs: ListEnd | null;
   cardCount: number;
   cards: CardChip[];
   repoFullName: string | null;
@@ -124,6 +126,7 @@ function toBoardList(row: BoardRowWithList): BoardList {
     name: row.listName,
     color: row.listColor,
     wipLimit: row.wipLimit,
+    closesAs: row.closesAs,
     count: row.cardCount,
     cards: row.cards,
   };
@@ -187,6 +190,7 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
       list.name                         as list_name,
       list.color                        as list_color,
       list.wip_limit                    as wip_limit,
+      list.closes_as                    as closes_as,
       coalesce(open_cards.total, 0)     as card_count,
       coalesce(chips.cards, '[]'::json) as cards,
       scm_connection.repo_full_name     as repo_full_name,
@@ -290,25 +294,14 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
             -- the work-in-progress limit is held against.
             and ${foundBySearch('card', query.search)}
             /*
-             * Closed cards are drawn on the list the board finishes on, and
-             * nowhere else. Hiding them there would make closing a card look
-             * like deleting it — it would vanish from the column it was just
-             * dropped in. Anywhere else a closed card is a thing that needs
-             * explaining rather than showing, and under the move rule it
+             * Closed cards are drawn on the lists that close cards — Done, and
+             * Won't do — and nowhere else. Hiding them there would make closing
+             * a card look like deleting it: it would vanish from the column it
+             * was just dropped in. Anywhere else a closed card is a thing that
+             * needs explaining rather than showing, and under the move rule it
              * cannot happen.
-             *
-             * The last list by position among those not archived, which is the
-             * same reading readBoardEnds does for the move itself.
              */
-            and (
-              card.closed_at is null
-              or list.position = (
-                select max(finishing.position)
-                from list as finishing
-                where finishing.board_id = board.id
-                  and finishing.archived_at is null
-              )
-            )
+            and (card.closed_at is null or list.closes_as is not null)
           order by card.position
           limit ${MAXIMUM_CARDS_PER_LIST}
         ) ordered

@@ -289,7 +289,28 @@ Boards are made, renamed, reordered and removed with `board.createBoard`
 with), `board.updateBoard`, `board.moveBoard` (moving one first makes it the
 main board) and `board.archiveBoard`, which needs `moveCardsToBoardId` when the
 board still has cards. New issues from a connected repository arrive on the main
-board; a linked card on any board closes onto that board's last list.
+board; a linked card on any board closes onto that board's own Done list.
+
+### Lists that close cards
+
+Every list in `board.view` says how it treats a card that lands on it, in
+`closesAs`:
+
+| `closesAs` | A card landing here                                                  |
+| ---------- | -------------------------------------------------------------------- |
+| `null`     | Stays open, as on Backlog or In progress                             |
+| `"done"`   | Is closed and finished: crossed off, and `card.finished` webhooks go |
+| `"wontDo"` | Is closed and crossed off, but not finished: no webhook says so      |
+
+Change it with `board.updateList` (`listId`, `closesAs`), or set it when the
+list is made with `board.createList`. The cards already on the list close or
+open again with it. A board always keeps at least one list that closes cards,
+so setting the last one to `null`, or archiving it, is refused with a 422 on
+`closesAs`. Set another list first.
+
+```bash
+-d '{"commandId":"<uuid>","listId":"<id>","closesAs":"wontDo"}'  → /api/c/board.updateList
+```
 
 Making and removing boards is shaping the board, the same permission as adding a
 list (`board.manageList`), and moving a card to another board is `card.move`. An
@@ -343,7 +364,7 @@ this happens to a card (`event`), to these cards (`filters`), tell this place
 | --------------- | ----------------------------------------------------------------------------- |
 | `card.created`  | A card is made, by hand or by a repository sync (not one that arrives closed) |
 | `card.moved`    | A card moves to another list, on its board or onto another board              |
-| `card.finished` | A card lands on its board's last list, whatever that list is called           |
+| `card.finished` | A card lands on a list that closes cards as done, whatever it is called       |
 | `card.updated`  | A card's fields are edited. Only fields that really changed count             |
 
 | `filters` (each `null` for any) | Means                                                                     |

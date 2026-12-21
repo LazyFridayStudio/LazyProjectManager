@@ -1,18 +1,22 @@
 import type { Database, DatabaseTransaction } from '@lpm/database';
+import type { ListEnd } from '@lpm/shared';
 
-import { InvariantViolatedError } from '../../../domain/index.js';
+import { arrivingListOf, finishingListOf, InvariantViolatedError } from '../../../domain/index.js';
 
 /** A list, as both ends of a board need to read it. */
 export interface BoardList {
   readonly id: string;
   readonly name: string;
   readonly color: string;
+  /** How it closes the cards that land on it, or null for a list that leaves them open. */
+  readonly closesAs: ListEnd | null;
 }
 
-/** Where a card goes on, where it goes when finished, and every list between. */
+/** Where a card goes on, where it goes each way it can close, and every list between. */
 export interface BoardEnds {
   readonly arriving: string;
-  readonly finished: string;
+  /** Where a card closed each way goes: done to Done, won't do to Won't do. */
+  readonly closing: Readonly<Record<ListEnd, string>>;
   readonly lists: readonly BoardList[];
 }
 
@@ -24,51 +28,38 @@ export interface ProjectBoard {
 }
 
 /**
- * The two ends of one board.
- *
- * The first and the last by position, which is how a board is read: work arrives
- * on the left and finishes on the right. By position rather than by name, so a
- * studio that calls its last column Shipped keeps the behaviour they can see
- * rather than the one a string match guessed at.
- *
- * Shared by the sync and by `board.moveCard` because closing is a move, and two
- * readings of which list means finished are two answers to the same question —
- * see `closingStampFor`. Each board has its own ends: a card in a sprint
- * board's Done is finished whatever the main board's last column is called.
- */
-export async function readBoardEnds(
-  database: DatabaseTransaction,
-  boardId: string,
-): Promise<BoardEnds> {
-  const lists = await database
-    .selectFrom('list')
-    .select(['list.id', 'list.name', 'list.color'])
-    .where('list.boardId', '=', boardId)
-    .where('list.archivedAt', 'is', null)
-    .orderBy('list.position')
-    .execute();
-
-  return endsOf(lists);
-}
-
-/**
  * The ends of a board whose lists are already in hand.
  *
- * Throws for a board with every list archived. Nothing can be put on it, and
- * inventing a list to hold a card would be this deciding what somebody's board
- * is.
+ * Work arrives on the first list that leaves cards open, and a card closed one
+ * way goes to the first list that closes cards that way — or, on a board with no
+ * Won't do column, to wherever it closes cards at all. See `landingListFor` for
+ * why by position rather than by name.
+ *
+ * Each board has its own ends: a card in a sprint board's Done is finished
+ * whatever the main board's columns are called.
+ *
+ * Throws for a board with every list archived, or with none that closes cards.
+ * Nothing can be put on the first, and nothing finished on the second, and
+ * inventing a list to stand in would be this deciding what somebody's board is.
  */
 export function endsOf(lists: readonly BoardList[]): BoardEnds {
-  const arriving = lists[0]?.id;
-  const finished = lists.at(-1)?.id;
+  const arriving = arrivingListOf(lists)?.id;
+  const done = finishingListOf(lists, 'done')?.id;
+  const wontDo = finishingListOf(lists, 'wontDo')?.id;
 
-  if (arriving === undefined || finished === undefined) {
+  if (arriving === undefined) {
     throw new InvariantViolatedError(
       'This board has no lists to put issues on. Add one and try again.',
     );
   }
 
-  return { arriving, finished, lists };
+  if (done === undefined || wontDo === undefined) {
+    throw new InvariantViolatedError(
+      'This board has no list that closes cards. Set one to close them and try again.',
+    );
+  }
+
+  return { arriving, closing: { done, wontDo }, lists };
 }
 
 /**
@@ -93,6 +84,7 @@ export async function readProjectBoards(
       'list.id as listId',
       'list.name as listName',
       'list.color as listColor',
+      'list.closesAs as listClosesAs',
     ])
     .where('board.projectId', '=', projectId)
     .where('board.archivedAt', 'is', null)
@@ -111,7 +103,12 @@ export async function readProjectBoards(
     boards.set(row.boardId, board);
 
     if (row.listId !== null && row.listName !== null && row.listColor !== null) {
-      board.lists.push({ id: row.listId, name: row.listName, color: row.listColor });
+      board.lists.push({
+        id: row.listId,
+        name: row.listName,
+        color: row.listColor,
+        closesAs: row.listClosesAs,
+      });
     }
   }
 

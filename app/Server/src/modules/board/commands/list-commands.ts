@@ -5,6 +5,7 @@ import {
   moveListCommand,
   updateListCommand,
   type CommandSuccess,
+  type ListEnd,
 } from '@lpm/shared';
 
 import { defineCommandHandler } from '../../../cqrs/command-registry.js';
@@ -23,6 +24,11 @@ import {
 } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { loadListOnBoard, loadWritableBoard, loadWritableList } from '../cards/card-access.js';
+import {
+  assertBoardStillCloses,
+  bringCardsInLine,
+  hasClosingList,
+} from '../lists/closing-lists.js';
 import { placeList } from '../lists/list-positions.js';
 
 /**
@@ -30,6 +36,11 @@ import { placeList } from '../lists/list-positions.js';
  *
  * It goes on the end: a board is read left to right, and a list appearing in the
  * middle of one is a list somebody has to go looking for.
+ *
+ * It leaves cards open unless it is told otherwise — except on a board with no
+ * list that closes cards, where it closes them as done. Every list on such a
+ * board was removed, and a board whose one list could never finish anything is
+ * not one anybody asked for.
  */
 export const createListHandler = defineCommandHandler({
   definition: createListCommand,
@@ -41,6 +52,7 @@ export const createListHandler = defineCommandHandler({
       name: string;
       color: string;
       wipLimit?: number | null;
+      closesAs?: ListEnd | null;
     },
     context,
   ): Promise<CommandSuccess> {
@@ -62,6 +74,7 @@ export const createListHandler = defineCommandHandler({
           .select(({ fn }) => fn.max('position').as('lastPosition'))
           .where('boardId', '=', board.boardId)
           .executeTakeFirst();
+        const boardCloses = await hasClosingList(transaction.database, board);
 
         const list = await transaction.database
           .insertInto('list')
@@ -70,6 +83,7 @@ export const createListHandler = defineCommandHandler({
             name: input.name,
             color: input.color,
             wipLimit: input.wipLimit ?? null,
+            closesAs: input.closesAs ?? (boardCloses ? null : 'done'),
             position: positionBetween(readPosition(last?.lastPosition), null),
           })
           .returning('id')
@@ -97,11 +111,18 @@ interface UpdateListInput {
   name?: string;
   color?: string;
   wipLimit?: number | null;
+  closesAs?: ListEnd | null;
   nextListId?: string | null;
   backListId?: string | null;
 }
 
-/** Renames a list, recolours it, or changes what it will hold. */
+/**
+ * Renames a list, recolours it, or changes what it will hold.
+ *
+ * Changing how it closes cards changes the cards already on it as well — see
+ * `bringCardsInLine` — and is refused for the last list on its board that
+ * closes cards.
+ */
 export const updateListHandler = defineCommandHandler({
   definition: updateListCommand,
 
@@ -136,7 +157,14 @@ async function updateList(request: UpdateListRequest): Promise<void> {
 
   const patch: Record<string, unknown> = {};
 
-  for (const field of ['name', 'color', 'wipLimit', 'nextListId', 'backListId'] as const) {
+  for (const field of [
+    'name',
+    'color',
+    'wipLimit',
+    'closesAs',
+    'nextListId',
+    'backListId',
+  ] as const) {
     if (input[field] !== undefined) {
       patch[field] = input[field];
     }
@@ -151,14 +179,27 @@ async function updateList(request: UpdateListRequest): Promise<void> {
   // A list that flows into itself is a loop the board would offer forever.
   assertFlowIsNotSelfReferential(list.listId, input);
 
+  const closesAs = input.closesAs === undefined ? list.closesAs : input.closesAs;
+
+  if (closesAs === null) {
+    await assertBoardStillCloses(transaction.database, list);
+  }
+
   await transaction.database.updateTable('list').set(patch).where('id', '=', list.listId).execute();
+
+  const cardsChanged = await bringCardsInLine(transaction.database, {
+    listId: list.listId,
+    from: list.closesAs,
+    to: closesAs,
+    now: new Date(),
+  });
 
   transaction.appendEvent({
     accountId: list.accountId,
     aggregateType: 'board',
     aggregateId: list.boardId,
     name: 'board.listUpdated',
-    payload: { projectId: list.projectId, listId: list.listId, changedFields },
+    payload: { projectId: list.projectId, listId: list.listId, changedFields, cardsChanged },
   });
 }
 
@@ -180,7 +221,8 @@ interface MoveListInput {
  *
  * The four a board starts with are a starting point rather than the shape of
  * the product, and a fifth working stage added to the end almost never belongs
- * after Done.
+ * after Done. Where a list sits says nothing about whether it closes cards: a
+ * Won't do column can sit anywhere, and Done can be dragged off the end.
  */
 export const moveListHandler = defineCommandHandler({
   definition: moveListCommand,
@@ -249,6 +291,10 @@ interface ArchiveListInput {
  * Its cards have to go somewhere. Rather than stranding them where nobody would
  * find them again, the command refuses unless it is told where they go — or the
  * list is already empty.
+ *
+ * The last list on its board that closes cards stays, because a board that can
+ * finish nothing is not one anybody asked for. Another list is set to close them
+ * first.
  */
 export const archiveListHandler = defineCommandHandler({
   definition: archiveListCommand,
@@ -281,6 +327,8 @@ async function archiveList(request: ArchiveListRequest): Promise<void> {
     { database: transaction.database, actor, role: request.role },
     input.listId,
   );
+
+  await assertBoardStillCloses(transaction.database, list);
 
   const remaining = await transaction.database
     .selectFrom('card')

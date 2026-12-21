@@ -84,7 +84,7 @@ async function moveCardToBoard(request: MoveRequest): Promise<void> {
   const now = new Date();
   const from = boards.find((board) => board.id === card.boardId);
   const landing = await landOnBoard(database, { card, from, to, now });
-  const list = await loadListOnBoard(database, to.id, landing.listId);
+  const list = await loadListOnBoard(database, to.id, landing.row.listId);
 
   assertListHasRoom({
     listName: list.name,
@@ -96,7 +96,7 @@ async function moveCardToBoard(request: MoveRequest): Promise<void> {
   // Touched, unlike the cards a removed board hands on: somebody moved this one.
   await database
     .updateTable('card')
-    .set({ ...landing, updatedAt: now })
+    .set({ ...landing.row, updatedAt: now })
     .where('id', '=', card.id)
     .execute();
 
@@ -110,10 +110,16 @@ async function moveCardToBoard(request: MoveRequest): Promise<void> {
       fromBoardId: card.boardId,
       toBoardId: to.id,
       fromListId: card.listId,
-      toListId: landing.listId,
+      toListId: landing.row.listId,
     },
   });
 
-  // Only when it lands on a board of one list: a finished card keeps its stamp.
-  recordWhenFinished(transaction, { card, before: card.closedAt, after: landing.closedAt });
+  // Only when it lands on a board with nowhere open to put it, or a won't-do
+  // card lands on a board with no Won't do column: a done card stays done.
+  recordWhenFinished(transaction, {
+    card,
+    before: landing.before,
+    after: landing.after,
+    closedAt: landing.row.closedAt,
+  });
 }

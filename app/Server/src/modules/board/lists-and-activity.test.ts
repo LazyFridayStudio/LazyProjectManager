@@ -288,6 +288,214 @@ describe('GIVEN a board with lists and cards on it', () => {
 
       expect(events).toHaveLength(0);
     });
+
+    it('THEN the last list that closes cards cannot be set to leave them open', async () => {
+      const response = await command('board.updateList', {
+        listId: listId('Done'),
+        closesAs: null,
+      });
+
+      expect(response.json()).toMatchObject({
+        code: 'INVARIANT_VIOLATED',
+        fields: { closesAs: expect.any(String) as string },
+      });
+      expect((await readBoard()).lists.at(-1)?.closesAs).toBe('done');
+    });
+  });
+
+  describe('WHEN the board is read', () => {
+    it('THEN each list says how it closes cards, and only Done closes them to begin with', async () => {
+      const board = await readBoard();
+
+      expect(board.lists.map((list) => list.closesAs)).toEqual([null, null, null, 'done']);
+    });
+  });
+
+  describe('WHEN a list is added without saying whether it closes cards', () => {
+    it('THEN it leaves them open, so a new column on the end does not take over from Done', async () => {
+      await command('board.createList', { boardId, name: 'Shipped', color: '#63eba3' });
+
+      expect((await readBoard()).lists.map((list) => list.closesAs)).toEqual([
+        null,
+        null,
+        null,
+        'done',
+        null,
+      ]);
+    });
+  });
+
+  describe('WHEN a list is added to a board with nothing left that closes cards', () => {
+    it('THEN it closes them as done, so the board can still finish something', async () => {
+      // A board emptied of lists, the only way to arrive at one with no list
+      // that closes cards.
+      await testDatabase.database
+        .updateTable('list')
+        .set({ archivedAt: new Date() })
+        .where('boardId', '=', boardId)
+        .execute();
+
+      await command('board.createList', { boardId, name: 'Everything', color: '#adadad' });
+
+      expect((await readBoard()).lists.map((list) => list.closesAs)).toEqual(['done']);
+    });
+  });
+
+  describe('WHEN a board keeps a Won’t do column beside Done', () => {
+    let wontDo: string;
+
+    async function finishedEvents(): Promise<number> {
+      const events = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('id')
+        .where('name', '=', 'board.cardFinished')
+        .execute();
+
+      return events.length;
+    }
+
+    async function move(cardId: string, list: string): Promise<void> {
+      const response = await command('board.moveCard', { cardId, toListId: list });
+
+      expect(response.json()).toMatchObject({ ok: true });
+    }
+
+    beforeEach(async () => {
+      // Second on the board and made as an ordinary column first, the way the
+      // RimworldMods boards have one.
+      const made = await command('board.createList', {
+        boardId,
+        name: 'Wont DO',
+        color: '#ef6a6a',
+      });
+
+      wontDo = made.json<{ id: string }>().id;
+      await command('board.moveList', {
+        listId: wontDo,
+        beforeListId: listId('In progress'),
+        afterListId: listId('Backlog'),
+      });
+    });
+
+    it('THEN setting it to close cards closes the ones already in it', async () => {
+      const first = await createCard('Not doing this');
+      const second = await createCard('Nor this');
+
+      await move(first, wontDo);
+      await move(second, wontDo);
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+
+      const column = (await readBoard()).lists.find((list) => list.id === wontDo);
+
+      expect(column?.closesAs).toBe('wontDo');
+      expect(column?.count).toBe(0);
+      expect(column?.cards.map((card) => [card.title, card.closed])).toEqual([
+        ['Not doing this', true],
+        ['Nor this', true],
+      ]);
+      expect((await readCard(first)).closedAt).not.toBeNull();
+    });
+
+    it('THEN closing them is not finishing them, so nothing says they were', async () => {
+      const cardId = await createCard('Not doing this');
+
+      await move(cardId, wontDo);
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+
+      expect(await finishedEvents()).toBe(0);
+    });
+
+    it('THEN a card moved into it afterwards is closed, and not finished', async () => {
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      const cardId = await createCard('Changed my mind');
+
+      await move(cardId, wontDo);
+
+      expect((await readCard(cardId)).closedAt).not.toBeNull();
+      expect(await finishedEvents()).toBe(0);
+    });
+
+    it('THEN Done still closes a card and finishes it', async () => {
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      const cardId = await createCard('Shipped');
+
+      await move(cardId, listId('Done'));
+
+      expect((await readCard(cardId)).closedAt).not.toBeNull();
+      expect(await finishedEvents()).toBe(1);
+    });
+
+    it('THEN a card taken out of Won’t do into Done is finished, and stamped afresh', async () => {
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      const cardId = await createCard('Done after all');
+      const givenUpOn = new Date('2026-01-05T09:00:00.000Z');
+
+      await move(cardId, wontDo);
+      await testDatabase.database
+        .updateTable('card')
+        .set({ closedAt: givenUpOn })
+        .where('id', '=', cardId)
+        .execute();
+      await move(cardId, listId('Done'));
+
+      expect((await readCard(cardId)).closedAt).not.toBe(givenUpOn.toISOString());
+      expect(await finishedEvents()).toBe(1);
+    });
+
+    it('THEN a card dragged back out of it is open again', async () => {
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      const cardId = await createCard('Back on');
+
+      await move(cardId, wontDo);
+      await move(cardId, listId('In progress'));
+
+      expect((await readCard(cardId)).closedAt).toBeNull();
+    });
+
+    it('THEN the card says it was closed in Won’t do, not in Done', async () => {
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      const cardId = await createCard('Not doing this');
+
+      await move(cardId, wontDo);
+
+      const card = await readCard(cardId);
+
+      expect(card.lists.find((list) => list.id === card.listId)?.name).toBe('Wont DO');
+    });
+
+    it('THEN setting it back to leave cards open opens every card in it again', async () => {
+      const cardId = await createCard('Back on the table');
+
+      await move(cardId, wontDo);
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      await command('board.updateList', { listId: wontDo, closesAs: null });
+
+      expect((await readCard(cardId)).closedAt).toBeNull();
+    });
+
+    it('THEN switching it from won’t do to done keeps every stamp and finishes nothing', async () => {
+      const cardId = await createCard('Reclassified');
+
+      await move(cardId, wontDo);
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+      const closedAt = (await readCard(cardId)).closedAt;
+
+      await command('board.updateList', { listId: wontDo, closesAs: 'done' });
+
+      expect((await readCard(cardId)).closedAt).toBe(closedAt);
+      expect(await finishedEvents()).toBe(0);
+    });
+
+    it('THEN Done can stop closing cards, because Won’t do still does', async () => {
+      await command('board.updateList', { listId: wontDo, closesAs: 'wontDo' });
+
+      const response = await command('board.updateList', {
+        listId: listId('Done'),
+        closesAs: null,
+      });
+
+      expect(response.json()).toMatchObject({ ok: true });
+    });
   });
 
   describe('WHEN a list is moved', () => {
@@ -384,11 +592,29 @@ describe('GIVEN a board with lists and cards on it', () => {
 
   describe('WHEN a list is archived', () => {
     it('THEN an empty one goes quietly', async () => {
-      await command('board.archiveList', { listId: listId('Done') });
+      await command('board.archiveList', { listId: listId('Ready for review') });
 
       const board = await readBoard();
 
-      expect(board.lists.map((list) => list.name)).not.toContain('Done');
+      expect(board.lists.map((list) => list.name)).not.toContain('Ready for review');
+    });
+
+    it('THEN the last list that closes cards stays, and says why', async () => {
+      const response = await command('board.archiveList', { listId: listId('Done') });
+
+      expect(response.json()).toMatchObject({
+        code: 'INVARIANT_VIOLATED',
+        fields: { closesAs: expect.any(String) as string },
+      });
+      expect((await readBoard()).lists.map((list) => list.name)).toContain('Done');
+    });
+
+    it('THEN Done can go once another list closes cards', async () => {
+      await command('board.updateList', { listId: listId('Ready for review'), closesAs: 'done' });
+
+      const response = await command('board.archiveList', { listId: listId('Done') });
+
+      expect(response.json()).toMatchObject({ ok: true });
     });
 
     it('THEN one with cards on it refuses until it is told where they go', async () => {

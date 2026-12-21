@@ -20,7 +20,13 @@ export async function backOnABoardInUse(
     .selectFrom('card')
     .innerJoin('list', 'list.id', 'card.listId')
     .innerJoin('board', 'board.id', 'list.boardId')
-    .select(['card.listId', 'card.closedAt', 'card.projectId', 'list.name as listName'])
+    .select([
+      'card.listId',
+      'card.closedAt',
+      'card.projectId',
+      'list.name as listName',
+      'list.closesAs as listClosesAs',
+    ])
     .where('card.id', '=', cardId)
     // Only a card whose board has gone: every other card is already somewhere
     // somebody can see it.
@@ -44,5 +50,5 @@ export async function backOnABoardInUse(
     now: new Date(),
   });
 
-  await transaction.updateTable('card').set(landing).where('id', '=', cardId).execute();
+  await transaction.updateTable('card').set(landing.row).where('id', '=', cardId).execute();
 }

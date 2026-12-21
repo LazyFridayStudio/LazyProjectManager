@@ -1,4 +1,4 @@
-import type { BoardList } from '@lpm/shared';
+import type { BoardList, ListEnd } from '@lpm/shared';
 import { useState, type ChangeEvent } from 'react';
 
 import { describeFailure, readFieldProblems } from '../../api/failure-messages.js';
@@ -20,7 +20,7 @@ export interface ListDialogProps {
 /**
  * Adds a list, or changes one that is already there.
  *
- * One dialog for both, because they are the same three fields and a separate
+ * One dialog for both, because they are the same four fields and a separate
  * "edit" form is how the two drift into disagreeing about what a list may be.
  */
 export function ListDialog({
@@ -63,6 +63,29 @@ function readLimit(wipLimit: string): number | null {
   return wipLimit.trim() === '' ? null : Number(wipLimit);
 }
 
+/** What the limit field starts as: the list's limit, or empty for none. */
+function startingLimit(list: BoardList | null): string {
+  const limit = list?.wipLimit ?? null;
+
+  return limit === null ? '' : String(limit);
+}
+
+/**
+ * The choices for whether a list closes cards, and how.
+ *
+ * The select's value is text, so leaving cards open is the empty string, the
+ * same way an empty limit is no limit.
+ */
+const CLOSES_AS_OPTIONS: readonly { value: ListEnd | ''; label: string }[] = [
+  { value: '', label: 'No, cards here stay open' },
+  { value: 'done', label: 'Yes, as done' },
+  { value: 'wontDo', label: 'Yes, as won’t do' },
+];
+
+function readClosesAs(closesAs: string): ListEnd | null {
+  return closesAs === 'done' || closesAs === 'wontDo' ? closesAs : null;
+}
+
 /**
  * The state behind the list dialog.
  *
@@ -72,9 +95,8 @@ function readLimit(wipLimit: string): number | null {
 function useListForm({ boardId, projectSlug, list, otherLists, onDone }: ListFormProps) {
   const [name, setName] = useState(list?.name ?? '');
   const [color, setColor] = useState(list?.color ?? DEFAULT_PICKABLE_COLOR);
-  const [wipLimit, setWipLimit] = useState(
-    list?.wipLimit === null || list?.wipLimit === undefined ? '' : String(list.wipLimit),
-  );
+  const [wipLimit, setWipLimit] = useState(startingLimit(list));
+  const [closesAs, setClosesAs] = useState<string>(list?.closesAs ?? '');
   const [moveCardsTo, setMoveCardsTo] = useState(otherLists[0]?.id ?? '');
 
   const createList = useCreateList(projectSlug);
@@ -91,8 +113,13 @@ function useListForm({ boardId, projectSlug, list, otherLists, onDone }: ListFor
     name,
     color,
     wipLimit,
+    closesAs,
     moveCardsTo,
-    update: { name: update(setName), wipLimit: update(setWipLimit) },
+    update: {
+      name: update(setName),
+      wipLimit: update(setWipLimit),
+      closesAs: update(setClosesAs),
+    },
     onColorChange: setColor,
     onMoveCardsToChange: update(setMoveCardsTo),
     isSaving: createList.isPending || updateList.isPending,
@@ -100,7 +127,12 @@ function useListForm({ boardId, projectSlug, list, otherLists, onDone }: ListFor
     failure: firstFailure([createList.error, updateList.error, archiveList.error]),
 
     save: (): void => {
-      const fields = { name, color, wipLimit: readLimit(wipLimit) };
+      const fields = {
+        name,
+        color,
+        wipLimit: readLimit(wipLimit),
+        closesAs: readClosesAs(closesAs),
+      };
 
       if (list === null) {
         createList.mutate({ boardId, ...fields }, { onSuccess: onDone });
@@ -138,7 +170,9 @@ function ListForm(props: ListFormProps): React.JSX.Element {
       <p className={styles.explanation}>
         {list === null
           ? 'It goes on the end of the board. Drag a column by its heading to move it.'
-          : 'A limit refuses a card arriving once the list is full.'}
+          : 'A limit refuses a card arriving once the list is full.'}{' '}
+        A list that closes cards crosses off whatever lands on it. Won’t do closes them without
+        telling your webhooks the work was finished.
       </p>
 
       <Field
@@ -167,6 +201,14 @@ function ListForm(props: ListFormProps): React.JSX.Element {
         onChange={form.update.wipLimit}
         hint="Leave it empty for no limit."
         problem={problems.wipLimit}
+      />
+
+      <Select
+        label="Closes cards"
+        options={CLOSES_AS_OPTIONS}
+        value={form.closesAs}
+        onChange={form.update.closesAs}
+        problem={problems.closesAs}
       />
 
       {form.failure !== null && Object.keys(problems).length === 0 && (

@@ -3,9 +3,13 @@ import { createCommandSuccess, moveCardCommand, type CommandSuccess } from '@lpm
 import { defineCommandHandler } from '../../../cqrs/command-registry.js';
 import { executeCommand, type CommandTransaction } from '../../../cqrs/execute-command.js';
 import { requireActor, type RequestActor } from '../../../cqrs/request-context.js';
-import { assertListHasRoom, closingStampFor, type MembershipRole } from '../../../domain/index.js';
+import {
+  assertListHasRoom,
+  closingStampFor,
+  endOfCard,
+  type MembershipRole,
+} from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
-import { readBoardEnds } from '../cards/board-ends.js';
 import { recordWhenFinished } from '../cards/card-finished.js';
 import { countOpenCards, loadListOnBoard, loadWritableCard } from '../cards/card-access.js';
 import { placeCard } from '../cards/card-positions.js';
@@ -29,9 +33,10 @@ interface MoveCardInput {
  * the browser's count is always a moment out of date and two people dragging
  * into the same full list would both be told it was fine.
  *
- * **A move is also what closes a card.** Landing on the list the board finishes
- * on stamps `closed_at`, and leaving it clears the stamp — see `closingStampFor`
- * for why that rule lives in one place rather than beside a button as well.
+ * **A move is also what closes a card.** Landing on a list that closes cards —
+ * Done, or Won't do — stamps `closed_at`, and leaving it clears the stamp; see
+ * `closingStampFor` for why that rule lives in one place rather than beside a
+ * button as well.
  */
 export const moveCardHandler = defineCommandHandler({
   definition: moveCardCommand,
@@ -92,9 +97,10 @@ async function moveCard(request: MoveCardRequest): Promise<void> {
   });
 
   const now = new Date();
-  const ends = await readBoardEnds(transaction.database, card.boardId);
+  const was = endOfCard({ closedAt: card.closedAt, closesAs: card.listClosesAs });
   const closedAt = closingStampFor({
-    isFinishingList: list.id === ends.finished,
+    closesAs: list.closesAs,
+    was,
     closedAt: card.closedAt,
     now,
   });
@@ -118,5 +124,10 @@ async function moveCard(request: MoveCardRequest): Promise<void> {
     },
   });
 
-  recordWhenFinished(transaction, { card, before: card.closedAt, after: closedAt });
+  recordWhenFinished(transaction, {
+    card,
+    before: was,
+    after: endOfCard({ closedAt, closesAs: list.closesAs }),
+    closedAt,
+  });
 }

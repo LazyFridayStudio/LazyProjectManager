@@ -341,7 +341,7 @@ async function handCardsOn(transaction: CommandTransaction, handing: HandingOn):
   const cards = await transaction.database
     .selectFrom('card')
     .innerJoin('list', 'list.id', 'card.listId')
-    .select(['card.id', 'card.listId', 'card.closedAt'])
+    .select(['card.id', 'card.listId', 'card.closedAt', 'list.closesAs as listClosesAs'])
     .where('list.boardId', '=', handing.board.boardId)
     .orderBy('list.position')
     .orderBy('card.position')
@@ -358,12 +358,17 @@ async function handCardsOn(transaction: CommandTransaction, handing: HandingOn):
   for (const card of cards) {
     const landing = await landOnBoard(transaction.database, { card, from, to: destination, now });
 
-    await transaction.database.updateTable('card').set(landing).where('id', '=', card.id).execute();
+    await transaction.database
+      .updateTable('card')
+      .set(landing.row)
+      .where('id', '=', card.id)
+      .execute();
 
     recordWhenFinished(transaction, {
       card: { id: card.id, accountId: handing.board.accountId, projectId: handing.board.projectId },
-      before: card.closedAt,
-      after: landing.closedAt,
+      before: landing.before,
+      after: landing.after,
+      closedAt: landing.row.closedAt,
     });
   }
 

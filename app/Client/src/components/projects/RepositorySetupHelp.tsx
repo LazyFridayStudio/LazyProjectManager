@@ -152,10 +152,11 @@ function TheApp(): React.JSX.Element {
       <p className={styles.message}>
         Issues and cards stay in step both ways: an issue arrives as a card, a card written after
         you connect is raised as an issue, and where the two disagree the side that changed last
-        wins. Where a card sits is always the board&apos;s to say — the list becomes a label, and
-        the last list closes the issue. Cards already on the board when you connected are left
-        alone. The worker does the same reconcile every half hour, so the button is only for when
-        you want it now. A repository on Gitea or GitLab keeps its commits and skips this half.
+        wins. Where a card sits is always the board&apos;s to say — the list becomes a label, Done
+        closes the issue as completed and Won&apos;t do as not planned. Cards already on the board
+        when you connected are left alone. The worker does the same reconcile every half hour, so
+        the button is only for when you want it now. A repository on Gitea or GitLab keeps its
+        commits and skips this half.
       </p>
     </section>
   );

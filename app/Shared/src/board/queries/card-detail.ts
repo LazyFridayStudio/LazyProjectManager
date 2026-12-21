@@ -194,9 +194,9 @@ export const cardDetailViewSchema = z.object({
   /**
    * When it was finished, which is a fact about the list it sits on.
    *
-   * Set by landing on the list the board finishes on and cleared by leaving it,
-   * so nothing sends this: it is read, never written. The card is still drawn
-   * there, marked, rather than taken off the board.
+   * Set by landing on a list that closes cards — done, or won't do — and cleared
+   * by leaving it, so nothing sends this: it is read, never written. The card is
+   * still drawn there, marked, rather than taken off the board.
    */
   closedAt: z.string().nullable(),
   /** Whether this card gathers others. True before anything is under it. */

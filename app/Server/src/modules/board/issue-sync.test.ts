@@ -1009,6 +1009,150 @@ describe('GIVEN a project whose work is tracked as issues on a repository', () =
     });
   });
 
+  describe('WHEN the board keeps a Won’t do column beside Done', () => {
+    /**
+     * A Won't do list second on the board, before In progress, the way the
+     * RimworldMods boards keep one. It comes before Done, so nothing about
+     * where it sits says which closed list a closed issue belongs in.
+     */
+    async function addWontDo(): Promise<string> {
+      const view = await board();
+      const made = await command('board.createList', {
+        boardId: view.boardId,
+        name: 'Wont DO',
+        color: '#ef6a6a',
+        closesAs: 'wontDo',
+      });
+      const listId = made.json<{ id: string }>().id;
+
+      await command('board.moveList', {
+        listId,
+        afterListId: view.lists[0]?.id,
+        beforeListId: view.lists[1]?.id,
+      });
+
+      return listId;
+    }
+
+    function patchOf41(): string | undefined {
+      return askedOf('/issues/41').find((each) => each.method === 'PATCH')?.body;
+    }
+
+    it('THEN a card moved into it closes the issue as not planned', async () => {
+      await connectRepository();
+      const wontDo = await addWontDo();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      await command('board.moveCard', { cardId: await onlyCardId(), toListId: wontDo });
+
+      asked = [];
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      expect(JSON.parse(patchOf41() ?? '{}')).toEqual({
+        state: 'closed',
+        state_reason: 'not_planned',
+      });
+    });
+
+    it('THEN a card moved into Done closes the issue as completed', async () => {
+      await connectRepository();
+      await addWontDo();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      const done = (await board()).lists.at(-1);
+      await command('board.moveCard', { cardId: await onlyCardId(), toListId: done?.id });
+
+      asked = [];
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      expect(JSON.parse(patchOf41() ?? '{}')).toEqual({
+        state: 'closed',
+        state_reason: 'completed',
+      });
+    });
+
+    it('THEN a card moved from Done to Won’t do changes only why the issue was closed', async () => {
+      await connectRepository();
+      const wontDo = await addWontDo();
+      forge = forgeHolding([forgeIssue({ state: 'closed', state_reason: 'completed' })]);
+      await sync();
+
+      await command('board.moveCard', { cardId: await onlyCardId(), toListId: wontDo });
+
+      asked = [];
+      forge = forgeHolding([forgeIssue({ state: 'closed', state_reason: 'completed' })]);
+      await sync();
+
+      expect(JSON.parse(patchOf41() ?? '{}')).toEqual({ state_reason: 'not_planned' });
+    });
+
+    it('THEN an issue closed as not planned lands in Won’t do', async () => {
+      await connectRepository();
+      await addWontDo();
+      forge = forgeHolding([forgeIssue({ state: 'closed', state_reason: 'not_planned' })]);
+
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Wont DO');
+    });
+
+    it('THEN an issue closed as completed lands in Done, though Won’t do comes first', async () => {
+      await connectRepository();
+      await addWontDo();
+      forge = forgeHolding([forgeIssue({ state: 'closed', state_reason: 'completed' })]);
+
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Done');
+    });
+
+    it('THEN an open issue later closed as not planned moves its card to Won’t do, finishing nothing', async () => {
+      await connectRepository();
+      await addWontDo();
+      forge = forgeHolding([forgeIssue()]);
+      await sync();
+
+      forge = forgeHolding([
+        forgeIssue({
+          state: 'closed',
+          state_reason: 'not_planned',
+          updated_at: '2099-01-01T00:00:00Z',
+        }),
+      ]);
+      await sync();
+
+      const finished = await testDatabase.database
+        .selectFrom('domainEvent')
+        .select('id')
+        .where('name', '=', 'board.cardFinished')
+        .execute();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Wont DO');
+      expect(finished).toHaveLength(0);
+    });
+  });
+
+  describe('WHEN a board with no Won’t do column hears of an issue closed as not planned', () => {
+    it('THEN the card goes to Done, and the issue is left saying not planned', async () => {
+      // The board has nowhere better to put it, and correcting the issue to say
+      // the work was completed would be the board making something up.
+      await connectRepository();
+      forge = forgeHolding([forgeIssue({ state: 'closed', state_reason: 'not_planned' })]);
+      await sync();
+
+      asked = [];
+      forge = forgeHolding([forgeIssue({ state: 'closed', state_reason: 'not_planned' })]);
+      await sync();
+
+      expect((await cardsOnBoard())[0]?.list).toBe('Done');
+      expect(askedOf('/issues/41').filter((each) => each.method === 'PATCH')).toEqual([]);
+    });
+  });
+
   describe('WHEN the board says where the work is up to', () => {
     it('THEN the issue is labelled with the list its card is on', async () => {
       await connectRepository();

@@ -24,7 +24,15 @@ function card(id: string): CardChip {
 }
 
 function list(id: string, cards: CardChip[] = []): BoardList {
-  return { id, name: id, color: '#adadad', wipLimit: null, count: cards.length, cards };
+  return {
+    id,
+    name: id,
+    color: '#adadad',
+    wipLimit: null,
+    closesAs: null,
+    count: cards.length,
+    cards,
+  };
 }
 
 /** The four lists a board starts with, in the order it starts with them. */

@@ -22,6 +22,10 @@ describe('GIVEN the lists a new board starts with', () => {
         expect(list.wipLimit === null || list.wipLimit > 0).toBe(true);
       }
     });
+
+    it('THEN only the last list closes cards, and it closes them as done', () => {
+      expect(DEFAULT_LISTS.map((list) => list.closesAs)).toEqual([null, null, null, 'done']);
+    });
   });
 });
 

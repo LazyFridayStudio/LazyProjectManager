@@ -1,3 +1,5 @@
+import type { ListEnd } from '@lpm/shared';
+
 /**
  * The lists a new board starts with.
  *
@@ -13,14 +15,16 @@ export interface DefaultList {
   readonly name: string;
   readonly color: string;
   readonly wipLimit: number | null;
+  /** Done finishes the cards that land on it; the rest leave them open. */
+  readonly closesAs: ListEnd | null;
   readonly position: number;
 }
 
 export const DEFAULT_LISTS: readonly DefaultList[] = [
-  { name: 'Backlog', color: '#adadad', wipLimit: null, position: 1000 },
-  { name: 'In progress', color: '#f0de8a', wipLimit: 8, position: 2000 },
-  { name: 'Ready for review', color: '#63aeeb', wipLimit: 4, position: 3000 },
-  { name: 'Done', color: '#63eba3', wipLimit: null, position: 4000 },
+  { name: 'Backlog', color: '#adadad', wipLimit: null, closesAs: null, position: 1000 },
+  { name: 'In progress', color: '#f0de8a', wipLimit: 8, closesAs: null, position: 2000 },
+  { name: 'Ready for review', color: '#63aeeb', wipLimit: 4, closesAs: null, position: 3000 },
+  { name: 'Done', color: '#63eba3', wipLimit: null, closesAs: 'done', position: 4000 },
 ];
 
 /**

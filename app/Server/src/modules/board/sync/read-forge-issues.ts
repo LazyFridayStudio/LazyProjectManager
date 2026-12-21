@@ -1,3 +1,5 @@
+import type { ListEnd } from '@lpm/shared';
+
 /**
  * An issue as this product stores it, read out of what a forge answered.
  *
@@ -14,6 +16,13 @@ export interface ForgeIssue {
   /** Markdown, as the forge holds it. */
   readonly body: string | null;
   readonly isClosed: boolean;
+  /**
+   * How it was closed, in the board's words: done, won't do, or null while it
+   * is open. GitHub's not planned and duplicate are won't do — no work was done
+   * either way — and anything else closed, including a forge that never says
+   * why, is done.
+   */
+  readonly closedAs: ListEnd | null;
   /**
    * When the forge last saw it change.
    *
@@ -47,6 +56,7 @@ interface IssuePayload {
   readonly title?: unknown;
   readonly body?: unknown;
   readonly state?: unknown;
+  readonly state_reason?: unknown;
   readonly updated_at?: unknown;
   readonly html_url?: unknown;
   readonly labels?: unknown;
@@ -108,18 +118,31 @@ function readOneIssue(payload: unknown): ForgeIssue | null {
     return null;
   }
 
+  // Anything that is not open is closed. A forge that grows a third state
+  // would be describing something this board has no column for either way.
+  const isClosed = readText(issue.state) !== 'open';
+
   return {
     externalId,
     ref,
     title,
     body: readText(issue.body),
-    // Anything that is not open is closed. A forge that grows a third state
-    // would be describing something this board has no column for either way.
-    isClosed: readText(issue.state) !== 'open',
+    isClosed,
+    closedAs: isClosed ? readClosedAs(issue.state_reason) : null,
     updatedAt: readWhen(issue.updated_at),
     url: readText(issue.html_url),
     labels: readLabels(issue.labels),
   };
+}
+
+/** GitHub's reasons for closing an issue on which no work was done. */
+const NOT_DONE_REASONS: ReadonlySet<string> = new Set(['not_planned', 'duplicate']);
+
+/** How a closed issue was closed, from the reason the forge gives, if it gives one. */
+function readClosedAs(payload: unknown): ListEnd {
+  const reason = readText(payload);
+
+  return reason !== null && NOT_DONE_REASONS.has(reason) ? 'wontDo' : 'done';
 }
 
 function readLabels(payload: unknown): string[] {

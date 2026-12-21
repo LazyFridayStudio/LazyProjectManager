@@ -1,13 +1,15 @@
 import type { CommandTransaction } from '../../../cqrs/execute-command.js';
-import { isNewlyFinished } from '../../../domain/index.js';
+import { isNewlyFinished, type CardEnd } from '../../../domain/index.js';
 
-/** A card whose stamp may just have changed. */
-export interface StampChange {
+/** A card that has just landed, and how it stood either side of it. */
+export interface EndChange {
   readonly card: { readonly id: string; readonly accountId: string; readonly projectId: string };
-  /** The stamp it carried before. */
-  readonly before: Date | null;
+  /** How it stood before: open, done or won't do. */
+  readonly before: CardEnd;
+  /** How it stands now. */
+  readonly after: CardEnd;
   /** The stamp it carries now. */
-  readonly after: Date | null;
+  readonly closedAt: Date | null;
 }
 
 /**
@@ -16,14 +18,15 @@ export interface StampChange {
  * Every route that lands a card calls this — a move, a change of board, a board
  * handing its cards on, an issue closed on the forge — so "this card is done"
  * is one event whichever of them did it, and what listens for it never has to
- * know there were four. A card already finished that only moved along, or to
- * another board's last list, kept its stamp and is not finished again.
+ * know there were four. A card already done that only moved along, or to
+ * another board's Done, is not finished again; nor is a card closed as won't
+ * do, because a webhook told it was finished would say it was released.
  *
  * The stamp is in the payload, so whatever acts on this later can tell the
  * finish it was told about from a card reopened and finished again since.
  */
-export function recordWhenFinished(transaction: CommandTransaction, change: StampChange): void {
-  if (!isNewlyFinished(change) || change.after === null) {
+export function recordWhenFinished(transaction: CommandTransaction, change: EndChange): void {
+  if (!isNewlyFinished(change) || change.closedAt === null) {
     return;
   }
 
@@ -32,6 +35,6 @@ export function recordWhenFinished(transaction: CommandTransaction, change: Stam
     aggregateType: 'card',
     aggregateId: change.card.id,
     name: 'board.cardFinished',
-    payload: { projectId: change.card.projectId, closedAt: change.after.toISOString() },
+    payload: { projectId: change.card.projectId, closedAt: change.closedAt.toISOString() },
   });
 }

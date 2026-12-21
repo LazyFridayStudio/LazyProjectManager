@@ -24,9 +24,10 @@ export interface CardWorkflowProps {
  * is a drag, which is a thing somebody did on purpose with a position in mind.
  *
  * **This is also how a card is closed and reopened**, because the list it sits
- * on is what finished means — the last step closes it and any other reopens it.
- * There is no second control, which is the whole point: a button that could
- * close a card without moving it would be a second answer to the same question.
+ * on is what finished means — a list that closes cards, Done or Won't do, closes
+ * it and any other reopens it. There is no second control, which is the whole
+ * point: a button that could close a card without moving it would be a second
+ * answer to the same question.
  */
 export function CardWorkflow({
   card,
@@ -39,7 +40,8 @@ export function CardWorkflow({
     return null;
   }
 
-  const finishing = card.lists.at(-1);
+  // The list it is closed in, which says how: Closed in Done, Closed in Won't do.
+  const closedIn = card.lists.find((list) => list.id === card.listId);
 
   return (
     <div className={styles.workflow}>
@@ -72,7 +74,7 @@ export function CardWorkflow({
           about what has happened to the card. */}
       {card.closedAt !== null && (
         <span className={styles.closed}>
-          Closed{finishing === undefined ? '' : ` in ${finishing.name}`}
+          Closed{closedIn === undefined ? '' : ` in ${closedIn.name}`}
         </span>
       )}
     </div>
