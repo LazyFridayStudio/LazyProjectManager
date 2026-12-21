@@ -104,16 +104,16 @@ describe('GIVEN a card that answers a post has been finished, told with the defa
     });
   });
 
-  describe('WHEN it closed in a list other than Done', () => {
-    it('THEN it says the list it closed in, rather than calling it done', () => {
+  describe('WHEN its board calls its Done list something else', () => {
+    it('THEN it says the name the board uses', () => {
       const message = renderMessage({
         template: null,
         event: 'card.finished',
         kind: 'discord',
-        facts: facts({ list: { from: null, to: 'Wont DO' } }),
+        facts: facts({ list: { from: null, to: 'Released' } }),
       });
 
-      expect(message).toBe('✅ **Wont DO:** Gulls steal the bread');
+      expect(message).toBe('✅ **Released:** Gulls steal the bread');
     });
   });
 
@@ -290,23 +290,5 @@ describe('GIVEN a rule', () => {
       'filters.fromLists',
       'filters.fields',
     ]);
-  });
-
-  it('THEN a rule about a card closing can name the lists it closes in', () => {
-    const rule = webhookRuleInputSchema.parse({
-      event: 'card.finished',
-      filters: { toLists: ['Done'] },
-    });
-
-    expect(rule.filters.toLists).toEqual(['Done']);
-  });
-
-  it('THEN a rule about a card being made cannot name lists', () => {
-    const result = webhookRuleInputSchema.safeParse({
-      event: 'card.created',
-      filters: { toLists: ['Backlog'] },
-    });
-
-    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['filters.toLists']);
   });
 });

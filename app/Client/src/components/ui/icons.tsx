@@ -1,3 +1,5 @@
+import type { CardPriority } from '@lpm/shared';
+
 /**
  * The marks more than one screen draws.
  *
@@ -186,6 +188,51 @@ export function PinIcon({ size = 16 }: { size?: number }): React.JSX.Element {
       <path d="M5.4 2.4h5.2" />
       <path d="M6.4 2.4v3.8L4.2 9.2h7.6L9.6 6.2V2.4" />
       <path d="M8 9.2v4.4" />
+    </svg>
+  );
+}
+
+/**
+ * A tick. What a card that is done is marked with.
+ *
+ * Not one of the three the mark rule enforces: it is a state, not a control.
+ * Short stroke down and a long one up, ink 3 to 13 across and 4.2 to 11.8 down,
+ * so it sits centred on its box like the others.
+ */
+export function CheckIcon({ size = 16 }: { size?: number }): React.JSX.Element {
+  return (
+    <svg {...shared(size)}>
+      <path d="M3 8.4 6.4 11.8 13 4.2" />
+    </svg>
+  );
+}
+
+/**
+ * How urgent a card is, drawn so it can be told at a glance.
+ *
+ * Up for the urgent ones — twice for highest — level for medium, and down for
+ * low: the shape says it before the colour does, so a reader who cannot tell
+ * the colours apart still can. Every shape is centred on its box.
+ */
+const PRIORITY_STROKES: Readonly<Record<CardPriority, readonly string[]>> = {
+  highest: ['M3.6 8.2 8 3.8l4.4 4.4', 'M3.6 12.4 8 8l4.4 4.4'],
+  high: ['M3.6 10.2 8 5.8l4.4 4.4'],
+  medium: ['M3.4 6.2h9.2', 'M3.4 9.8h9.2'],
+  low: ['M3.6 5.8 8 10.2l4.4-4.4'],
+};
+
+export function PriorityIcon({
+  priority,
+  size = 16,
+}: {
+  readonly priority: CardPriority;
+  readonly size?: number;
+}): React.JSX.Element {
+  return (
+    <svg {...shared(size)}>
+      {PRIORITY_STROKES[priority].map((stroke) => (
+        <path key={stroke} d={stroke} />
+      ))}
     </svg>
   );
 }

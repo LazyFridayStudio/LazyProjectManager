@@ -2,10 +2,10 @@
  * What closes a card.
  *
  * **The list a card sits in is the answer, and it is the only answer.** A card
- * on a list that closes cards is closed; a card anywhere else is open. Which
- * list it is says how it closed: Done, Won't do, or whatever a studio calls its
- * own. `closed_at` is the stamp that says when it got there, not a second
- * opinion about whether it did.
+ * on a list that closes cards is closed; a card anywhere else is open. A card
+ * closed on a Done list is done, and one closed anywhere else (Won't do) is not.
+ * `closed_at` is the stamp that says when it got there, not a second opinion
+ * about whether it did.
  *
  * One rule because there were nearly two. The issue sync has always read the
  * list as closed — closing an issue moves the card, moving the card closes the
@@ -46,17 +46,25 @@ export function closingStampFor({ closesCards, closedAt, now }: ClosingStamp): D
 }
 
 /**
- * Whether a landing closed the card afresh: it carries a stamp it did not have.
+ * Whether a landing made the card done afresh: it is on a Done list and carries
+ * a stamp it did not have.
  *
  * Read from the two stamps rather than from the lists, so every route that
  * closes a card answers it the same way — a move, a change of board, an issue
  * closed on the forge. A card that only moved along the list it closed in, or
- * to another board, kept its stamp and is not closed again. A card moved from
+ * to another board, kept its stamp and is not done again. A card moved from
  * Won't do to Done is: it was given up on and now it is done, which is news.
+ * A card closed in Won't do is not done at all, and nothing is said.
  */
-export function isNewlyFinished(stamps: {
+export function isNewlyFinished(landing: {
+  /** Whether the list it landed on is a Done list. */
+  readonly finishesCards: boolean;
   readonly before: Date | null;
   readonly after: Date | null;
 }): boolean {
-  return stamps.after !== null && stamps.after.getTime() !== stamps.before?.getTime();
+  return (
+    landing.finishesCards &&
+    landing.after !== null &&
+    landing.after.getTime() !== landing.before?.getTime()
+  );
 }

@@ -51,20 +51,6 @@ describe('GIVEN a webhook rule being written in its editor', () => {
       expect(webhookRuleInputSchema.safeParse(rule).success).toBe(true);
     });
 
-    it('THEN a rule about a card closing keeps the lists it closes in, and not where it came from', () => {
-      const form: RuleForm = {
-        ...emptyRuleForm(),
-        event: 'card.finished',
-        fromLists: 'Backlog',
-        toLists: 'Done',
-      };
-
-      const rule = toRuleInput(form);
-
-      expect(rule.filters).toMatchObject({ fromLists: null, toLists: ['Done'] });
-      expect(webhookRuleInputSchema.safeParse(rule).success).toBe(true);
-    });
-
     it('THEN list names typed with commas are names, trimmed and once each', () => {
       expect(splitNames(' Backlog, In progress ,,Backlog')).toEqual(['Backlog', 'In progress']);
       expect(splitNames('  ')).toBeNull();

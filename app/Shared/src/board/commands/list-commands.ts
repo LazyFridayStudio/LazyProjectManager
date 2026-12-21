@@ -14,6 +14,7 @@ const listIdSchema = z.string().uuid();
  *
  * It leaves cards open unless `closesCards` says otherwise, so a new working
  * stage added to the end does not quietly start closing the cards put in it.
+ * `finishesCards` makes it a Done list, and switches closing on with it.
  */
 export const createListCommand = defineCommand(
   'board.createList',
@@ -23,6 +24,7 @@ export const createListCommand = defineCommand(
     color: listColorSchema,
     wipLimit: wipLimitSchema.nullish(),
     closesCards: z.boolean().optional(),
+    finishesCards: z.boolean().optional(),
   }),
 );
 
@@ -33,8 +35,11 @@ export const createListCommand = defineCommand(
  * everywhere else.
  *
  * `closesCards` changes what landing on the list means, and the cards already on
- * it change with it: they close, or open again. A board always keeps one list
- * that closes cards, so the last one cannot be switched off.
+ * it change with it: they close, or open again. `finishesCards` says the cards
+ * closed there are done, which is what the webhooks announce. Only a list that
+ * closes cards can finish them, so switching finishing on switches closing on,
+ * and switching closing off switches finishing off. A board always keeps one
+ * Done list, so the last one cannot be switched off.
  */
 export const updateListCommand = defineCommand(
   'board.updateList',
@@ -44,6 +49,7 @@ export const updateListCommand = defineCommand(
     color: listColorSchema.optional(),
     wipLimit: wipLimitSchema.nullable().optional(),
     closesCards: z.boolean().optional(),
+    finishesCards: z.boolean().optional(),
     /** Where a card usually goes from here. Advice the board offers, not a rule. */
     nextListId: listIdSchema.nullable().optional(),
     /** Where a card goes when it is sent back. */

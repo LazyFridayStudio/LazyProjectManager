@@ -30,6 +30,7 @@ function board({ wipIsAdvisory, wipLimit, count }: BoardShape): BoardView {
         color: '#f0de8a',
         wipLimit,
         closesCards: false,
+        finishesCards: false,
         count,
         cards: [],
       },

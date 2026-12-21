@@ -1,5 +1,12 @@
-/* The switch for whether the list closes cards, its words beside it. */
-.closes {
+/* Whether the list closes cards, and under it whether they are done. */
+.switches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* A switch with its words beside it. */
+.switch {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -7,7 +14,28 @@
   cursor: pointer;
 }
 
-/* Said under the switch, as a field says what is wrong with it. */
+.switch:has(input:disabled) {
+  cursor: default;
+  color: var(--color-text-faint);
+}
+
+/* What a switch does, said as a field's hint says it. */
+.hint {
+  margin: 0 0 4px 24px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-faint);
+}
+
+/* Done sits under closing, because it is a kind of closed and only with it. */
+.nested {
+  padding-left: 24px;
+}
+
+.nested .hint {
+  margin-bottom: 0;
+}
+
+/* Said under the switches, as a field says what is wrong with it. */
 .problem {
   margin: 4px 0 0;
   font-size: var(--font-size-small);

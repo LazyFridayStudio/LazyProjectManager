@@ -360,7 +360,7 @@ interface Reconcile {
 /** The two lists of one board a sync ever puts a card in. */
 interface OneBoardsEnds {
   readonly arriving: string;
-  /** The board's last list that closes cards, where a card closed on the forge goes. */
+  /** The board's Done list, where a card closed on the forge goes. */
   readonly finished: string;
 }
 
@@ -378,6 +378,8 @@ interface BoardEnds extends OneBoardsEnds {
   readonly nameById: ReadonlyMap<string, string>;
   /** The lists that close cards: a card on any of them is closed, wherever it sits. */
   readonly closingIds: ReadonlySet<string>;
+  /** The Done lists: a card that lands on one is done, which a webhook hears. */
+  readonly doneIds: ReadonlySet<string>;
   readonly labels: BoardLabel[];
 }
 
@@ -520,6 +522,7 @@ async function readBoardEnds(
     endsByList,
     nameById: new Map(lists.map((list) => [list.id, list.name])),
     closingIds: new Set(lists.filter((list) => list.closesCards).map((list) => list.id)),
+    doneIds: new Set(lists.filter((list) => list.finishesCards).map((list) => list.id)),
     labels: labelsFor(boards),
   };
 }
@@ -761,7 +764,9 @@ async function settle({
     project,
     provider,
     card,
-    move: moves ? { toListId: listId, closedAt, isClosed } : null,
+    move: moves
+      ? { toListId: listId, closedAt, isClosed, finishesCards: ends.doneIds.has(listId) }
+      : null,
     pulled: Object.keys(pulled),
   });
 
@@ -772,7 +777,13 @@ interface IssueChanges {
   readonly project: SyncedProject;
   readonly provider: string;
   readonly card: LinkedCard;
-  readonly move: { toListId: string; closedAt: Date | null; isClosed: boolean } | null;
+  readonly move: {
+    toListId: string;
+    closedAt: Date | null;
+    isClosed: boolean;
+    /** Whether it landed on a Done list. */
+    finishesCards: boolean;
+  } | null;
   /** The fields the issue's words were pulled into. */
   readonly pulled: readonly string[];
 }
@@ -804,6 +815,7 @@ function tellWhatTheIssueChanged(transaction: CommandTransaction, changes: Issue
     recordWhenFinished(transaction, {
       card: { id: card.id, accountId: project.accountId, projectId: project.id },
       listId: move.toListId,
+      finishesCards: move.finishesCards,
       before: card.closedAt,
       after: move.closedAt,
     });

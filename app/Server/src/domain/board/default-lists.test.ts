@@ -23,8 +23,9 @@ describe('GIVEN the lists a new board starts with', () => {
       }
     });
 
-    it('THEN only the last list, Done, closes cards', () => {
+    it('THEN only the last list, Done, closes cards, and its cards are done', () => {
       expect(DEFAULT_LISTS.map((list) => list.closesCards)).toEqual([false, false, false, true]);
+      expect(DEFAULT_LISTS.map((list) => list.finishesCards)).toEqual([false, false, false, true]);
     });
   });
 });

@@ -4,6 +4,7 @@ import { describeFailure } from '../../../api/failure-messages.js';
 import { joinClassNames } from '../../../lib/join-class-names.js';
 import { useMoveCardToBoard } from '../../../logic/board/use-boards.js';
 import { useMoveCardToList } from '../../../logic/board/use-cards.js';
+import { CheckIcon } from '../../ui/index.js';
 import styles from './CardWorkflow.module.css';
 
 export interface CardWorkflowProps {
@@ -25,9 +26,9 @@ export interface CardWorkflowProps {
  *
  * **This is also how a card is closed and reopened**, because the list it sits
  * on is what closed means — a list that closes cards, Done or Won't do or any
- * other, closes it and the rest reopen it. There is no second control, which is the whole
- * point: a button that could close a card without moving it would be a second
- * answer to the same question.
+ * other, closes it and the rest reopen it. There is no second control, which is
+ * the whole point: a button that could close a card without moving it would be
+ * a second answer to the same question.
  */
 export function CardWorkflow({
   card,
@@ -40,7 +41,8 @@ export function CardWorkflow({
     return null;
   }
 
-  // The list it closed in, whose colour the mark wears: that list says how.
+  // The list it closed in: a Done list says done, and any other says closed in
+  // its own colour.
   const closedIn = card.lists.find((list) => list.id === card.listId);
 
   return (
@@ -73,19 +75,25 @@ export function CardWorkflow({
 
         {/* Said in the same word and colour the chip uses, so the panel and the
           board agree about what has happened to the card. */}
-        {card.closedAt !== null && (
-          <span
-            className={styles.closed}
-            style={
-              closedIn === undefined
-                ? undefined
-                : ({ '--list-color': closedIn.color } as React.CSSProperties)
-            }
-            title={closedIn === undefined ? undefined : `Closed in ${closedIn.name}`}
-          >
-            Closed
-          </span>
-        )}
+        {card.closedAt !== null &&
+          (closedIn?.finishesCards === true ? (
+            <span className={styles.done} title={`Done in ${closedIn.name}`}>
+              <CheckIcon size={12} />
+              Done
+            </span>
+          ) : (
+            <span
+              className={styles.closed}
+              style={
+                closedIn === undefined
+                  ? undefined
+                  : ({ '--list-color': closedIn.color } as React.CSSProperties)
+              }
+              title={closedIn === undefined ? undefined : `Closed in ${closedIn.name}`}
+            >
+              Closed
+            </span>
+          ))}
       </div>
     </div>
   );

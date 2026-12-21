@@ -118,6 +118,7 @@ async function moveCardToBoard(request: MoveRequest): Promise<void> {
   recordWhenFinished(transaction, {
     card,
     listId: landing.listId,
+    finishesCards: list.finishesCards,
     before: card.closedAt,
     after: landing.closedAt,
   });

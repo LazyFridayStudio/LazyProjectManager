@@ -82,6 +82,7 @@ function useListForm({ boardId, projectSlug, list, otherLists, onDone }: ListFor
   const [color, setColor] = useState(list?.color ?? DEFAULT_PICKABLE_COLOR);
   const [wipLimit, setWipLimit] = useState(startingLimit(list));
   const [closesCards, setClosesCards] = useState(list?.closesCards ?? false);
+  const [finishesCards, setFinishesCards] = useState(list?.finishesCards ?? false);
   const [moveCardsTo, setMoveCardsTo] = useState(otherLists[0]?.id ?? '');
 
   const createList = useCreateList(projectSlug);
@@ -99,12 +100,26 @@ function useListForm({ boardId, projectSlug, list, otherLists, onDone }: ListFor
     color,
     wipLimit,
     closesCards,
+    finishesCards,
     moveCardsTo,
     update: {
       name: update(setName),
       wipLimit: update(setWipLimit),
     },
-    onClosesCardsChange: setClosesCards,
+    // Done is a kind of closed, so the two switches move together: off closes
+    // nothing, and nothing can be done that is not closed.
+    onClosesCardsChange: (closes: boolean): void => {
+      setClosesCards(closes);
+      if (!closes) {
+        setFinishesCards(false);
+      }
+    },
+    onFinishesCardsChange: (finishes: boolean): void => {
+      setFinishesCards(finishes);
+      if (finishes) {
+        setClosesCards(true);
+      }
+    },
     onColorChange: setColor,
     onMoveCardsToChange: update(setMoveCardsTo),
     isSaving: createList.isPending || updateList.isPending,
@@ -117,6 +132,7 @@ function useListForm({ boardId, projectSlug, list, otherLists, onDone }: ListFor
         color,
         wipLimit: readLimit(wipLimit),
         closesCards,
+        finishesCards,
       };
 
       if (list === null) {
@@ -155,8 +171,7 @@ function ListForm(props: ListFormProps): React.JSX.Element {
       <p className={styles.explanation}>
         {list === null
           ? 'It goes on the end of the board. Drag a column by its heading to move it.'
-          : 'A limit refuses a card arriving once the list is full.'}{' '}
-        A list that closes cards closes whatever lands on it, marked in the list’s colour.
+          : 'A limit refuses a card arriving once the list is full.'}
       </p>
 
       <Field
@@ -187,10 +202,12 @@ function ListForm(props: ListFormProps): React.JSX.Element {
         problem={problems.wipLimit}
       />
 
-      <ClosesCards
-        checked={form.closesCards}
-        onChange={form.onClosesCardsChange}
-        problem={problems.closesCards}
+      <ClosingSwitches
+        closesCards={form.closesCards}
+        finishesCards={form.finishesCards}
+        onClosesCardsChange={form.onClosesCardsChange}
+        onFinishesCardsChange={form.onFinishesCardsChange}
+        problem={problems.finishesCards ?? problems.closesCards}
       />
 
       {form.failure !== null && Object.keys(problems).length === 0 && (
@@ -282,32 +299,64 @@ function RemoveList({
   );
 }
 
-interface ClosesCardsProps {
-  readonly checked: boolean;
-  readonly onChange: (closesCards: boolean) => void;
+interface ClosingSwitchesProps {
+  readonly closesCards: boolean;
+  readonly finishesCards: boolean;
+  readonly onClosesCardsChange: (closesCards: boolean) => void;
+  readonly onFinishesCardsChange: (finishesCards: boolean) => void;
   readonly problem: string | undefined;
 }
 
 /**
- * Whether a card that lands on the list is closed by arriving there.
+ * Whether a card that lands on the list is closed by arriving there, and
+ * whether it is done.
  *
- * A switch, because that is all it is: the list a card closed in is how it
- * closed, so Done, Won't do and anything a studio adds are the same setting
- * on different lists. Switching it closes or reopens the cards already there.
+ * Two switches rather than a choice of kinds. Closing is the same setting on
+ * Done, Won't do and anything a studio adds, and the list a card closed in is
+ * how it closed: the tag wears that list's colour. Done is the one kind of
+ * closed that means something more — a green tick, and the webhooks hear about
+ * it — so it is a second switch, under the first and only with it.
+ *
+ * Switching closing closes or reopens the cards already there.
  */
-function ClosesCards({ checked, onChange, problem }: ClosesCardsProps): React.JSX.Element {
+function ClosingSwitches({
+  closesCards,
+  finishesCards,
+  onClosesCardsChange,
+  onFinishesCardsChange,
+  problem,
+}: ClosingSwitchesProps): React.JSX.Element {
   return (
-    <div>
-      <label className={listStyles.closes}>
+    <div className={listStyles.switches}>
+      <label className={listStyles.switch}>
         <input
           type="checkbox"
-          checked={checked}
+          checked={closesCards}
           onChange={(event) => {
-            onChange(event.target.checked);
+            onClosesCardsChange(event.target.checked);
           }}
         />
         <span>Closes cards</span>
       </label>
+      <p className={listStyles.hint}>Cards that land here are closed, tagged in its colour.</p>
+
+      <div className={listStyles.nested}>
+        <label className={listStyles.switch}>
+          <input
+            type="checkbox"
+            checked={finishesCards}
+            disabled={!closesCards}
+            onChange={(event) => {
+              onFinishesCardsChange(event.target.checked);
+            }}
+          />
+          <span>Cards here are done</span>
+        </label>
+        <p className={listStyles.hint}>
+          A green Done tag, and webhooks hear about it. Leave it off for Won’t do.
+        </p>
+      </div>
+
       {problem !== undefined && (
         <p className={listStyles.problem} role="alert">
           {problem}

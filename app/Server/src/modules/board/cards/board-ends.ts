@@ -1,6 +1,6 @@
 import type { Database, DatabaseTransaction } from '@lpm/database';
 
-import { arrivingListOf, closingListOf, InvariantViolatedError } from '../../../domain/index.js';
+import { arrivingListOf, doneListOf, InvariantViolatedError } from '../../../domain/index.js';
 
 /** A list, as both ends of a board need to read it. */
 export interface BoardList {
@@ -9,12 +9,14 @@ export interface BoardList {
   readonly color: string;
   /** Whether a card that lands on it is closed by arriving there. */
   readonly closesCards: boolean;
+  /** Whether a card closed there is done: Done rather than Won't do. */
+  readonly finishesCards: boolean;
 }
 
 /** Where a card goes on, where it goes when closed, and every list between. */
 export interface BoardEnds {
   readonly arriving: string;
-  /** The board's last list that closes cards: its Done, whatever it is called. */
+  /** The board's last Done list, whatever it is called. */
   readonly finished: string;
   readonly lists: readonly BoardList[];
 }
@@ -30,8 +32,8 @@ export interface ProjectBoard {
  * The ends of a board whose lists are already in hand.
  *
  * Work arrives on the first list that leaves cards open, and a card closed with
- * nothing saying where goes to the last list that closes cards. See
- * `landingListFor` for why by position rather than by name.
+ * nothing saying where goes to the board's Done list. See `doneListOf` for why
+ * by the switch rather than by name.
  *
  * Each board has its own ends: a card in a sprint board's Done is closed
  * whatever the main board's columns are called.
@@ -42,7 +44,7 @@ export interface ProjectBoard {
  */
 export function endsOf(lists: readonly BoardList[]): BoardEnds {
   const arriving = arrivingListOf(lists)?.id;
-  const finished = closingListOf(lists)?.id;
+  const finished = doneListOf(lists)?.id;
 
   if (arriving === undefined) {
     throw new InvariantViolatedError(
@@ -52,7 +54,7 @@ export function endsOf(lists: readonly BoardList[]): BoardEnds {
 
   if (finished === undefined) {
     throw new InvariantViolatedError(
-      'This board has no list that closes cards. Switch it on for one and try again.',
+      'This board has no Done list. Switch "Cards here are done" on for one and try again.',
     );
   }
 
@@ -82,6 +84,7 @@ export async function readProjectBoards(
       'list.name as listName',
       'list.color as listColor',
       'list.closesCards as listClosesCards',
+      'list.finishesCards as listFinishesCards',
     ])
     .where('board.projectId', '=', projectId)
     .where('board.archivedAt', 'is', null)
@@ -105,6 +108,7 @@ export async function readProjectBoards(
         name: row.listName,
         color: row.listColor,
         closesCards: row.listClosesCards === true,
+        finishesCards: row.listFinishesCards === true,
       });
     }
   }

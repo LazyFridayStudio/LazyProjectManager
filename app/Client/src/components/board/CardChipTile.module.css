@@ -95,7 +95,7 @@
  *
  * The same shape as `.blocked` because it answers the same kind of question
  * about a chip. The colour is the column's, because the list a card closed in
- * is how it closed: green in Done, red in a red Won't do.
+ * is how it closed: red in a red Won't do.
  * A word rather than a dimming: opacity is not a colour anybody can name, and a
  * dimmed chip on a board being scanned reads as a dimmed screen.
  */
@@ -110,6 +110,18 @@
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--list-color, var(--color-ok));
+}
+
+/*
+ * Done: the same tag, green whatever the column is coloured, with a tick.
+ *
+ * Green and ticked because done is the one way of closing that is good news,
+ * and it should read the same on every board whatever colour its Done is.
+ */
+.done {
+  composes: closed;
+  border-color: var(--color-ok);
+  color: var(--color-ok);
 }
 
 .footer {

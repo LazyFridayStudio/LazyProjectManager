@@ -100,6 +100,7 @@ interface BoardRow {
   listColor: string | null;
   wipLimit: number | null;
   closesCards: boolean;
+  finishesCards: boolean;
   cardCount: number;
   cards: CardChip[];
   repoFullName: string | null;
@@ -126,6 +127,7 @@ function toBoardList(row: BoardRowWithList): BoardList {
     color: row.listColor,
     wipLimit: row.wipLimit,
     closesCards: row.closesCards,
+    finishesCards: row.finishesCards,
     count: row.cardCount,
     cards: row.cards,
   };
@@ -190,6 +192,7 @@ async function selectBoard(query: BoardQuery): Promise<BoardRow[]> {
       list.color                        as list_color,
       list.wip_limit                    as wip_limit,
       list.closes_cards                 as closes_cards,
+      list.finishes_cards               as finishes_cards,
       coalesce(open_cards.total, 0)     as card_count,
       coalesce(chips.cards, '[]'::json) as cards,
       scm_connection.repo_full_name     as repo_full_name,

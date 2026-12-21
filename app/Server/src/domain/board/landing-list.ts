@@ -1,6 +1,6 @@
 /**
  * Where a card lands when it moves to another board, and where work starts and
- * closes on any board.
+ * is done on any board.
  *
  * Each board's lists are its own, so there is no list on the other board that
  * *is* the one the card is leaving. This picks the one that means the same
@@ -10,7 +10,7 @@
  *
  * - A closed card goes to the list with the same name on the other board when
  *   that list closes cards too, so Won't do stays won't do, and otherwise to the
- *   other board's closing list, its last list that closes cards.
+ *   other board's Done list.
  * - An open card goes to the list with the same name, ignoring case — a sprint
  *   board made from the main one has the same columns, so `In progress` stays
  *   in progress — unless that list closes cards, which would close it.
@@ -27,6 +27,8 @@ export interface ListOnABoard {
   readonly name: string;
   /** Whether a card that lands on it is closed by arriving there. */
   readonly closesCards: boolean;
+  /** Whether a card closed there is done: Done rather than Won't do. */
+  readonly finishesCards: boolean;
 }
 
 export interface CardChangingBoard {
@@ -51,7 +53,7 @@ export function landingListFor(
   );
 
   if (card.isClosed) {
-    return (namesake ?? closingListOf(lists) ?? arrivingListOf(lists))?.id ?? null;
+    return (namesake ?? doneListOf(lists) ?? arrivingListOf(lists))?.id ?? null;
   }
 
   return (namesake ?? arrivingListOf(lists))?.id ?? null;
@@ -61,7 +63,7 @@ export function landingListFor(
  * Where work arrives on a board: the first list that leaves cards open.
  *
  * The first by position, which is how a board is read: work arrives on the left
- * and closes on the right. A board whose every list closes cards has no such
+ * and is done on the right. A board whose every list closes cards has no such
  * list, and its first list is the honest answer — see above.
  */
 export function arrivingListOf<List extends ListOnABoard>(
@@ -71,15 +73,15 @@ export function arrivingListOf<List extends ListOnABoard>(
 }
 
 /**
- * Where a card goes on a board when it is closed and nothing says which list:
- * the last list that closes cards.
+ * Where a card goes on a board when it is done and nothing says which list:
+ * the board's last Done list.
  *
- * The last, because the far end of a board is where its Done is kept, and a
- * column like Won't do sits before it. By position rather than by name, so a
- * studio that calls its Done Shipped keeps the behaviour they can see rather
- * than the one a string match guessed at. Undefined only for a board with no
- * list that closes cards, which a board in use never is.
+ * The last, because the far end of a board is where its Done is kept. By the
+ * switch rather than by name, so a studio that calls its Done Shipped keeps the
+ * behaviour they can see rather than the one a string match guessed at. A
+ * board with no Done list falls back to its last list that closes cards, and
+ * undefined is a board with neither, which a board in use never is.
  */
-export function closingListOf<List extends ListOnABoard>(lists: readonly List[]): List | undefined {
-  return lists.findLast((list) => list.closesCards);
+export function doneListOf<List extends ListOnABoard>(lists: readonly List[]): List | undefined {
+  return lists.findLast((list) => list.finishesCards) ?? lists.findLast((list) => list.closesCards);
 }

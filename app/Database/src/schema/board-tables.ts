@@ -59,6 +59,12 @@ export interface ListTable {
    * leaves cards open.
    */
   closesCards: Generated<boolean>;
+  /**
+   * Whether the cards it closes are done: Done rather than Won't do, and what
+   * a webhook announces. Never true on a list that does not close cards. A
+   * board in use keeps at least one list that does.
+   */
+  finishesCards: Generated<boolean>;
   position: Position;
   /** Where a card usually goes from here. Advice, not a rule. */
   nextListId: string | null;

@@ -1,25 +1,35 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  arrivingListOf,
-  closingListOf,
-  landingListFor,
-  type ListOnABoard,
-} from './landing-list.js';
+import { arrivingListOf, doneListOf, landingListFor, type ListOnABoard } from './landing-list.js';
+
+/** A list that leaves cards open. */
+function open(id: string, name: string): ListOnABoard {
+  return { id, name, closesCards: false, finishesCards: false };
+}
+
+/** A list that closes cards without their being done, like Won't do. */
+function closes(id: string, name: string): ListOnABoard {
+  return { id, name, closesCards: true, finishesCards: false };
+}
+
+/** A list whose cards are done. */
+function done(id: string, name: string): ListOnABoard {
+  return { id, name, closesCards: true, finishesCards: true };
+}
 
 const SPRINT: readonly ListOnABoard[] = [
-  { id: 'backlog', name: 'Backlog', closesCards: false },
-  { id: 'doing', name: 'In progress', closesCards: false },
-  { id: 'review', name: 'Ready for review', closesCards: false },
-  { id: 'done', name: 'Done', closesCards: true },
+  open('backlog', 'Backlog'),
+  open('doing', 'In progress'),
+  open('review', 'Ready for review'),
+  done('done', 'Done'),
 ];
 
 /** A board with a Won't do column second, the way RimworldMods keeps one. */
 const WITH_WONT_DO: readonly ListOnABoard[] = [
-  { id: 'backlog', name: 'Backlog', closesCards: false },
-  { id: 'wont', name: 'Wont DO', closesCards: true },
-  { id: 'doing', name: 'In progress', closesCards: false },
-  { id: 'done', name: 'Done', closesCards: true },
+  open('backlog', 'Backlog'),
+  closes('wont', 'Wont DO'),
+  open('doing', 'In progress'),
+  done('done', 'Done'),
 ];
 
 describe('GIVEN a card moving to a board whose lists it knows by name', () => {
@@ -47,10 +57,7 @@ describe('GIVEN a card moving to a board whose lists it knows by name', () => {
     it('THEN it lands on the first list rather than being closed by the move', () => {
       // A board that ends on `Ready for Release` and a card sitting in its own
       // `Ready for Release`, which on its old board left cards open.
-      const shipping = [
-        ...SPRINT.slice(0, 3),
-        { id: 'release', name: 'Ready for Release', closesCards: true },
-      ];
+      const shipping = [...SPRINT.slice(0, 3), done('release', 'Ready for Release')];
 
       expect(landingListFor({ listName: 'Ready for Release', isClosed: false }, shipping)).toBe(
         'backlog',
@@ -59,11 +66,8 @@ describe('GIVEN a card moving to a board whose lists it knows by name', () => {
   });
 
   describe('WHEN it is closed', () => {
-    it('THEN it lands on the list the other board closes cards in, whatever that is called', () => {
-      const shipping = [
-        ...SPRINT.slice(0, 3),
-        { id: 'shipped', name: 'Shipped', closesCards: true },
-      ];
+    it('THEN it lands on the other board’s Done list, whatever that is called', () => {
+      const shipping = [...SPRINT.slice(0, 3), done('shipped', 'Shipped')];
 
       expect(landingListFor({ listName: 'Done', isClosed: true }, shipping)).toBe('shipped');
     });
@@ -81,10 +85,7 @@ describe('GIVEN a card moving to a board whose lists it knows by name', () => {
     });
 
     it('THEN a namesake that leaves cards open is passed over, rather than opening it', () => {
-      const lists = [
-        { id: 'wont', name: 'Wont DO', closesCards: false },
-        { id: 'done', name: 'Done', closesCards: true },
-      ];
+      const lists = [open('wont', 'Wont DO'), done('done', 'Done')];
 
       expect(landingListFor({ listName: 'Wont DO', isClosed: true }, lists)).toBe('done');
     });
@@ -95,9 +96,7 @@ describe('GIVEN a board whose every list closes cards', () => {
   describe('WHEN an open card moves to it', () => {
     it('THEN it lands on the first list, because there is nowhere open on the board', () => {
       expect(
-        landingListFor({ listName: 'In progress', isClosed: false }, [
-          { id: 'only', name: 'Done', closesCards: true },
-        ]),
+        landingListFor({ listName: 'In progress', isClosed: false }, [done('only', 'Done')]),
       ).toBe('only');
     });
   });
@@ -113,10 +112,7 @@ describe('GIVEN a board with no lists left on it', () => {
 });
 
 describe('GIVEN a board with a Won’t do column ahead of its first open list', () => {
-  const lists: readonly ListOnABoard[] = [
-    { id: 'wont', name: 'Wont DO', closesCards: true },
-    ...SPRINT,
-  ];
+  const lists: readonly ListOnABoard[] = [closes('wont', 'Wont DO'), ...SPRINT];
 
   describe('WHEN where work arrives is asked', () => {
     it('THEN it is the first list that leaves cards open', () => {
@@ -124,17 +120,35 @@ describe('GIVEN a board with a Won’t do column ahead of its first open list', 
     });
   });
 
-  describe('WHEN where closed work goes is asked', () => {
-    it('THEN it is the last list that closes cards, the board’s Done', () => {
-      expect(closingListOf(lists)?.id).toBe('done');
+  describe('WHEN where done work goes is asked', () => {
+    it('THEN it is the board’s Done list', () => {
+      expect(doneListOf(lists)?.id).toBe('done');
+    });
+  });
+});
+
+describe('GIVEN a board whose Won’t do column is its last list', () => {
+  const lists: readonly ListOnABoard[] = [...SPRINT, closes('wont', 'Wont DO')];
+
+  describe('WHEN where done work goes is asked', () => {
+    it('THEN it is still the Done list, because the switch says so and not the order', () => {
+      expect(doneListOf(lists)?.id).toBe('done');
+    });
+  });
+});
+
+describe('GIVEN a board with no Done list but one that closes cards', () => {
+  describe('WHEN where done work goes is asked', () => {
+    it('THEN it is the last list that closes cards, so a closed issue still lands', () => {
+      expect(doneListOf([open('backlog', 'Backlog'), closes('wont', 'Wont DO')])?.id).toBe('wont');
     });
   });
 });
 
 describe('GIVEN a board with no list that closes cards', () => {
-  describe('WHEN where closed work goes is asked', () => {
+  describe('WHEN where done work goes is asked', () => {
     it('THEN there is no answer, rather than a list that would leave it open', () => {
-      expect(closingListOf(SPRINT.slice(0, 3))).toBeUndefined();
+      expect(doneListOf(SPRINT.slice(0, 3))).toBeUndefined();
     });
   });
 });

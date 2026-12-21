@@ -291,22 +291,31 @@ main board) and `board.archiveBoard`, which needs `moveCardsToBoardId` when the
 board still has cards. New issues from a connected repository arrive on the main
 board; a linked card on any board closes onto that board's own Done list.
 
-### Lists that close cards
+### Lists that close cards, and Done
 
-Every list in `board.view` says whether a card that lands on it is closed by
-arriving there, in `closesCards`. A new board's Done does; Backlog, In progress
-and Ready for review do not. Any other list can be switched on too, a Won't do
-column for one, and the list a card closed in is how it closed: the card is
-drawn closed in that list's colour.
+Every list in `board.view` carries two switches:
 
-Switch it with `board.updateList` (`listId`, `closesCards`), or when the list
-is made with `board.createList`. The cards already on the list close or open
-again with it. A board always keeps at least one list that closes cards, so
-switching the last one off, or archiving it, is refused with a 422 on
-`closesCards`. Switch another list on first.
+- `closesCards`: a card that lands on it is closed by arriving there.
+- `finishesCards`: the cards it closes are **done**. Only a list that closes
+  cards can have this on.
+
+A new board's Done has both on; Backlog, In progress and Ready for review have
+neither. A Won't do column has `closesCards` only: its cards are closed, drawn
+with a "Closed" tag in the list's colour, and they are not done. A card on a
+Done list gets a green "Done" tag, and only landing on a Done list fires
+`card.finished`.
+
+Switch them with `board.updateList` (`listId`, `closesCards`, `finishesCards`),
+or when the list is made with `board.createList`. The cards already on the
+list close or open again with `closesCards`. Sending `finishesCards: true`
+switches `closesCards` on too, and `closesCards: false` switches `finishesCards`
+off. A board always keeps at least one Done list, so switching the last one
+off, or archiving it, is refused with a 422 on `finishesCards`. Make another
+list Done first.
 
 ```bash
--d '{"commandId":"<uuid>","listId":"<id>","closesCards":true}'  → /api/c/board.updateList
+-d '{"commandId":"<uuid>","listId":"<id>","closesCards":true}'  → /api/c/board.updateList   # Won't do
+-d '{"commandId":"<uuid>","listId":"<id>","finishesCards":true}'  → /api/c/board.updateList # Done
 ```
 
 Making and removing boards is shaping the board, the same permission as adding a
@@ -361,7 +370,7 @@ this happens to a card (`event`), to these cards (`filters`), tell this place
 | --------------- | ----------------------------------------------------------------------------- |
 | `card.created`  | A card is made, by hand or by a repository sync (not one that arrives closed) |
 | `card.moved`    | A card moves to another list, on its board or onto another board              |
-| `card.finished` | A card closes: it lands on a list that closes cards, from any other list      |
+| `card.finished` | A card is done: it lands on a Done list from any other list, not on Won't do  |
 | `card.updated`  | A card's fields are edited. Only fields that really changed count             |
 
 | `filters` (each `null` for any) | Means                                                                     |
@@ -369,7 +378,6 @@ this happens to a card (`event`), to these cards (`filters`), tell this place
 | `boardIds`                      | Only cards on these boards                                                |
 | `cardTypeIds`                   | Only cards of these types                                                 |
 | `fromLists`, `toLists`          | `card.moved`: list **names**, ignoring case, on any board                 |
-| `toLists`                       | `card.finished`: the lists it closed in, so `["Done"]` skips Won't do     |
 | `fields`                        | `card.updated` only: `title`, `priority`, `assigneeId`, `dueOn` and so on |
 
 | `target`           | Goes to                                                                       |

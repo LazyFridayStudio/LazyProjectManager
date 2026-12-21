@@ -892,6 +892,7 @@ async function findOrCreateBoard(request: SeedRequest, projectId: string): Promi
         color: list.color,
         wipLimit: list.wipLimit,
         closesCards: list.closesCards,
+        finishesCards: list.finishesCards,
         position: list.position,
       })),
     )

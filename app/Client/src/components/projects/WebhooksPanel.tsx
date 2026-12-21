@@ -39,7 +39,7 @@ export interface WebhookProject {
  * anything that takes a POST.
  *
  * Each webhook has rules, and each rule is one sentence: when a card is made,
- * moved, closed or changed — on these boards, of these types, between these
+ * moved, finished or changed — on these boards, of these types, between these
  * lists — tell the channel, or the posts the card is linked to, in these words.
  *
  * A webhook's address is pasted in once and never shown again: it is the whole
@@ -60,8 +60,8 @@ export function WebhooksPanel({
       </div>
 
       <p className={styles.hint}>
-        Tell Discord, Slack or any other service when a card is made, moved, closed or changed. Link
-        a card to the Discord post or Slack thread it answers, and a rule can reply there.
+        Tell Discord, Slack or any other service when a card is made, moved, finished or changed.
+        Link a card to the Discord post or Slack thread it answers, and a rule can reply there.
       </p>
 
       {webhooks.isPending ? (
@@ -362,9 +362,7 @@ function describeFilters(rule: WebhookRuleView): string {
     filters.boardIds === null ? null : `${String(filters.boardIds.length)} board(s)`,
     filters.cardTypeIds === null ? null : `${String(filters.cardTypeIds.length)} type(s)`,
     filters.fromLists === null ? null : `from ${filters.fromLists.join(' or ')}`,
-    filters.toLists === null
-      ? null
-      : `${rule.event === 'card.finished' ? 'in' : 'to'} ${filters.toLists.join(' or ')}`,
+    filters.toLists === null ? null : `to ${filters.toLists.join(' or ')}`,
     filters.fields === null
       ? null
       : `when the ${filters.fields.map(describeCardField).join(' or ')} changes`,

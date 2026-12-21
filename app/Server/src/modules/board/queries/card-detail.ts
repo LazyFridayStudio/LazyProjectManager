@@ -214,7 +214,7 @@ async function loadLists(
 ): Promise<CardDetailView['lists']> {
   return context.database
     .selectFrom('list')
-    .select(['list.id', 'list.name', 'list.color'])
+    .select(['list.id', 'list.name', 'list.color', 'list.finishesCards'])
     .where('list.boardId', '=', boardId)
     .where('list.archivedAt', 'is', null)
     .orderBy('list.position')

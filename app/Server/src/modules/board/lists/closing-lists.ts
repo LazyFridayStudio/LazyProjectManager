@@ -1,18 +1,18 @@
 import type { DatabaseTransaction } from '@lpm/database';
 
-import { LastClosingListError } from '../../../domain/index.js';
+import { LastDoneListError } from '../../../domain/index.js';
 
 /**
- * The lists on a board that close cards, and keeping a board with at least one.
+ * The Done lists on a board, and keeping a board with at least one.
  *
- * A board with none could never close anything, and an issue closed on the
- * forge would have nowhere to land — so the commands that could leave a board
- * without one refuse instead, and a list added to a board that has none closes
- * cards until somebody says otherwise.
+ * A board with none could never finish anything, no webhook would hear a card
+ * done, and an issue closed on the forge would have nowhere to land — so the
+ * commands that could leave a board without one refuse instead, and a list
+ * added to a board that has none is its Done until somebody says otherwise.
  */
 
-/** Whether a board has a list in use that closes cards, leaving one list out of the count. */
-export async function hasClosingList(
+/** Whether a board has a Done list in use, leaving one list out of the count. */
+export async function hasDoneList(
   database: DatabaseTransaction,
   board: { readonly boardId: string; readonly besides?: string },
 ): Promise<boolean> {
@@ -21,7 +21,7 @@ export async function hasClosingList(
     .select('id')
     .where('boardId', '=', board.boardId)
     .where('archivedAt', 'is', null)
-    .where('closesCards', '=', true);
+    .where('finishesCards', '=', true);
 
   if (board.besides !== undefined) {
     query = query.where('id', '!=', board.besides);
@@ -31,21 +31,21 @@ export async function hasClosingList(
 }
 
 /**
- * Refuses to leave a board with no list that closes cards.
+ * Refuses to leave a board with no Done list.
  *
- * Asked before a list that closes cards is switched off, or is taken off the
- * board. A list that never closed cards changes nothing here and is let through.
+ * Asked before a Done list is switched off, or is taken off the board. A list
+ * that was never Done changes nothing here and is let through.
  */
-export async function assertBoardStillCloses(
+export async function assertBoardKeepsDone(
   database: DatabaseTransaction,
-  list: { readonly boardId: string; readonly listId: string; readonly closesCards: boolean },
+  list: { readonly boardId: string; readonly listId: string; readonly finishesCards: boolean },
 ): Promise<void> {
-  if (!list.closesCards) {
+  if (!list.finishesCards) {
     return;
   }
 
-  if (!(await hasClosingList(database, { boardId: list.boardId, besides: list.listId }))) {
-    throw new LastClosingListError();
+  if (!(await hasDoneList(database, { boardId: list.boardId, besides: list.listId }))) {
+    throw new LastDoneListError();
   }
 }
 
@@ -66,9 +66,9 @@ export interface ClosingChange {
  *
  * Every card that changes is touched, because its state changed here: the next
  * issue sync has to hear it from the board rather than put the card back where
- * its issue says. No card is said to have closed, though. A settings change is
- * not somebody closing work, and a webhook told it was would post once for
- * every card in the column.
+ * its issue says. No card is said to be done, though. A settings change is not
+ * somebody finishing work, and a webhook told it was would post once for every
+ * card in the column.
  *
  * Says how many cards changed.
  */

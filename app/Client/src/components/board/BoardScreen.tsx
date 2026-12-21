@@ -385,6 +385,7 @@ export function HeaderRule(): React.JSX.Element {
  */
 function ListCards({
   cards,
+  isDoneList,
   leftOut,
   filters,
   narrowed,
@@ -392,6 +393,8 @@ function ListCards({
   onOpenCard,
 }: {
   readonly cards: readonly BoardList['cards'][number][];
+  /** Whether the column is a Done list, so a closed card on it says Done. */
+  readonly isDoneList: boolean;
   /** What the cap left out: a count, or `'some'` when a search filled the list. */
   readonly leftOut: number | 'some';
   readonly filters: TaskFilters;
@@ -413,7 +416,13 @@ function ListCards({
               matching={isFiltering(filters) ? countMatchingUnder(card, filters) : undefined}
             />
           ) : (
-            <CardChipTile key={card.id} card={card} onOpen={onOpenCard} canMove={canWrite} />
+            <CardChipTile
+              key={card.id}
+              card={card}
+              isDone={card.closed && isDoneList}
+              onOpen={onOpenCard}
+              canMove={canWrite}
+            />
           ),
         )}
       </SortableContext>
@@ -583,6 +592,7 @@ function BoardListColumn({
       <div className={styles.listCards}>
         <ListCards
           cards={cards}
+          isDoneList={list.finishesCards}
           leftOut={leftOut}
           filters={filters}
           narrowed={narrowed}

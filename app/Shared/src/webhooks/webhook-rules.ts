@@ -25,10 +25,7 @@ export const webhookRuleFiltersSchema = z.object({
   cardTypeIds: z.array(z.string().uuid()).min(1).max(100).nullable().default(null),
   /** For `card.moved`: the lists it may have come from. */
   fromLists: z.array(listNameSchema).min(1).max(50).nullable().default(null),
-  /**
-   * For `card.moved`: the lists it may have gone to. For `card.finished`: the
-   * lists it may have closed in, so a rule can hear about Done and not Won't do.
-   */
+  /** For `card.moved`: the lists it may have gone to. */
   toLists: z.array(listNameSchema).min(1).max(50).nullable().default(null),
   /** For `card.updated`: the fields that count as a change worth saying. */
   fields: z.array(z.enum(CARD_FIELDS)).min(1).nullable().default(null),
@@ -95,18 +92,12 @@ function filtersThatDoNotApply(
 ): { path: string; message: string }[] {
   const problems: { path: string; message: string }[] = [];
 
-  if (event !== 'card.moved' && filters.fromLists !== null) {
-    problems.push({
-      path: 'fromLists',
-      message: 'Only a rule about a card moving can name the lists it came from.',
-    });
-  }
-
-  if (event !== 'card.moved' && event !== 'card.finished' && filters.toLists !== null) {
-    problems.push({
-      path: 'toLists',
-      message: 'Only a rule about a card moving or closing can name lists.',
-    });
+  if (event !== 'card.moved') {
+    for (const path of ['fromLists', 'toLists'] as const) {
+      if (filters[path] !== null) {
+        problems.push({ path, message: 'Only a rule about a card moving can name lists.' });
+      }
+    }
   }
 
   if (event !== 'card.updated' && filters.fields !== null) {

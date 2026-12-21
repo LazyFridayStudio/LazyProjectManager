@@ -10,12 +10,14 @@ export {
   BoardNameTakenError,
   BoardNotFoundError,
   LastBoardError,
-  LastClosingListError,
+  LastDoneListError,
 } from './board-errors.js';
+
+export { closingSwitchesFor, type ClosingSwitches } from './closing-switches.js';
 
 export {
   arrivingListOf,
-  closingListOf,
+  doneListOf,
   landingListFor,
   type CardChangingBoard,
   type ListOnABoard,

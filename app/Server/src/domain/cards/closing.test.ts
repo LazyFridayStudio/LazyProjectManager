@@ -29,26 +29,36 @@ describe('GIVEN a card that has landed in a list', () => {
   });
 });
 
-describe('GIVEN the stamp a card had and the one it has now', () => {
+describe('GIVEN a card that has landed on a Done list', () => {
+  const done = { finishesCards: true };
+
   describe('WHEN it was open and now it is closed', () => {
-    it('THEN it has just been closed', () => {
-      expect(isNewlyFinished({ before: null, after: NOW })).toBe(true);
+    it('THEN it has just been done', () => {
+      expect(isNewlyFinished({ ...done, before: null, after: NOW })).toBe(true);
     });
   });
 
-  describe('WHEN it was closed in one list and is closed afresh in another', () => {
-    it('THEN it has just been closed again, there', () => {
+  describe('WHEN it was closed in another list and is closed afresh here', () => {
+    it('THEN it has just been done', () => {
       // Out of Won't do and into Done: given up on, and then done after all.
-      expect(isNewlyFinished({ before: EARLIER, after: NOW })).toBe(true);
+      expect(isNewlyFinished({ ...done, before: EARLIER, after: NOW })).toBe(true);
     });
   });
 
   describe('WHEN it kept its stamp, or is open', () => {
-    it('THEN nothing was closed', () => {
+    it('THEN nothing was done', () => {
       // Moved along Done, or to another board's Done, keeping its stamp.
-      expect(isNewlyFinished({ before: EARLIER, after: new Date(EARLIER) })).toBe(false);
-      expect(isNewlyFinished({ before: EARLIER, after: null })).toBe(false);
-      expect(isNewlyFinished({ before: null, after: null })).toBe(false);
+      expect(isNewlyFinished({ ...done, before: EARLIER, after: new Date(EARLIER) })).toBe(false);
+      expect(isNewlyFinished({ ...done, before: EARLIER, after: null })).toBe(false);
+      expect(isNewlyFinished({ ...done, before: null, after: null })).toBe(false);
+    });
+  });
+});
+
+describe('GIVEN a card that has landed on a list that closes it without its being done', () => {
+  describe('WHEN it was open and now it is closed', () => {
+    it('THEN it is not done, because Won’t do is not Done', () => {
+      expect(isNewlyFinished({ finishesCards: false, before: null, after: NOW })).toBe(false);
     });
   });
 });

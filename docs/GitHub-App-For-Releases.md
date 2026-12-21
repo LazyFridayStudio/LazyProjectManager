@@ -185,9 +185,9 @@ from `workflow_run`.
 - **An issue with no card gets one**, on the first list. Closed issues land on
   Done instead, so a first sync of a long history reads as history.
 - **A card you wrote is never touched.** Not moved, not retitled, not closed.
-- **Closing an issue moves its card to Done**: the board's last list that
-  closes cards, whatever that column is called. A card already closed in
-  another such list, Won't do say, stays there. Reopening brings it back out.
+- **Closing an issue moves its card to Done**: the board's last Done list,
+  whatever that column is called. A card already closed in a list that closes
+  cards, Won't do say, stays there. Reopening brings it back out.
 - **A card you have dragged along stays where you put it** while its issue is
   open. Only closing and reopening move one.
 - **Pull requests are not cards.** GitHub answers them from the issues endpoint;

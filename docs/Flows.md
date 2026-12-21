@@ -361,8 +361,8 @@ other; two boards with a list of the same name wear the same label.
 **Any list that closes cards closes the issue.** A card in Won't do is as
 closed as one in Done, so its issue closes, and an issue closed on the forge
 leaves it there. An issue closed with its card still open moves the card to
-the board's Done: its last list that closes cards, so a Won't do column sitting
-before Done is passed over.
+the board's Done list, the last list whose cards are done, so a Won't do column
+is passed over wherever it sits.
 
 > `modules/board/sync/sync-due-projects.ts`,
 > `modules/board/sync/claim-the-sync.ts`,
@@ -416,19 +416,20 @@ sequenceDiagram
 **The board says what happened; the worker decides who hears.** A command only
 appends the event it always has — `board.cardCreated`, `board.cardMoved`,
 `board.cardChangedBoard`, `board.cardUpdated`, and `board.cardFinished` wherever
-a card closes: it arrives on a list that closes cards from any other list. The
-event names that list, and a rule can name the lists it cares about, so a
-"Released" post can hear Done and not Won't do. A repository sync appends the
+a card is done: it arrives on a Done list from any other list. A list that only
+closes cards, such as Won't do, closes them without their being done and says
+nothing, so a "Released" post never hears about work nobody did. The event
+names the Done list, which the default words say. A repository sync appends the
 same when an issue moves or renames a card, marked with the forge as the one who
 did it. An edit names only the fields that really changed, so a saved form is
 not fourteen changes.
 
-**Closing is the event, not the move.** Moving a card along the list it closed
-in, or to another board, stamps nothing and says nothing. Moving it from one
-list that closes cards to another, Won't do to Done, closes it afresh there. A
-card made straight onto Done was never open, and an issue that arrives already
-closed is history rather than news. Switching a list to close cards, or not,
-closes or reopens the cards on it and says none of them closed.
+**Being done is the event, not the move.** Moving a card along the list it
+closed in, or to another board, stamps nothing and says nothing. Moving it from
+Won't do to Done closes it afresh there, and it is done. A card made straight
+onto Done was never open, and an issue that arrives already closed is history
+rather than news. Switching a list to close cards, or its cards to be done,
+closes or reopens the cards on it and says none of them is done.
 
 **Nothing is sent inside a command.** A command's transaction is the board's; a
 webhook that is slow or down is not allowed to hold it or fail it.

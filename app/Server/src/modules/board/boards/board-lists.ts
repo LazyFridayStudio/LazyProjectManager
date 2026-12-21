@@ -9,6 +9,7 @@ interface ListShape {
   readonly color: string;
   readonly wipLimit: number | null;
   readonly closesCards: boolean;
+  readonly finishesCards: boolean;
   readonly nextListId: string | null;
   readonly backListId: string | null;
 }
@@ -16,7 +17,8 @@ interface ListShape {
 /**
  * Gives a new board its lists: a copy of another board's, or the defaults.
  *
- * A copy keeps the names, colours and limits, whether each closes cards, and where
+ * A copy keeps the names, colours and limits, whether each closes cards and
+ * whether they are done there, and where
  * each list usually sends a card next — pointed at the new board's own lists,
  * since pointing at the old board's would offer a step off the board. Positions
  * are laid out afresh, a step apart, because the old board's could be anything
@@ -42,6 +44,7 @@ export async function giveBoardItsLists(
         color: shape.color,
         wipLimit: shape.wipLimit,
         closesCards: shape.closesCards,
+        finishesCards: shape.finishesCards,
         position: (index + 1) * POSITION_STEP,
       })
       .returning('id')
@@ -81,7 +84,16 @@ async function copyFlow(
 async function listsOf(transaction: DatabaseTransaction, boardId: string): Promise<ListShape[]> {
   return transaction
     .selectFrom('list')
-    .select(['id', 'name', 'color', 'wipLimit', 'closesCards', 'nextListId', 'backListId'])
+    .select([
+      'id',
+      'name',
+      'color',
+      'wipLimit',
+      'closesCards',
+      'finishesCards',
+      'nextListId',
+      'backListId',
+    ])
     .where('boardId', '=', boardId)
     .where('archivedAt', 'is', null)
     .orderBy('position')
@@ -95,6 +107,7 @@ function defaultShapes(): ListShape[] {
     color: list.color,
     wipLimit: list.wipLimit,
     closesCards: list.closesCards,
+    finishesCards: list.finishesCards,
     nextListId: null,
     backListId: null,
   }));

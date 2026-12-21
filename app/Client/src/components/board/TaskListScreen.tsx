@@ -32,6 +32,7 @@ import { LoadingProject } from '../shell/LoadingProject.js';
 import { ProjectShell } from '../shell/ProjectShell.js';
 import { CardDetailDialog } from './card-detail/CardDetailDialog.js';
 import { NewCardDialog } from './NewCardDialog.js';
+import { PriorityMark } from './PriorityMark.js';
 import { RepositorySynced } from '../forge/RepositorySync.js';
 import { SyncIssues } from './SyncIssues.js';
 import styles from './TaskListScreen.module.css';
@@ -393,7 +394,9 @@ function TaskRowCells({ row, onOpen }: { row: TaskRow; onOpen: () => void }): Re
         </span>
       </td>
       <td className={styles.quiet}>{row.milestone?.name ?? '—'}</td>
-      <td className={styles.quiet}>{row.priority ?? '—'}</td>
+      <td className={styles.quiet}>
+        {row.priority === null ? '—' : <PriorityMark priority={row.priority} withName />}
+      </td>
       <td className={styles.number}>{row.points ?? '—'}</td>
       <td className={styles.quiet}>
         <Avatar

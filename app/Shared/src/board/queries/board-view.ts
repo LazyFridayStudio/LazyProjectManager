@@ -103,6 +103,11 @@ export const boardListSchema = z.object({
   /** Whether a card that lands on the list is closed by arriving there. */
   closesCards: z.boolean(),
   /**
+   * Whether the cards it closes are done: Done rather than Won't do. Only ever
+   * true on a list that closes cards.
+   */
+  finishesCards: z.boolean(),
+  /**
    * Every open card in the list.
    *
    * Which is not the number of chips under it. It can be more, because a list

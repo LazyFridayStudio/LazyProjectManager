@@ -60,15 +60,13 @@ export function ruleFormFrom(rule: WebhookRuleView): RuleForm {
 /**
  * The rule the server is sent.
  *
- * Only the filters the event has: lists on anything but a move or a close (and
- * where it came from on anything but a move), or a field filter on anything but
- * an edit, is refused rather than ignored, so one left over from changing the
- * event is dropped here. An empty choice is no
+ * Only the filters the event has: a list filter on anything but a move, or a
+ * field filter on anything but an edit, is refused rather than ignored, so one
+ * left over from changing the event is dropped here. An empty choice is no
  * filter, and a template of nothing but spaces is the event's own words.
  */
 export function toRuleInput(form: RuleForm): WebhookRuleInput {
   const isMove = form.event === 'card.moved';
-  const namesListsTo = isMove || form.event === 'card.finished';
 
   return {
     event: form.event,
@@ -77,7 +75,7 @@ export function toRuleInput(form: RuleForm): WebhookRuleInput {
       boardIds: chosen(form.boardIds),
       cardTypeIds: chosen(form.cardTypeIds),
       fromLists: isMove ? splitNames(form.fromLists) : null,
-      toLists: namesListsTo ? splitNames(form.toLists) : null,
+      toLists: isMove ? splitNames(form.toLists) : null,
       fields: form.event === 'card.updated' ? chosen(form.fields) : null,
     },
     template: form.template.trim() === '' ? null : form.template,

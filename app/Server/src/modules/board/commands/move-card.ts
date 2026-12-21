@@ -32,7 +32,7 @@ interface MoveCardInput {
  * stamps `closed_at`, and leaving it clears the stamp — see `closingStampFor`
  * for why that rule lives in one place rather than beside a button as well. A
  * card moved from one list that closes cards to another, Won't do to Done, is
- * closed afresh in the new one: that is the list that now says how it closed.
+ * closed afresh in the new one, and landing on Done is what makes it done.
  */
 export const moveCardHandler = defineCommandHandler({
   definition: moveCardCommand,
@@ -122,6 +122,7 @@ async function moveCard(request: MoveCardRequest): Promise<void> {
   recordWhenFinished(transaction, {
     card,
     listId: list.id,
+    finishesCards: list.finishesCards,
     before: card.closedAt,
     after: closedAt,
   });

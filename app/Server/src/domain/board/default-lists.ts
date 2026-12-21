@@ -15,14 +15,44 @@ export interface DefaultList {
   readonly wipLimit: number | null;
   /** Done closes the cards that land on it; the rest leave them open. */
   readonly closesCards: boolean;
+  /** And the cards Done closes are done. */
+  readonly finishesCards: boolean;
   readonly position: number;
 }
 
 export const DEFAULT_LISTS: readonly DefaultList[] = [
-  { name: 'Backlog', color: '#adadad', wipLimit: null, closesCards: false, position: 1000 },
-  { name: 'In progress', color: '#f0de8a', wipLimit: 8, closesCards: false, position: 2000 },
-  { name: 'Ready for review', color: '#63aeeb', wipLimit: 4, closesCards: false, position: 3000 },
-  { name: 'Done', color: '#63eba3', wipLimit: null, closesCards: true, position: 4000 },
+  {
+    name: 'Backlog',
+    color: '#adadad',
+    wipLimit: null,
+    closesCards: false,
+    finishesCards: false,
+    position: 1000,
+  },
+  {
+    name: 'In progress',
+    color: '#f0de8a',
+    wipLimit: 8,
+    closesCards: false,
+    finishesCards: false,
+    position: 2000,
+  },
+  {
+    name: 'Ready for review',
+    color: '#63aeeb',
+    wipLimit: 4,
+    closesCards: false,
+    finishesCards: false,
+    position: 3000,
+  },
+  {
+    name: 'Done',
+    color: '#63eba3',
+    wipLimit: null,
+    closesCards: true,
+    finishesCards: true,
+    position: 4000,
+  },
 ];
 
 /**

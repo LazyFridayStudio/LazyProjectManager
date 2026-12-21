@@ -128,10 +128,13 @@
  *
  * The same word and the same colour the chip carries, because the panel and the
  * board are two views of one fact and disagreeing about the word would be worse
- * than saying nothing. The list is what says how it closed, Done or Won't do,
- * so its colour is the colour of the mark.
+ * than saying nothing. The list is what says how it closed, so its colour is
+ * the colour of the mark.
  */
 .closed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 3px 6px;
   border: 1px solid var(--list-color, var(--color-ok));
   border-radius: var(--radius-tag);
@@ -140,4 +143,11 @@
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--list-color, var(--color-ok));
+}
+
+/* Done: the same tag, green with a tick, whatever colour the list is. */
+.done {
+  composes: closed;
+  border-color: var(--color-ok);
+  color: var(--color-ok);
 }

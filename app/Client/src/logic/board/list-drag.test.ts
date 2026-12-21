@@ -30,6 +30,7 @@ function list(id: string, cards: CardChip[] = []): BoardList {
     color: '#adadad',
     wipLimit: null,
     closesCards: false,
+    finishesCards: false,
     count: cards.length,
     cards,
   };

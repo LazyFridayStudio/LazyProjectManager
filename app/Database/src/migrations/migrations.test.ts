@@ -745,6 +745,7 @@ describe('GIVEN the migration set', () => {
 
       expect(error).toBeUndefined();
       expect(columns).not.toContain('closes_cards');
+      expect(columns).not.toContain('finishes_cards');
     });
 
     it('THEN every card shows the last 30 days again', async () => {
@@ -2511,38 +2512,56 @@ describe('GIVEN the migration set', () => {
       expect(error).toBeUndefined();
     });
 
-    it('THEN only the last list still on each board closes cards', async () => {
+    it('THEN only the last list still on each board closes cards, and its cards are done', async () => {
       await withTestDatabase(async (database) => {
-        const lists = await sql<{ name: string; closes_cards: boolean }>`
-          select list.name, list.closes_cards from list
+        const lists = await sql<{ name: string; closes_cards: boolean; finishes_cards: boolean }>`
+          select list.name, list.closes_cards, list.finishes_cards from list
             join board on board.id = list.board_id
           where board.project_id = ${QUAY}
           order by board.position, list.position
         `.execute(database);
 
         expect(lists.rows).toEqual([
-          { name: 'Backlog', closes_cards: false },
+          { name: 'Backlog', closes_cards: false, finishes_cards: false },
           // Nothing says it was anything but an ordinary column, so it stays one
           // until somebody switches it on.
-          { name: 'Wont DO', closes_cards: false },
-          { name: 'In progress', closes_cards: false },
-          { name: 'Done', closes_cards: true },
+          { name: 'Wont DO', closes_cards: false, finishes_cards: false },
+          { name: 'In progress', closes_cards: false, finishes_cards: false },
+          { name: 'Done', closes_cards: true, finishes_cards: true },
           // Archived, so it was not the end of the board any more.
-          { name: 'Old shipped', closes_cards: false },
-          { name: 'Everything', closes_cards: true },
+          { name: 'Old shipped', closes_cards: false, finishes_cards: false },
+          { name: 'Everything', closes_cards: true, finishes_cards: true },
         ]);
       });
     });
 
     it('THEN a list made without saying leaves cards open', async () => {
       await withTestDatabase(async (database) => {
-        const made = await sql<{ closes_cards: boolean }>`
+        const made = await sql<{ closes_cards: boolean; finishes_cards: boolean }>`
           insert into list (board_id, name, position) values (${MAIN}, 'Later', 5000)
-          returning closes_cards
+          returning closes_cards, finishes_cards
         `.execute(database);
 
-        expect(made.rows).toEqual([{ closes_cards: false }]);
+        expect(made.rows).toEqual([{ closes_cards: false, finishes_cards: false }]);
       });
+    });
+
+    it('THEN a list cannot finish cards it does not close', async () => {
+      let refused: unknown;
+
+      await withTestDatabase(async (database) => {
+        refused = await sql`
+          insert into list (board_id, name, position, closes_cards, finishes_cards)
+          values (${MAIN}, 'Shipped', 6000, false, true)
+        `
+          .execute(database)
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          );
+      });
+
+      expect(String(refused)).toContain('list_finishes_only_what_it_closes');
     });
   });
 });

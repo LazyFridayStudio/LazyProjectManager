@@ -5,10 +5,13 @@ import type { CardChip } from '@lpm/shared';
 import { joinClassNames } from '../../lib/join-class-names.js';
 import styles from './CardChipTile.module.css';
 import { formatShortDate, isOverdue } from '../../logic/board/format-card-values.js';
-import { Avatar } from '../ui/index.js';
+import { Avatar, CheckIcon } from '../ui/index.js';
+import { PriorityMark } from './PriorityMark.js';
 
 export interface CardChipTileProps {
   readonly card: CardChip;
+  /** Whether it is closed on a Done list: done, rather than closed in Won't do. */
+  readonly isDone: boolean;
   readonly onOpen: (cardId: string) => void;
   /** False on an archived project, where nothing may be moved. */
   readonly canMove: boolean;
@@ -21,7 +24,12 @@ export interface CardChipTileProps {
  * has travelled a few pixels, which is what lets a click through — otherwise
  * every attempt to open a card would begin a drag nobody asked for.
  */
-export function CardChipTile({ card, onOpen, canMove }: CardChipTileProps): React.JSX.Element {
+export function CardChipTile({
+  card,
+  isDone,
+  onOpen,
+  canMove,
+}: CardChipTileProps): React.JSX.Element {
   const sortable = useSortable({ id: card.id, disabled: !canMove });
 
   return (
@@ -63,12 +71,13 @@ export function CardChipTile({ card, onOpen, canMove }: CardChipTileProps): Reac
           than a thing to act on, which is the same reading the burndown takes
           of a blocked card once it closes. */}
       {card.closed ? (
-        <span className={styles.closed}>Closed</span>
+        <ClosedMark isDone={isDone} />
       ) : (
         card.blocked && <span className={styles.blocked}>Blocked</span>
       )}
 
       <span className={styles.footer}>
+        {card.priority !== null && <PriorityMark priority={card.priority} />}
         {card.dueOn !== null && (
           <span className={isOverdue(card.dueOn) ? styles.overdue : undefined}>
             {formatShortDate(card.dueOn)}
@@ -79,6 +88,21 @@ export function CardChipTile({ card, onOpen, canMove }: CardChipTileProps): Reac
         </span>
       </span>
     </button>
+  );
+}
+
+/**
+ * How a closed card closed: done, with a green tick, or closed in the colour of
+ * the list it sits on, the way Won't do closes one.
+ */
+function ClosedMark({ isDone }: { readonly isDone: boolean }): React.JSX.Element {
+  return isDone ? (
+    <span className={styles.done}>
+      <CheckIcon size={12} />
+      Done
+    </span>
+  ) : (
+    <span className={styles.closed}>Closed</span>
   );
 }
 

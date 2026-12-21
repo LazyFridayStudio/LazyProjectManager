@@ -15,6 +15,7 @@ import {
   type RequestContext,
 } from '../../../cqrs/request-context.js';
 import {
+  closingSwitchesFor,
   InvariantViolatedError,
   ListNotOnBoardError,
   POSITION_STEP,
@@ -23,11 +24,7 @@ import {
 } from '../../../domain/index.js';
 import { assertProjectPermission, loadMembershipRole } from '../../projects/project-access.js';
 import { loadListOnBoard, loadWritableBoard, loadWritableList } from '../cards/card-access.js';
-import {
-  assertBoardStillCloses,
-  bringCardsInLine,
-  hasClosingList,
-} from '../lists/closing-lists.js';
+import { assertBoardKeepsDone, bringCardsInLine, hasDoneList } from '../lists/closing-lists.js';
 import { placeList } from '../lists/list-positions.js';
 
 /**
@@ -37,9 +34,9 @@ import { placeList } from '../lists/list-positions.js';
  * middle of one is a list somebody has to go looking for.
  *
  * It leaves cards open unless it is told otherwise — except on a board with no
- * list that closes cards, where it closes them. Every list on such a board was
- * removed, and a board whose one list could never close anything is not one
- * anybody asked for.
+ * Done list, where it is the Done list. Every list on such a board was removed,
+ * and a board whose one list could never finish anything is not one anybody
+ * asked for.
  */
 export const createListHandler = defineCommandHandler({
   definition: createListCommand,
@@ -52,6 +49,7 @@ export const createListHandler = defineCommandHandler({
       color: string;
       wipLimit?: number | null;
       closesCards?: boolean;
+      finishesCards?: boolean;
     },
     context,
   ): Promise<CommandSuccess> {
@@ -73,7 +71,11 @@ export const createListHandler = defineCommandHandler({
           .select(({ fn }) => fn.max('position').as('lastPosition'))
           .where('boardId', '=', board.boardId)
           .executeTakeFirst();
-        const boardCloses = await hasClosingList(transaction.database, board);
+        const boardHasDone = await hasDoneList(transaction.database, board);
+        const switches = closingSwitchesFor(input, {
+          closesCards: !boardHasDone,
+          finishesCards: !boardHasDone,
+        });
 
         const list = await transaction.database
           .insertInto('list')
@@ -82,7 +84,8 @@ export const createListHandler = defineCommandHandler({
             name: input.name,
             color: input.color,
             wipLimit: input.wipLimit ?? null,
-            closesCards: input.closesCards ?? !boardCloses,
+            closesCards: switches.closesCards,
+            finishesCards: switches.finishesCards,
             position: positionBetween(readPosition(last?.lastPosition), null),
           })
           .returning('id')
@@ -111,6 +114,7 @@ interface UpdateListInput {
   color?: string;
   wipLimit?: number | null;
   closesCards?: boolean;
+  finishesCards?: boolean;
   nextListId?: string | null;
   backListId?: string | null;
 }
@@ -119,8 +123,9 @@ interface UpdateListInput {
  * Renames a list, recolours it, or changes what it will hold.
  *
  * Switching whether it closes cards changes the cards already on it as well —
- * see `bringCardsInLine` — and switching it off is refused for the last list on
- * its board that closes cards.
+ * see `bringCardsInLine`. Switching whether its cards are done changes no card:
+ * they were closed and stay closed, and only what a card landing there next
+ * means is different. The last Done list on a board cannot stop being one.
  */
 export const updateListHandler = defineCommandHandler({
   definition: updateListCommand,
@@ -156,17 +161,17 @@ async function updateList(request: UpdateListRequest): Promise<void> {
 
   const patch: Record<string, unknown> = {};
 
-  for (const field of [
-    'name',
-    'color',
-    'wipLimit',
-    'closesCards',
-    'nextListId',
-    'backListId',
-  ] as const) {
+  for (const field of ['name', 'color', 'wipLimit', 'nextListId', 'backListId'] as const) {
     if (input[field] !== undefined) {
       patch[field] = input[field];
     }
+  }
+
+  const switches = closingSwitchesFor(input, list);
+
+  if (input.closesCards !== undefined || input.finishesCards !== undefined) {
+    patch.closesCards = switches.closesCards;
+    patch.finishesCards = switches.finishesCards;
   }
 
   const changedFields = Object.keys(patch);
@@ -178,11 +183,10 @@ async function updateList(request: UpdateListRequest): Promise<void> {
   // A list that flows into itself is a loop the board would offer forever.
   assertFlowIsNotSelfReferential(list.listId, input);
 
-  const closesCards = input.closesCards ?? list.closesCards;
-  const switched = closesCards !== list.closesCards;
+  const switched = switches.closesCards !== list.closesCards;
 
-  if (!closesCards) {
-    await assertBoardStillCloses(transaction.database, list);
+  if (!switches.finishesCards) {
+    await assertBoardKeepsDone(transaction.database, list);
   }
 
   await transaction.database.updateTable('list').set(patch).where('id', '=', list.listId).execute();
@@ -190,7 +194,7 @@ async function updateList(request: UpdateListRequest): Promise<void> {
   const cardsChanged = switched
     ? await bringCardsInLine(transaction.database, {
         listId: list.listId,
-        closesCards,
+        closesCards: switches.closesCards,
         now: new Date(),
       })
     : 0;
@@ -328,7 +332,7 @@ async function archiveList(request: ArchiveListRequest): Promise<void> {
     input.listId,
   );
 
-  await assertBoardStillCloses(transaction.database, list);
+  await assertBoardKeepsDone(transaction.database, list);
 
   const remaining = await transaction.database
     .selectFrom('card')

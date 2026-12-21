@@ -143,6 +143,7 @@ export interface BoardListRow {
   readonly name: string;
   readonly wipLimit: number | null;
   readonly closesCards: boolean;
+  readonly finishesCards: boolean;
 }
 
 /**
@@ -158,7 +159,7 @@ export async function loadListOnBoard(
 ): Promise<BoardListRow> {
   const list = await database
     .selectFrom('list')
-    .select(['id', 'name', 'wipLimit', 'closesCards'])
+    .select(['id', 'name', 'wipLimit', 'closesCards', 'finishesCards'])
     .where('id', '=', listId)
     .where('boardId', '=', boardId)
     .where('archivedAt', 'is', null)
@@ -191,7 +192,14 @@ export async function loadListInProject(
   const list = await database
     .selectFrom('list')
     .innerJoin('board', 'board.id', 'list.boardId')
-    .select(['list.id', 'list.name', 'list.wipLimit', 'list.closesCards', 'list.boardId'])
+    .select([
+      'list.id',
+      'list.name',
+      'list.wipLimit',
+      'list.closesCards',
+      'list.finishesCards',
+      'list.boardId',
+    ])
     .where('list.id', '=', listId)
     .where('list.archivedAt', 'is', null)
     .where('board.projectId', '=', projectId)
@@ -300,6 +308,8 @@ export interface WritableList extends Omit<WritableBoard, 'boardName'> {
   readonly listId: string;
   /** Whether it closes cards now, before whatever is about to change it. */
   readonly closesCards: boolean;
+  /** Whether its cards are done now, before whatever is about to change it. */
+  readonly finishesCards: boolean;
 }
 
 /** A list the caller may change, reached through its board and project. */
@@ -317,6 +327,7 @@ export async function loadWritableList(
       'board.id as boardId',
       'list.id as listId',
       'list.closesCards as closesCards',
+      'list.finishesCards as finishesCards',
       'project.archivedAt as projectArchivedAt',
     ])
     .select(reachedLevel(request).as('reached'))
